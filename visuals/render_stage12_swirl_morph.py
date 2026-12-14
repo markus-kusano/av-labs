@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw
 WAV_PATH = "/home/antigravity/av-labs/out/stage3_b_full_cut.wav"
 PNG_PATH = "/home/antigravity/av-labs/assets/bern-smalllest.png"
 HAIR_TEX_PATH = "/home/antigravity/av-labs/out/tex1_lic_hair.png"
-OUT_MP4 = "/home/antigravity/av-labs/out/stage12d_hairy_trees.mp4"
+OUT_MP4 = "/home/antigravity/av-labs/out/stage12e_snake_head.mp4"
 
 FB_W, FB_H = 320, 180
 OUT_W, OUT_H = 1280, 720
@@ -132,6 +132,17 @@ def main():
     p_rx, p_ry, p_rgb = p_rx[p_order], p_ry[p_order], p_rgb[p_order]
     p_lag = np.linspace(0.0, 1.35, n_pix, dtype=np.float32)
     p_jitter = rng.normal(0.0, 6.0, size=(n_pix, 2)).astype(np.float32)
+
+    # Compact 54x62 Mr. Teehee head sprite for the front of the Pon de Floor snake
+    head_w, head_h = 54, 62
+    im_head = Image.open(PNG_PATH).convert("RGBA").resize((head_w, head_h), Image.BILINEAR)
+    h_arr = np.asarray(im_head)
+    h_rgb_full = bayer_dither_rgb(h_arr[:, :, :3], bayer_01, levels=7)
+    h_mask = h_arr[:, :, 3] > 96
+    hy_i, hx_i = np.where(h_mask)
+    h_rx = (hx_i - head_w * 0.5).astype(np.float32)
+    h_ry = (hy_i - head_h * 0.5).astype(np.float32)
+    h_rgb = h_rgb_full[hy_i, hx_i]
 
     # 32x32 Tileable Mr. Teehee pattern for a massively repeating wall (~10x6 faces on 320x180!)
     tile_w, tile_h = 32, 32
@@ -356,33 +367,36 @@ def main():
             # Blend phosphor trail from previous frame's swirling pixels
             frame = np.clip(bg_trees.astype(np.int32) + (trail_buf.astype(np.int32) >> 1), 0, 255).astype(np.uint8)
 
-            # Pixel-Swirl Snake Choreography:
-            if prog < 0.38:
-                assemble = smoothstep(0.15, 0.38, prog)
-            elif prog < 0.72:
-                assemble = 1.0
-            else:
-                assemble = 1.0 - smoothstep(0.72, 0.96, prog)
-
-            cx = FB_W * 0.5 + np.sin(lt * 2.1) * 65.0
-            cy = FB_H * 0.5 + np.cos(lt * 1.7) * 16.0
-
+            # Continuous Pon de Floor Pixel-Swirl Snake + Distorted Mr. Teehee Head at the Front!
             st = lt * 2.6 - p_lag
-            sn_x = FB_W * 0.5 + np.sin(st * 1.9) * 125.0 + np.cos(st * 4.3) * 28.0 + p_jitter[:, 0] * (1.0 - assemble)
-            sn_y = FB_H * 0.5 + np.cos(st * 1.5) * 62.0 + np.sin(st * 3.7) * 18.0 + p_jitter[:, 1] * (1.0 - assemble)
+            sn_x = FB_W * 0.5 + np.sin(st * 1.9) * 120.0 + np.cos(st * 4.3) * 26.0 + p_jitter[:, 0]
+            sn_y = FB_H * 0.5 + np.cos(st * 1.5) * 58.0 + np.sin(st * 3.7) * 16.0 + p_jitter[:, 1]
 
-            swirl_ang = (1.0 - assemble) * 4.5
-            ca_s, sa_s = np.cos(swirl_ang), np.sin(swirl_ang)
-            target_x = cx + (p_rx * ca_s - p_ry * sa_s)
-            target_y = cy + (p_rx * sa_s + p_ry * ca_s)
-
-            cur_x = np.round(sn_x * (1.0 - assemble) + target_x * assemble).astype(np.int32)
-            cur_y = np.round(sn_y * (1.0 - assemble) + target_y * assemble).astype(np.int32)
-
+            cur_x = np.round(sn_x).astype(np.int32)
+            cur_y = np.round(sn_y).astype(np.int32)
             valid = (cur_x >= 0) & (cur_x < FB_W) & (cur_y >= 0) & (cur_y < FB_H)
+
+            # Distorted Mr. Teehee head anchored at the leading tip of the snake (p_lag == 0)
+            st0 = lt * 2.6
+            hx0 = FB_W * 0.5 + np.sin(st0 * 1.9) * 120.0 + np.cos(st0 * 4.3) * 26.0
+            hy0 = FB_H * 0.5 + np.cos(st0 * 1.5) * 58.0 + np.sin(st0 * 3.7) * 16.0
+
+            # Dynamic squash-and-stretch + tilt + horizontal sine-wave wobble
+            sx_h = 1.0 + 0.24 * low
+            sy_h = 1.0 - 0.14 * low + 0.18 * high
+            ang_h = np.sin(lt * 3.8) * 0.35 + 0.25 * high
+            ca_h, sa_h = np.cos(ang_h), np.sin(ang_h)
+
+            w_rx = h_rx * sx_h + np.sin(h_ry * 0.24 + lt * 14.0) * (2.2 + 4.5 * high)
+            w_ry = h_ry * sy_h
+            head_px = np.round(hx0 + (w_rx * ca_h - w_ry * sa_h)).astype(np.int32)
+            head_py = np.round(hy0 + (w_rx * sa_h + w_ry * ca_h)).astype(np.int32)
+            h_valid = (head_px >= 0) & (head_px < FB_W) & (head_py >= 0) & (head_py < FB_H)
+
             trail_buf.fill(0)
             trail_buf[cur_y[valid], cur_x[valid]] = p_rgb[valid]
             frame[cur_y[valid], cur_x[valid]] = p_rgb[valid]
+            frame[head_py[h_valid], head_px[h_valid]] = h_rgb[h_valid]
 
         else:
             # --- CHAPTER 4: LIVING ADVECTED GRAY-SCOTT CORAL + SWIRL REASSEMBLY ---
