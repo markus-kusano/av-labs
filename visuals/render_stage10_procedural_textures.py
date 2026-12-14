@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw
 
 WAV_PATH = "/home/antigravity/av-labs/out/stage3_b_full_cut.wav"
 PNG_PATH = "/home/antigravity/av-labs/assets/bern-smalllest.png"
-OUT_MP4 = "/home/antigravity/av-labs/out/stage10b_dramatic_strobe.mp4"
+OUT_MP4 = "/home/antigravity/av-labs/out/stage10c_dense_coral_spots.mp4"
 OUT_DIR = "/home/antigravity/av-labs/out"
 
 FB_W, FB_H = 320, 180
@@ -237,11 +237,22 @@ def gen_fft_coral(face_lum: np.ndarray, rng: np.random.Generator, bayer: np.ndar
     scrambled = (scrambled - scrambled.min()) / (scrambled.max() - scrambled.min() + 1e-6)
 
     U = np.ones((256, 256), dtype=np.float32)
-    V = (scrambled > 0.58).astype(np.float32) * 0.65
+    V = np.zeros((256, 256), dtype=np.float32)
+
+    # Seed ~140 small 3x3 cell nuclei across the tile, biased by the FFT-scrambled Mr. Teehee field
+    probs = (scrambled.ravel() ** 2) + 0.05
+    probs /= probs.sum()
+    seed_idx = rng.choice(256 * 256, size=140, p=probs)
+    for idx_s in seed_idx:
+        sy, sx = idx_s // 256, idx_s % 256
+        for dy in (-1, 0, 1):
+            for dx_s in (-1, 0, 1):
+                V[(sy + dy) % 256, (sx + dx_s) % 256] = 0.75
     U -= V * 0.5
 
-    feed, kill = 0.037, 0.060
-    for _ in range(220):
+    # Classic Pearson mitosis-spots regime (f=0.035, k=0.062) over 360 steps
+    feed, kill = 0.035, 0.062
+    for _ in range(360):
         lap_u = (
             (np.roll(U, 1, 0) + np.roll(U, -1, 0) + np.roll(U, 1, 1) + np.roll(U, -1, 1)) * 0.2
             + (np.roll(np.roll(U, 1, 0), 1, 1) + np.roll(np.roll(U, 1, 0), -1, 1)
@@ -258,8 +269,8 @@ def gen_fft_coral(face_lum: np.ndarray, rng: np.random.Generator, bayer: np.ndar
         U = np.clip(U + (0.20 * lap_u - uvv + feed * (1.0 - U)), 0.0, 1.0)
         V = np.clip(V + (0.10 * lap_v + uvv - (feed + kill) * V), 0.0, 1.0)
 
-    # Map (U, V) to Frutiger orange & electric cyan coral
-    v_norm = np.clip(V * 2.4, 0.0, 1.0)[:, :, None]
+    # Map (U, V) to Frutiger orange & electric cyan coral spots
+    v_norm = np.clip(V * 2.8, 0.0, 1.0)[:, :, None]
     col_bg = np.array([8.0, 24.0, 72.0], dtype=np.float32)
     col_coral = np.array([255.0, 110.0, 15.0], dtype=np.float32)
     col_rim = np.array([20.0, 220.0, 255.0], dtype=np.float32)
