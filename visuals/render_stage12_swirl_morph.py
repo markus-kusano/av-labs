@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw
 
 WAV_PATH = "/home/antigravity/av-labs/out/stage3_b_full_cut.wav"
 PNG_PATH = "/home/antigravity/av-labs/assets/bern-smalllest.png"
-OUT_MP4 = "/home/antigravity/av-labs/out/stage12_swirl_morph.mp4"
+OUT_MP4 = "/home/antigravity/av-labs/out/stage12b_dense_teehee_wall.mp4"
 
 FB_W, FB_H = 320, 180
 OUT_W, OUT_H = 1280, 720
@@ -132,14 +132,14 @@ def main():
     p_lag = np.linspace(0.0, 1.35, n_pix, dtype=np.float32)
     p_jitter = rng.normal(0.0, 6.0, size=(n_pix, 2)).astype(np.float32)
 
-    # 128x128 Tileable Mr. Teehee pattern for Chapter 1 & Chapter 2 scrolling/tiling
-    tile_w, tile_h = 128, 128
-    im_tile = Image.open(PNG_PATH).convert("RGBA").resize((96, 110), Image.BILINEAR)
+    # 32x32 Tileable Mr. Teehee pattern for a massively repeating wall (~10x6 faces on 320x180!)
+    tile_w, tile_h = 32, 32
+    im_tile = Image.open(PNG_PATH).convert("RGBA").resize((26, 30), Image.BILINEAR)
     t_arr = np.asarray(im_tile)
     tile_bg = np.full((tile_h, tile_w, 3), [10, 28, 72], dtype=np.uint8)
-    ty0, tx0 = (tile_h - 110) // 2, (tile_w - 96) // 2
+    ty0, tx0 = (tile_h - 30) // 2, (tile_w - 26) // 2
     t_mask = t_arr[:, :, 3] > 96
-    tile_bg[ty0 : ty0 + 110, tx0 : tx0 + 96][t_mask] = t_arr[:, :, :3][t_mask]
+    tile_bg[ty0 : ty0 + 30, tx0 : tx0 + 26][t_mask] = t_arr[:, :, :3][t_mask]
     tile_dither = bayer_dither_rgb(tile_bg, bayer_01, levels=6)
 
     # Full-screen centered luminance for LIC & Gray-Scott feed modulation
@@ -218,11 +218,11 @@ def main():
             scroll_x = int(t * 75)
             scroll_y = int(np.sin(t * 2.4) * 45)
             wobble_x = (np.sin(yy * 0.14 + t * 10.0) * (3.0 + 14.0 * high)).astype(np.int32)
-            tx_idx = (xx_i + scroll_x + wobble_x) & 127
-            ty_idx = (yy_i + scroll_y) & 127
+            tx_idx = (xx_i + scroll_x + wobble_x) & 31
+            ty_idx = (yy_i + scroll_y) & 31
             tiled_face = tile_dither[ty_idx, tx_idx]
 
-            # Dissolve from LIC hair into moving tiled faces
+            # Dissolve from LIC hair into moving dense wall of faces
             show_tile = (prog * 1.1 + low * 0.2) > bayer_tiled
             frame = bg_tex.copy()
             frame[show_tile] = tiled_face[show_tile]
@@ -239,12 +239,12 @@ def main():
                 frame = np.roll(frame, ch1_shift, axis=2)
 
         elif t < BAR_DUR * 4:
-            # --- CHAPTER 2: ZOOMING/SHEARING TILED MOSAIC + VORONOI CAUSTICS + WATER RIPPLES ---
+            # --- CHAPTER 2: ZOOMING/SHEARING DENSE TILED WALL + VORONOI CAUSTICS + WATER RIPPLES ---
             lt = t - BAR_DUR * 2
             zoom = 1.0 + 0.35 * np.sin(lt * 2.2) - 0.20 * low
             shear = np.sin(lt * 1.8) * 0.35
-            mx = ((xx - FB_W * 0.5) * zoom + (yy - FB_H * 0.5) * shear + lt * 65).astype(np.int32) & 127
-            my = ((yy - FB_H * 0.5) * zoom + lt * 40).astype(np.int32) & 127
+            mx = ((xx - FB_W * 0.5) * zoom + (yy - FB_H * 0.5) * shear + lt * 65).astype(np.int32) & 31
+            my = ((yy - FB_H * 0.5) * zoom + lt * 40).astype(np.int32) & 31
             mosaic = tile_dither[my, mx]
 
             # Orbiting Voronoi caustics
