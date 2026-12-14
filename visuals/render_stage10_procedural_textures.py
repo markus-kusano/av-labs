@@ -16,10 +16,10 @@ import numpy as np
 from scipy.io import wavfile
 from PIL import Image, ImageDraw
 
-WAV_PATH = "/home/antigravity/labs/out/stage3_b_full_cut.wav"
-PNG_PATH = "/home/antigravity/labs/bern-smalllest.png"
-OUT_MP4 = "/home/antigravity/labs/out/stage10_procedural_textures.mp4"
-OUT_DIR = "/home/antigravity/labs/out"
+WAV_PATH = "/home/antigravity/av-labs/out/stage3_b_full_cut.wav"
+PNG_PATH = "/home/antigravity/av-labs/assets/bern-smalllest.png"
+OUT_MP4 = "/home/antigravity/av-labs/out/stage10b_dramatic_strobe.mp4"
+OUT_DIR = "/home/antigravity/av-labs/out"
 
 FB_W, FB_H = 320, 180
 OUT_W, OUT_H = 1280, 720
@@ -298,21 +298,26 @@ def main():
     Image.fromarray(tex3_trees).save(f"{OUT_DIR}/tex3_lsystem_trees.png")
     Image.fromarray(tex4_coral).save(f"{OUT_DIR}/tex4_fft_coral.png")
 
-    # Precompute 320x180 Polar LUTs & Water Ripple Buffers
+    # Precompute 2x-sized Polar LUTs (360x640) so tunnel center can wobble spatially!
+    ly, lx = np.mgrid[0 : FB_H * 2, 0 : FB_W * 2]
+    ldx = lx.astype(np.float32) - FB_W
+    ldy = ly.astype(np.float32) - FB_H
+    lr = np.sqrt(ldx * ldx + ldy * ldy) + 1e-4
+    lang = np.arctan2(ldy, ldx)
+    dist_lut_2x = ((32.0 * 256.0) / (lr + 12.0)).astype(np.int32)
+    angle_lut_2x = ((lang / np.pi) * 128.0).astype(np.int32)
+
     yy, xx = np.mgrid[0:FB_H, 0:FB_W]
     dx = xx.astype(np.float32) - FB_W * 0.5
     dy = yy.astype(np.float32) - FB_H * 0.5
-    r = np.sqrt(dx * dx + dy * dy) + 1e-4
-    ang = np.arctan2(dy, dx)
-
-    dist_lut = ((32.0 * 256.0) / (r + 12.0)).astype(np.int32)
-    angle_lut = ((ang / np.pi) * 128.0).astype(np.int32)
+    dist_lut = dist_lut_2x[FB_H // 2 : FB_H // 2 + FB_H, FB_W // 2 : FB_W // 2 + FB_W]
+    angle_lut = angle_lut_2x[FB_H // 2 : FB_H // 2 + FB_H, FB_W // 2 : FB_W // 2 + FB_W]
 
     water_curr = np.zeros((FB_H, FB_W), dtype=np.int32)
     water_prev = np.zeros((FB_H, FB_W), dtype=np.int32)
     water_bg = tex2_water[yy % 256, xx % 256]
 
-    ffmpeg_log = open("/tmp/ffmpeg_stage10.log", "wb")
+    ffmpeg_log = open("/tmp/ffmpeg_stage10b.log", "wb")
     ffmpeg_cmd = [
         "ffmpeg", "-y",
         "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24",
@@ -324,16 +329,29 @@ def main():
     ]
     proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stderr=ffmpeg_log)
 
-    print(f"Rendering {num_frames} frames (Stage 10: Procedural Texture Megademo)...", flush=True)
+    print(f"Rendering {num_frames} frames (Stage 10B: Dramatic Bars 0-2 Strobe + Wobble)...", flush=True)
+    ch1_shift = 0
     for i in range(num_frames):
         t = i / FPS
         low, mid, high = float(env_low[i]), float(env_mid[i]), float(env_high[i])
 
         if t < BAR_DUR * 2:
-            # Chapter 1: LIC Hair / Fur in Polar Tunnel
-            u = (dist_lut + int(t * 130 + low * 30)) & 255
-            v = (angle_lut + int(np.sin(t * 2.0) * 50 + high * 35)) & 255
-            frame = tex1_hair[u, v]
+            # Chapter 1: LIC Hair / Fur in Wobbly Polar Tunnel + Dramatic Palette Strobe
+            ox = int(FB_W * 0.5 + np.sin(t * 2.8) * 55)
+            oy = int(FB_H * 0.5 + np.cos(t * 2.1) * 32)
+            dl = dist_lut_2x[oy : oy + FB_H, ox : ox + FB_W]
+            al = angle_lut_2x[oy : oy + FB_H, ox : ox + FB_W]
+
+            u = (dl + int(t * 150 + low * 45)) & 255
+            v = (al + int(np.sin(t * 2.4) * 65 + high * 45)) & 255
+            frame = tex1_hair[u, v].copy()
+
+            # Dramatic RGB channel rotation + beat-triggered solarization/invert strobe
+            if low > 0.45 or high > 0.35 or (i % 4 == 0):
+                ch1_shift = (ch1_shift + 1) % 3
+            frame = np.roll(frame, ch1_shift, axis=2)
+            if low > 0.65 or high > 0.52:
+                frame = (255 - frame) # High-contrast invert strobe on kicks/blurbs!
 
         elif t < BAR_DUR * 4:
             # Chapter 2: Voronoi Caustic Water in 2D Integer Water Ripples
