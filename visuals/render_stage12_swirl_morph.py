@@ -1,0 +1,396 @@
+#!/usr/bin/env python3
+"""
+Stage 12: Dynamic Moving/Tiled Mr. Teehee + "Pon de Floor" Pixel-Swirl Morph
+Mode-13h 320x180 -> 1280x720 nearest-neighbor:
+  - Bars 0-2: Moving/orbiting tiled Mr. Teehee + scanline wave + LIC hair + RGB strobe
+  - Bars 2-4: Scrolling/zooming tiled mosaic + live orbiting Voronoi caustics + water ripples
+  - Bars 4-6: "Pon de Floor" Pixel-Swirl Morph: pixels dissolve into a slithering snake,
+              coil & assemble into a gliding Mr. Teehee photo, then swirl-dissolve again!
+  - Bars 6-8: Live Gray-Scott coral + pixel-swirl reassembly + RGB ghost echo
+"""
+import hashlib
+import subprocess
+import time
+import numpy as np
+from scipy.io import wavfile
+from PIL import Image, ImageDraw
+
+WAV_PATH = "/home/antigravity/av-labs/out/stage3_b_full_cut.wav"
+PNG_PATH = "/home/antigravity/av-labs/assets/bern-smalllest.png"
+OUT_MP4 = "/home/antigravity/av-labs/out/stage12_swirl_morph.mp4"
+
+FB_W, FB_H = 320, 180
+OUT_W, OUT_H = 1280, 720
+FPS = 30
+BPM = 128.0
+BAR_DUR = 60.0 / BPM * 4.0  # 1.875s
+
+
+def analyze_audio(wav_path: str, fps: int):
+    sr, data = wavfile.read(wav_path)
+    mono = data.mean(axis=1) if data.ndim > 1 else data.astype(np.float64)
+    mono = mono / (np.max(np.abs(mono)) + 1e-9)
+
+    duration = len(mono) / sr
+    num_frames = int(np.floor(duration * fps))
+    win_size = 2048
+    freqs = np.fft.rfftfreq(win_size, 1.0 / sr)
+    window = np.hanning(win_size)
+
+    low_raw = np.zeros(num_frames)
+    mid_raw = np.zeros(num_frames)
+    high_raw = np.zeros(num_frames)
+
+    low_mask = (freqs >= 25) & (freqs <= 125)
+    mid_mask = (freqs >= 220) & (freqs <= 1200)
+    high_mask = (freqs >= 1400) & (freqs <= 5500)
+
+    for i in range(num_frames):
+        center = int((i / fps) * sr)
+        start = max(0, center - win_size // 2)
+        chunk = mono[start : start + win_size]
+        if len(chunk) < win_size:
+            chunk = np.pad(chunk, (0, win_size - len(chunk)))
+        spec = np.abs(np.fft.rfft(chunk * window))
+        low_raw[i] = np.sqrt(np.mean(spec[low_mask] ** 2))
+        mid_raw[i] = np.sqrt(np.mean(spec[mid_mask] ** 2))
+        high_raw[i] = np.sqrt(np.mean(spec[high_mask] ** 2))
+
+    def smooth_norm(arr, attack=0.65, release=0.22):
+        arr = arr / (np.percentile(arr, 98) + 1e-9)
+        arr = np.clip(arr, 0.0, 1.2)
+        out = np.zeros_like(arr)
+        val = 0.0
+        for idx, x in enumerate(arr):
+            coeff = attack if x > val else release
+            val = val + coeff * (x - val)
+            out[idx] = val
+        return np.clip(out, 0.0, 1.0)
+
+    return (
+        num_frames,
+        smooth_norm(low_raw, 0.80, 0.28),
+        smooth_norm(mid_raw, 0.45, 0.18),
+        smooth_norm(high_raw, 0.88, 0.32),
+    )
+
+
+def make_bayer_8x8() -> np.ndarray:
+    m = np.array([
+        [0,  32,  8, 40,  2, 34, 10, 42],
+        [48, 16, 56, 24, 50, 18, 58, 26],
+        [12, 44,  4, 36, 14, 46,  6, 38],
+        [60, 28, 52, 20, 62, 30, 54, 22],
+        [3,  35, 11, 43,  1, 33,  9, 41],
+        [51, 19, 59, 27, 49, 17, 57, 25],
+        [15, 47,  7, 39, 13, 45,  5, 37],
+        [63, 31, 55, 23, 61, 29, 53, 21],
+    ], dtype=np.float32) / 64.0
+    return m
+
+
+def bayer_dither_rgb(img_rgb: np.ndarray, bayer_01: np.ndarray, levels: int = 6) -> np.ndarray:
+    h, w, _ = img_rgb.shape
+    tiled = np.tile(bayer_01 - 0.5, (h // 8 + 1, w // 8 + 1))[:h, :w, None]
+    step = 255.0 / (levels - 1)
+    dithered = img_rgb.astype(np.float32) + tiled * step
+    quant = np.round(np.clip(dithered, 0, 255) / step) * step
+    return np.clip(quant, 0, 255).astype(np.uint8)
+
+
+def smoothstep(edge0: float, edge1: float, x: float) -> float:
+    t = np.clip((x - edge0) / (edge1 - edge0 + 1e-9), 0.0, 1.0)
+    return float(t * t * (3.0 - 2.0 * t))
+
+
+def main():
+    t0 = time.time()
+    num_frames, env_low, env_mid, env_high = analyze_audio(WAV_PATH, FPS)
+    bayer_01 = make_bayer_8x8()
+    bayer_tiled = np.tile(bayer_01, (FB_H // 8 + 1, FB_W // 8 + 1))[:FB_H, :FB_W]
+
+    with open(PNG_PATH, "rb") as f:
+        digest = hashlib.sha256(f.read()).digest()
+    rng = np.random.default_rng(int.from_bytes(digest[:8], "little"))
+
+    # --- Load Crisp Mr. Teehee Sprite (116x134) & Pixel Cloud for Swirl Morph ---
+    spr_w, spr_h = 116, 134
+    im_spr = Image.open(PNG_PATH).convert("RGBA").resize((spr_w, spr_h), Image.BILINEAR)
+    spr_arr = np.asarray(im_spr)
+    spr_rgb = bayer_dither_rgb(spr_arr[:, :, :3], bayer_01, levels=7)
+    spr_mask = spr_arr[:, :, 3] > 96
+
+    # Extract relative pixel cloud (rx, ry, rgb) for Pon de Floor pixel-swirl snake!
+    py_idx, px_idx = np.where(spr_mask)
+    p_rx = (px_idx - spr_w * 0.5).astype(np.float32)
+    p_ry = (py_idx - spr_h * 0.5).astype(np.float32)
+    p_rgb = spr_rgb[py_idx, px_idx]
+    n_pix = len(p_rx)
+    # Assign each pixel a normalized index along the snake (0..1) + radial swirl angle
+    p_order = np.argsort(p_ry * 0.7 + p_rx * 0.3)
+    p_rx, p_ry, p_rgb = p_rx[p_order], p_ry[p_order], p_rgb[p_order]
+    p_lag = np.linspace(0.0, 1.35, n_pix, dtype=np.float32)
+    p_jitter = rng.normal(0.0, 6.0, size=(n_pix, 2)).astype(np.float32)
+
+    # 128x128 Tileable Mr. Teehee pattern for Chapter 1 & Chapter 2 scrolling/tiling
+    tile_w, tile_h = 128, 128
+    im_tile = Image.open(PNG_PATH).convert("RGBA").resize((96, 110), Image.BILINEAR)
+    t_arr = np.asarray(im_tile)
+    tile_bg = np.full((tile_h, tile_w, 3), [10, 28, 72], dtype=np.uint8)
+    ty0, tx0 = (tile_h - 110) // 2, (tile_w - 96) // 2
+    t_mask = t_arr[:, :, 3] > 96
+    tile_bg[ty0 : ty0 + 110, tx0 : tx0 + 96][t_mask] = t_arr[:, :, :3][t_mask]
+    tile_dither = bayer_dither_rgb(tile_bg, bayer_01, levels=6)
+
+    # Full-screen centered luminance for LIC & Gray-Scott feed modulation
+    hero_rgb_full = np.full((FB_H, FB_W, 3), [10, 28, 72], dtype=np.uint8)
+    hy0, hx0 = (FB_H - spr_h) // 2, (FB_W - spr_w) // 2
+    hero_rgb_full[hy0 : hy0 + spr_h, hx0 : hx0 + spr_w][spr_mask] = spr_rgb[spr_mask]
+    hero_lum = (0.299 * hero_rgb_full[:, :, 0] + 0.587 * hero_rgb_full[:, :, 1] + 0.114 * hero_rgb_full[:, :, 2]) / 255.0
+
+    yy, xx = np.mgrid[0:FB_H, 0:FB_W].astype(np.float32)
+    yy_i, xx_i = yy.astype(np.int32), xx.astype(np.int32)
+
+    # Ch1 LIC setup
+    gx = np.roll(hero_lum, -1, axis=1) - np.roll(hero_lum, 1, axis=1)
+    gy = np.roll(hero_lum, -1, axis=0) - np.roll(hero_lum, 1, axis=0)
+    lic_src = hero_rgb_full.astype(np.float32) * 0.55 + rng.uniform(0, 255, (FB_H, FB_W, 1)).astype(np.float32) * 0.45
+
+    # Ch2 Voronoi setup
+    n_vor = 32
+    vor_ax = rng.uniform(30, FB_W - 30, n_vor).astype(np.float32)
+    vor_ay = rng.uniform(20, FB_H - 20, n_vor).astype(np.float32)
+    vor_phase = rng.uniform(0, 2 * np.pi, n_vor).astype(np.float32)
+    water_curr = np.zeros((FB_H, FB_W), dtype=np.int32)
+    water_prev = np.zeros((FB_H, FB_W), dtype=np.int32)
+
+    # Ch4 Gray-Scott setup
+    U = np.ones((FB_H, FB_W), dtype=np.float32)
+    V = np.zeros((FB_H, FB_W), dtype=np.float32)
+    for sp in rng.choice(FB_H * FB_W, size=140):
+        sy, sx = sp // FB_W, sp % FB_W
+        V[max(0, sy - 1) : min(FB_H, sy + 2), max(0, sx - 1) : min(FB_W, sx + 2)] = 0.75
+    U -= V * 0.5
+
+    ffmpeg_log = open("/tmp/ffmpeg_stage12.log", "wb")
+    ffmpeg_cmd = [
+        "ffmpeg", "-y",
+        "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24",
+        "-s", f"{FB_W}x{FB_H}", "-r", str(FPS),
+        "-i", "-", "-i", WAV_PATH,
+        "-vf", f"scale={OUT_W}:{OUT_H}:flags=neighbor",
+        "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "192k", "-shortest", OUT_MP4,
+    ]
+    proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stderr=ffmpeg_log)
+
+    print(f"Rendering {num_frames} frames (Stage 12: Dynamic Tiled & Pixel-Swirl Morph)...", flush=True)
+    trail_buf = np.zeros((FB_H, FB_W, 3), dtype=np.uint8)
+    ch1_shift = 0
+
+    for i in range(num_frames):
+        t = i / FPS
+        low, mid, high = float(env_low[i]), float(env_mid[i]), float(env_high[i])
+
+        if t < BAR_DUR * 2:
+            # --- CHAPTER 1: MOVING/TILED MR. TEEHEE + SCANLINE WOBBLE + LIC HAIR ---
+            prog = t / (BAR_DUR * 2)
+            # Live LIC background
+            rot_ang = t * 1.4 + high * 1.4
+            ca, sa = np.cos(rot_ang), np.sin(rot_ang)
+            vx = (-gy * ca - gx * sa) + 0.25 * np.sin(yy * 0.06 + t * 2.0)
+            vy = (gx * ca - gy * sa) + 0.25 * np.cos(xx * 0.06 - t * 2.0)
+            mag = np.sqrt(vx * vx + vy * vy) + 1e-6
+            vx /= mag
+            vy /= mag
+            acc = np.zeros_like(lic_src)
+            for sign in (-1.0, 1.0):
+                px, py = xx.copy(), yy.copy()
+                for _ in range(6):
+                    ix = np.mod(np.round(px).astype(np.int32), FB_W)
+                    iy = np.mod(np.round(py).astype(np.int32), FB_H)
+                    acc += lic_src[iy, ix]
+                    px += sign * vx[iy, ix] * 1.6
+                    py += sign * vy[iy, ix] * 1.6
+            bg_tex = bayer_dither_rgb(np.clip(acc / 12.0, 0, 255).astype(np.uint8), bayer_01, levels=6)
+
+            # Orbiting + scanline-wobbling tiled Mr. Teehee foreground
+            scroll_x = int(t * 75)
+            scroll_y = int(np.sin(t * 2.4) * 45)
+            wobble_x = (np.sin(yy * 0.14 + t * 10.0) * (3.0 + 14.0 * high)).astype(np.int32)
+            tx_idx = (xx_i + scroll_x + wobble_x) & 127
+            ty_idx = (yy_i + scroll_y) & 127
+            tiled_face = tile_dither[ty_idx, tx_idx]
+
+            # Dissolve from LIC hair into moving tiled faces
+            show_tile = (prog * 1.1 + low * 0.2) > bayer_tiled
+            frame = bg_tex.copy()
+            frame[show_tile] = tiled_face[show_tile]
+
+            # Plus a hero bouncing Mr. Teehee orbiting around the frame
+            ox = int(FB_W * 0.5 - spr_w * 0.5 + np.sin(t * 2.5) * 90)
+            oy = int(FB_H * 0.5 - spr_h * 0.5 + np.cos(t * 3.1) * 20)
+            ox = max(0, min(FB_W - spr_w, ox))
+            oy = max(0, min(FB_H - spr_h, oy))
+            frame[oy : oy + spr_h, ox : ox + spr_w][spr_mask] = spr_rgb[spr_mask]
+
+            if low > 0.52 or high > 0.45:
+                ch1_shift = (ch1_shift + 1) % 3
+                frame = np.roll(frame, ch1_shift, axis=2)
+
+        elif t < BAR_DUR * 4:
+            # --- CHAPTER 2: ZOOMING/SHEARING TILED MOSAIC + VORONOI CAUSTICS + WATER RIPPLES ---
+            lt = t - BAR_DUR * 2
+            zoom = 1.0 + 0.35 * np.sin(lt * 2.2) - 0.20 * low
+            shear = np.sin(lt * 1.8) * 0.35
+            mx = ((xx - FB_W * 0.5) * zoom + (yy - FB_H * 0.5) * shear + lt * 65).astype(np.int32) & 127
+            my = ((yy - FB_H * 0.5) * zoom + lt * 40).astype(np.int32) & 127
+            mosaic = tile_dither[my, mx]
+
+            # Orbiting Voronoi caustics
+            px_v = vor_ax + np.cos(lt * 2.5 + vor_phase) * (20.0 + 12.0 * low)
+            py_v = vor_ay + np.sin(lt * 2.9 + vor_phase) * (16.0 + 10.0 * high)
+            f1 = np.full((FB_H, FB_W), 1e9, dtype=np.float32)
+            f2 = np.full((FB_H, FB_W), 1e9, dtype=np.float32)
+            for k in range(n_vor):
+                d = np.sqrt((xx - px_v[k]) ** 2 + (yy - py_v[k]) ** 2)
+                closer = d < f1
+                f2 = np.where(closer, f1, np.minimum(f2, d))
+                f1 = np.where(closer, d, f1)
+            caustic = np.clip(np.exp(-((f2 - f1) / 10.0) * 2.0), 0.0, 1.0)[:, :, None]
+
+            # 2D Water Ripples
+            if low > 0.55 or high > 0.55 or i % 7 == 0:
+                rx, ry = int(rng.integers(20, FB_W - 20)), int(rng.integers(20, FB_H - 20))
+                water_curr[ry - 3 : ry + 4, rx - 3 : rx + 4] = int(350 + 450 * max(low, high))
+            nxt = ((np.roll(water_curr, 1, 0) + np.roll(water_curr, -1, 0) + np.roll(water_curr, 1, 1) + np.roll(water_curr, -1, 1)) >> 1) - water_prev
+            nxt -= (nxt >> 5)
+            water_prev, water_curr = water_curr, nxt
+            x_off = (np.roll(water_curr, -1, 1) - np.roll(water_curr, 1, 1)) >> 4
+            y_off = (np.roll(water_curr, -1, 0) - np.roll(water_curr, 1, 0)) >> 4
+            sx_i = np.clip(xx_i + x_off, 0, FB_W - 1)
+            sy_i = np.clip(yy_i + y_off, 0, FB_H - 1)
+
+            water_img = mosaic[sy_i, sx_i].astype(np.float32) * 0.80 + caustic * np.array([140.0, 240.0, 255.0]) * 0.70
+            frame = bayer_dither_rgb(np.clip(water_img, 0, 255).astype(np.uint8), bayer_01, levels=6)
+
+        elif t < BAR_DUR * 6:
+            # --- CHAPTER 3: "PON DE FLOOR" PIXEL-SWIRL SNAKE MORPH OVER L-SYSTEM TREES ---
+            lt = t - BAR_DUR * 4
+            prog = lt / (BAR_DUR * 2) # 0..1 over 2 bars (3.75s)
+
+            # Live beat-swaying L-system trees background
+            canvas = Image.new("RGB", (FB_W, FB_H), (10, 26, 68))
+            draw = ImageDraw.Draw(canvas)
+            sway = np.sin(lt * 2.5) * 0.14 + high * 0.22
+            spread = 0.36 + 0.32 * low
+
+            def draw_tree(x, y, ang, length, depth):
+                if depth <= 0 or length < 2.2:
+                    return
+                nx = x + np.cos(ang) * length
+                ny = y + np.sin(ang) * length
+                lum = hero_lum[int(ny) % FB_H, int(nx) % FB_W]
+                col = (235, 110, 20) if depth > 3 else (25, int(175 + 75 * lum), int(210 + 45 * lum))
+                draw.line([(x, y), (nx, ny)], fill=col, width=max(1, depth // 2))
+                draw_tree(nx, ny, ang - spread + sway * 0.3, length * 0.73, depth - 1)
+                draw_tree(nx, ny, ang + spread + sway * 0.3, length * 0.73, depth - 1)
+
+            for rx in (44, 115, 205, 276):
+                draw_tree(rx, FB_H - 4, -np.pi / 2.0 + sway * 0.2, 34.0, 6)
+
+            bg_trees = bayer_dither_rgb(np.asarray(canvas), bayer_01, levels=6)
+            # Blend phosphor trail from previous frame's swirling pixels
+            frame = np.clip(bg_trees.astype(np.int32) + (trail_buf.astype(np.int32) >> 1), 0, 255).astype(np.uint8)
+
+            # Pixel-Swirl Snake Choreography:
+            # 0.00..0.38: pixels stream in along slithering Lissajous snake
+            # 0.38..0.72: coil & assemble into gliding Mr. Teehee photo
+            # 0.72..1.00: swirl-dissolve back into snake ribbon!
+            if prog < 0.38:
+                assemble = smoothstep(0.15, 0.38, prog)
+            elif prog < 0.72:
+                assemble = 1.0
+            else:
+                assemble = 1.0 - smoothstep(0.72, 0.96, prog)
+
+            # Gliding photo center (never static!)
+            cx = FB_W * 0.5 + np.sin(lt * 2.1) * 65.0
+            cy = FB_H * 0.5 + np.cos(lt * 1.7) * 16.0
+
+            # Slithering Pon de Floor snake path per pixel
+            st = lt * 2.6 - p_lag
+            sn_x = FB_W * 0.5 + np.sin(st * 1.9) * 125.0 + np.cos(st * 4.3) * 28.0 + p_jitter[:, 0] * (1.0 - assemble)
+            sn_y = FB_H * 0.5 + np.cos(st * 1.5) * 62.0 + np.sin(st * 3.7) * 18.0 + p_jitter[:, 1] * (1.0 - assemble)
+
+            # Add rotational swirl during transition
+            swirl_ang = (1.0 - assemble) * 4.5
+            ca_s, sa_s = np.cos(swirl_ang), np.sin(swirl_ang)
+            target_x = cx + (p_rx * ca_s - p_ry * sa_s)
+            target_y = cy + (p_rx * sa_s + p_ry * ca_s)
+
+            cur_x = np.round(sn_x * (1.0 - assemble) + target_x * assemble).astype(np.int32)
+            cur_y = np.round(sn_y * (1.0 - assemble) + target_y * assemble).astype(np.int32)
+
+            valid = (cur_x >= 0) & (cur_x < FB_W) & (cur_y >= 0) & (cur_y < FB_H)
+            trail_buf.fill(0)
+            trail_buf[cur_y[valid], cur_x[valid]] = p_rgb[valid]
+            frame[cur_y[valid], cur_x[valid]] = p_rgb[valid]
+
+        else:
+            # --- CHAPTER 4: LIVE GRAY-SCOTT CORAL + SWIRL REASSEMBLY + RGB GHOST ECHO ---
+            lt = t - BAR_DUR * 6
+            prog = min(1.0, lt / (BAR_DUR * 2.2))
+
+            feed_map = 0.035 + 0.022 * hero_lum * prog
+            kill = 0.062 - 0.008 * prog
+            for _ in range(5):
+                lap_u = (
+                    (np.roll(U, 1, 0) + np.roll(U, -1, 0) + np.roll(U, 1, 1) + np.roll(U, -1, 1)) * 0.2
+                    + (np.roll(np.roll(U, 1, 0), 1, 1) + np.roll(np.roll(U, 1, 0), -1, 1)
+                       + np.roll(np.roll(U, -1, 0), 1, 1) + np.roll(np.roll(U, -1, 0), -1, 1)) * 0.05
+                    - U
+                )
+                lap_v = (
+                    (np.roll(V, 1, 0) + np.roll(V, -1, 0) + np.roll(V, 1, 1) + np.roll(V, -1, 1)) * 0.2
+                    + (np.roll(np.roll(V, 1, 0), 1, 1) + np.roll(np.roll(V, 1, 0), -1, 1)
+                       + np.roll(np.roll(V, -1, 0), 1, 1) + np.roll(np.roll(V, -1, 0), -1, 1)) * 0.05
+                    - V
+                )
+                uvv = U * V * V
+                U = np.clip(U + (0.20 * lap_u - uvv + feed_map * (1.0 - U)), 0.0, 1.0)
+                V = np.clip(V + (0.10 * lap_v + uvv - (feed_map + kill) * V), 0.0, 1.0)
+
+            v_norm = np.clip(V * 2.8, 0.0, 1.0)[:, :, None]
+            coral_img = (
+                np.array([8.0, 24.0, 72.0]) * (1.0 - v_norm)
+                + np.array([255.0, 110.0, 15.0]) * v_norm
+                + (U[:, :, None] * v_norm) * np.array([20.0, 220.0, 255.0]) * 0.7
+            )
+            frame = bayer_dither_rgb(np.clip(coral_img, 0, 255).astype(np.uint8), bayer_01, levels=6)
+
+            # Swirl pixels from coral edges into gliding Mr. Teehee + RGB ghost echo
+            assemble = smoothstep(0.15, 0.65, prog) * (1.0 - smoothstep(0.80, 1.0, prog) * 0.7)
+            cx = FB_W * 0.5 + np.cos(lt * 1.9) * 70.0
+            cy = FB_H * 0.5 + np.sin(lt * 2.3) * 18.0
+            st = lt * 2.4 - p_lag
+            sn_x = FB_W * 0.5 + np.cos(st * 2.2) * 130.0
+            sn_y = FB_H * 0.5 + np.sin(st * 1.8) * 68.0
+            cur_x = np.round(sn_x * (1.0 - assemble) + (cx + p_rx) * assemble).astype(np.int32)
+            cur_y = np.round(sn_y * (1.0 - assemble) + (cy + p_ry) * assemble).astype(np.int32)
+            valid = (cur_x >= 0) & (cur_x < FB_W) & (cur_y >= 0) & (cur_y < FB_H)
+            frame[cur_y[valid], cur_x[valid]] = p_rgb[valid]
+
+        proc.stdin.write(frame.tobytes())
+
+    proc.stdin.close()
+    ret = proc.wait()
+    ffmpeg_log.close()
+    if ret != 0:
+        err = open("/tmp/ffmpeg_stage12.log", "r").read()
+        raise RuntimeError(f"FFmpeg failed:\n{err}")
+    print(f"Done in {time.time() - t0:.1f}s! Saved {OUT_MP4}", flush=True)
+
+
+if __name__ == "__main__":
+    main()
