@@ -17,7 +17,8 @@ from PIL import Image, ImageDraw
 
 WAV_PATH = "/home/antigravity/av-labs/out/stage3_b_full_cut.wav"
 PNG_PATH = "/home/antigravity/av-labs/assets/bern-smalllest.png"
-OUT_MP4 = "/home/antigravity/av-labs/out/stage12c_lush_trees_living_cells.mp4"
+HAIR_TEX_PATH = "/home/antigravity/av-labs/out/tex1_lic_hair.png"
+OUT_MP4 = "/home/antigravity/av-labs/out/stage12d_hairy_trees.mp4"
 
 FB_W, FB_H = 320, 180
 OUT_W, OUT_H = 1280, 720
@@ -164,6 +165,9 @@ def main():
     water_curr = np.zeros((FB_H, FB_W), dtype=np.int32)
     water_prev = np.zeros((FB_H, FB_W), dtype=np.int32)
 
+    # Load 256x256 LIC hair texture for Chapter 3 trees
+    hair_tex = np.asarray(Image.open(HAIR_TEX_PATH).convert("RGB"), dtype=np.uint8)
+
     # Ch3 Randomized L-System Tree Specs (6 varied trees)
     tree_specs = []
     for tx_base in (26, 78, 134, 192, 248, 296):
@@ -291,9 +295,12 @@ def main():
             lt = t - BAR_DUR * 4
             prog = lt / (BAR_DUR * 2) # 0..1 over 2 bars (3.75s)
 
-            # Live beat-swaying L-system trees background
-            canvas = Image.new("RGB", (FB_W, FB_H), (10, 26, 68))
-            draw = ImageDraw.Draw(canvas)
+            # Live beat-swaying L-system trees textured with tex1_lic_hair.png + hanging hair tendrils
+            mask_trunk = Image.new("L", (FB_W, FB_H), 0)
+            mask_leaves = Image.new("L", (FB_W, FB_H), 0)
+            draw_t = ImageDraw.Draw(mask_trunk)
+            draw_l = ImageDraw.Draw(mask_leaves)
+
             sway = np.sin(lt * 2.5) * 0.14 + high * 0.22
             spread = 0.36 + 0.32 * low
 
@@ -302,27 +309,50 @@ def main():
                     return
                 nx = x + np.cos(ang) * length
                 ny = y + np.sin(ang) * length
-                lum = hero_lum[int(ny) % FB_H, int(nx) % FB_W]
-                col = (235, 110, 20) if depth > 3 else (25, int(175 + 75 * lum), int(210 + 45 * lum))
-                draw.line([(x, y), (nx, ny)], fill=col, width=max(1, depth // 2))
+                if depth > 2:
+                    draw_t.line([(x, y), (nx, ny)], fill=255, width=max(2, depth))
+                else:
+                    draw_l.line([(x, y), (nx, ny)], fill=255, width=2)
 
-                # Dense leaf canopy clusters on outer branches
+                # Dense leaf canopy + hanging hair tendrils on outer branches
                 if depth <= 2:
                     for lx_off, ly_off in ((-2, -1), (2, -1), (0, 2), (-1, 1)):
-                        lc = (20, int(185 + 65 * lum), 255) if (depth == 1) else (45, 225, int(175 + 70 * lum))
-                        draw.rectangle([nx + lx_off - 1, ny + ly_off - 1, nx + lx_off + 1, ny + ly_off + 1], fill=lc)
+                        draw_l.rectangle([nx + lx_off - 2, ny + ly_off - 2, nx + lx_off + 2, ny + ly_off + 2], fill=255)
+                    # Hanging willow-like hair strand swaying downward
+                    hx_end = nx + np.sin(lt * 4.2 + nx * 0.1) * (3.0 + 4.0 * high)
+                    hy_end = ny + 7.0 + 3.0 * low
+                    draw_l.line([(nx, ny), (hx_end, hy_end)], fill=255, width=1)
 
                 draw_tree(nx, ny, ang - spread + asym + sway_local * 0.3, length * 0.74, depth - 1, asym, sway_local)
                 draw_tree(nx, ny, ang + spread + asym + sway_local * 0.3, length * 0.74, depth - 1, asym, sway_local)
                 if depth == 3:
-                    # Extra middle sub-branch for fuller leaf density
                     draw_tree(nx, ny, ang + sway_local * 0.2, length * 0.68, depth - 1, asym, sway_local)
 
             for ts in tree_specs:
                 sway_local = np.sin(lt * 2.5 + ts["phase"]) * 0.14 + high * 0.22
                 draw_tree(ts["x"], FB_H - 4, -np.pi / 2.0 + ts["lean"] + sway_local * 0.2, ts["len"], ts["depth"], ts["asym"], sway_local)
 
-            bg_trees = bayer_dither_rgb(np.asarray(canvas), bayer_01, levels=6)
+            # Map scrolling/swaying hair_tex onto both trunks and leafy tendrils!
+            h_scroll_x = int(np.sin(lt * 1.8) * 18)
+            h_scroll_y = int(lt * 22)
+            sampled_hair = hair_tex[(yy_i + h_scroll_y) & 255, (xx_i + h_scroll_x) & 255]
+
+            t_mask_arr = np.asarray(mask_trunk) > 128
+            l_mask_arr = np.asarray(mask_leaves) > 128
+
+            canvas_arr = np.full((FB_H, FB_W, 3), [10, 26, 68], dtype=np.uint8)
+            # Trunks/branches get rich warm-tinted LIC hair
+            canvas_arr[t_mask_arr] = np.clip(
+                sampled_hair[t_mask_arr].astype(np.float32) * 0.75 + np.array([210.0, 105.0, 25.0]) * 0.30,
+                0, 255
+            ).astype(np.uint8)
+            # Leaves & hanging tendrils get crisp cyan/bright LIC hair
+            canvas_arr[l_mask_arr] = np.clip(
+                sampled_hair[l_mask_arr].astype(np.float32) * 0.78 + np.array([30.0, 210.0, 255.0]) * 0.28,
+                0, 255
+            ).astype(np.uint8)
+
+            bg_trees = bayer_dither_rgb(canvas_arr, bayer_01, levels=6)
             # Blend phosphor trail from previous frame's swirling pixels
             frame = np.clip(bg_trees.astype(np.int32) + (trail_buf.astype(np.int32) >> 1), 0, 255).astype(np.uint8)
 
