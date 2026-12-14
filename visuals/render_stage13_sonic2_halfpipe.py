@@ -1,14 +1,10 @@
 #!/usr/bin/env python3
 """
-Stage 13 (Minimal v1): Sonic 2 "Ring Attack" Special Stage featuring Mr. Teehee!
-Mode-13h / Genesis-inspired 320x180 -> 1280x720 nearest-neighbor:
-- Curved 3D half-pipe trough with scrolling cobalt/cyan/orange checkerboard stripes
-  that wind left/right along a sinusoidal track curve
-- Starfield sky above the horizon
-- 3D-projected spinning gold rings rushing down left/center/right lanes,
-  bursting into gold sparkles when collected
-- Animated running Mr. Teehee (pumping arms/legs + bobbing head) at the bottom of the half-pipe
-Synced to stage3_b_full_cut.wav (128 BPM).
+Stage 13B: True 3D Cylindrical Half-Pipe Sonic 2 Special Stage featuring Mr. Teehee!
+- Raycasted 3D U-shaped cylindrical half-pipe (walls curve steeply up the sides)
+- Winding track curves + scrolling cobalt/cyan/orange checkerboard
+- Mr. Teehee climbs up the curved walls & tilts sideways perpendicular to the pipe!
+- 3D-projected spinning gold rings along left (-0.95 rad), center (0), right (+0.95 rad) walls
 """
 import subprocess
 import time
@@ -18,7 +14,7 @@ from PIL import Image, ImageDraw
 
 WAV_PATH = "/home/antigravity/av-labs/out/stage3_b_full_cut.wav"
 PNG_PATH = "/home/antigravity/av-labs/assets/bern-smalllest.png"
-OUT_MP4 = "/home/antigravity/av-labs/out/stage13_sonic2_halfpipe.mp4"
+OUT_MP4 = "/home/antigravity/av-labs/out/stage13b_curved_halfpipe.mp4"
 
 FB_W, FB_H = 320, 180
 OUT_W, OUT_H = 1280, 720
@@ -67,19 +63,16 @@ def analyze_audio(wav_path: str, fps: int):
 
 
 def make_ring_sprite(size: int = 24) -> tuple[np.ndarray, np.ndarray]:
-    """Generates a crisp Genesis-style gold ring sprite (RGB + alpha mask)."""
     yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
     cx = (xx - size * 0.5 + 0.5) / (size * 0.45)
     cy = (yy - size * 0.5 + 0.5) / (size * 0.45)
     r = np.sqrt(cx * cx + cy * cy)
     mask = (r >= 0.48) & (r <= 0.96)
     rgb = np.zeros((size, size, 3), dtype=np.uint8)
-    # Gold shading + top-left specular highlight
     shade = np.clip(1.0 - (cx + cy) * 0.25, 0.45, 1.15)
     rgb[mask, 0] = np.clip(255 * shade[mask], 0, 255).astype(np.uint8)
     rgb[mask, 1] = np.clip(205 * shade[mask], 0, 255).astype(np.uint8)
     rgb[mask, 2] = np.clip(35 * shade[mask], 0, 255).astype(np.uint8)
-    # Inner rim highlight
     rim = (r >= 0.52) & (r <= 0.62) & ((cx + cy) < 0.0)
     rgb[rim] = [255, 250, 180]
     return rgb, mask
@@ -94,15 +87,12 @@ def blit_sprite(frame: np.ndarray, spr_rgb: np.ndarray, spr_mask: np.ndarray, cx
     scaled_rgb = spr_rgb[ys[:, None], xs[None, :]]
     scaled_mask = spr_mask[ys[:, None], xs[None, :]]
 
-    x0 = cx - w // 2
-    y0 = cy - h // 2
+    x0, y0 = cx - w // 2, cy - h // 2
     x1, y1 = x0 + w, y0 + h
-
     fx0, fy0 = max(0, x0), max(0, y0)
     fx1, fy1 = min(FB_W, x1), min(FB_H, y1)
     if fx0 >= fx1 or fy0 >= fy1:
         return
-
     sx0, sy0 = fx0 - x0, fy0 - y0
     sx1, sy1 = sx0 + (fx1 - fx0), sy0 + (fy1 - fy0)
     m = scaled_mask[sy0:sy1, sx0:sx1]
@@ -113,37 +103,71 @@ def main():
     t0 = time.time()
     num_frames, env_low, env_high = analyze_audio(WAV_PATH, FPS)
 
-    # Load Mr. Teehee head sprite (34x40)
-    head_w, head_h = 34, 40
+    head_w, head_h = 32, 38
     im_head = Image.open(PNG_PATH).convert("RGBA").resize((head_w, head_h), Image.BILINEAR)
     h_arr = np.asarray(im_head)
     head_rgb = h_arr[:, :, :3]
     head_mask = h_arr[:, :, 3] > 96
+    hy_i, hx_i = np.where(head_mask)
+    h_rx = (hx_i - head_w * 0.5).astype(np.float32)
+    h_ry = (hy_i - head_h * 0.5).astype(np.float32)
+    h_col = head_rgb[hy_i, hx_i]
 
     ring_rgb, ring_mask = make_ring_sprite(24)
 
-    # Starfield in sky (above horizon)
     rng = np.random.default_rng(1992)
     n_stars = 90
     star_x = rng.uniform(0, FB_W, n_stars).astype(np.float32)
-    star_y = rng.uniform(2, 62, n_stars).astype(np.float32)
+    star_y = rng.uniform(2, 75, n_stars).astype(np.float32)
     star_spd = rng.uniform(0.3, 1.2, n_stars).astype(np.float32)
 
-    # Precompute screen grid
+    # --- Precompute 3D Raycasted Cylinder Half-Pipe LUT ---
+    # Camera at (0, cam_y, 0) looking along +Z with slight downward pitch
     yy, xx = np.mgrid[0:FB_H, 0:FB_W].astype(np.float32)
-    horizon_y = 58.0
+    focal = 155.0
+    pitch = -0.14
+    cp, sp = np.cos(pitch), np.sin(pitch)
 
-    # Spawn deterministic ring arcs in 3 lanes (-0.65, 0.0, +0.65 radians on half-pipe)
-    # Each ring: [z_spawn_time, lane_angle]
+    # Ray directions in camera space (x right, y up, z forward)
+    rx = (xx - FB_W * 0.5) / focal
+    ry_cam = (FB_H * 0.5 - yy) / focal
+    rz_cam = np.ones_like(rx)
+    # Rotate by camera pitch
+    ry = ry_cam * cp + rz_cam * sp
+    rz = -ry_cam * sp + rz_cam * cp
+    norm = np.sqrt(rx * rx + ry * ry + rz * rz)
+    rx /= norm; ry /= norm; rz /= norm
+
+    # Cylinder of radius R=1.0 centered at (0, 1.0, z), camera at y_cam=0.68
+    # (x)^2 + (y_cam + t*ry - 1.0)^2 = 1.0
+    R = 1.0
+    y0_c = 0.68 - R  # = -0.32
+    A = rx * rx + ry * ry
+    B = 2.0 * (y0_c * ry)
+    C = y0_c * y0_c - R * R
+    disc = B * B - 4.0 * A * C
+
+    # Farther intersection (t > 0) hits the inner trough of the cylinder
+    t_hit = np.where((disc > 0) & (A > 1e-6), (-B + np.sqrt(np.maximum(disc, 0.0))) / (2.0 * A + 1e-9), -1.0)
+    hit_x = t_hit * rx
+    hit_y = 0.68 + t_hit * ry
+    hit_z = t_hit * rz
+
+    # Angle around cylinder trough (-pi/2 = left wall, 0 = bottom, +pi/2 = right wall)
+    cyl_ang = np.arctan2(hit_x, R - hit_y)
+    # Keep lower/side half-pipe up to +-1.42 radians (~81 degrees up the walls!)
+    in_pipe_base = (t_hit > 0.0) & (hit_z > 0.2) & (hit_z < 18.0) & (np.abs(cyl_ang) <= 1.42)
+
+    # Spawn rings along left (-0.95 rad), center (0.0), and right (+0.95 rad) curved walls
     rings = []
-    for k in range(42):
+    for k in range(44):
         lane_group = (k // 4) % 3
-        lane_ang = [-0.62, 0.0, 0.62][lane_group]
-        rings.append([k * 0.38 + 0.3, lane_ang])
+        lane_ang = [-0.95, 0.0, 0.95][lane_group]
+        rings.append([k * 0.36 + 0.3, lane_ang])
 
-    sparkles = [] # [x, y, vx, vy, life]
+    sparkles = []
 
-    ffmpeg_log = open("/tmp/ffmpeg_stage13.log", "wb")
+    ffmpeg_log = open("/tmp/ffmpeg_stage13b.log", "wb")
     ffmpeg_cmd = [
         "ffmpeg", "-y",
         "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24",
@@ -155,151 +179,154 @@ def main():
     ]
     proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stderr=ffmpeg_log)
 
-    print(f"Rendering {num_frames} frames (Stage 13: Sonic 2 Half-Pipe + Mr. Teehee)...", flush=True)
+    print(f"Rendering {num_frames} frames (Stage 13B: True 3D Curved Half-Pipe)...", flush=True)
 
     for i in range(num_frames):
         t = i / FPS
         low, high = float(env_low[i]), float(env_high[i])
 
-        # Winding half-pipe curve (Sonic 2 style banking)
-        curve_offset = np.sin(t * 1.15) * 38.0
-        # Player runs toward the active ring lane smoothly
-        player_ang = np.sin(t * 1.6) * 0.55
+        # Track banking curve + Mr. Teehee climbing high up both walls!
+        curve = np.sin(t * 1.15) * 0.045
+        player_ang = np.sin(t * 1.55) * 0.98 # swings up to +-56 degrees on the curved walls!
 
-        # 1. Sky + Twinkling Parallax Stars
+        # 1. Sky + Stars
         frame = np.zeros((FB_H, FB_W, 3), dtype=np.uint8)
-        # Deep Genesis indigo sky gradient
-        sky_mask = yy < horizon_y
-        sky_grad = np.clip(yy / horizon_y, 0.0, 1.0)
-        frame[sky_mask, 0] = (10 + 28 * sky_grad[sky_mask]).astype(np.uint8)
-        frame[sky_mask, 1] = (8 + 20 * sky_grad[sky_mask]).astype(np.uint8)
-        frame[sky_mask, 2] = (38 + 75 * sky_grad[sky_mask]).astype(np.uint8)
+        sky_grad = np.clip(yy / (FB_H * 0.55), 0.0, 1.0)
+        frame[:, :, 0] = (8 + 24 * sky_grad).astype(np.uint8)
+        frame[:, :, 1] = (6 + 18 * sky_grad).astype(np.uint8)
+        frame[:, :, 2] = (34 + 70 * sky_grad).astype(np.uint8)
 
         for s_idx in range(n_stars):
-            sx = int((star_x[s_idx] - curve_offset * 0.4 * star_spd[s_idx]) % FB_W)
+            sx = int((star_x[s_idx] - curve * 450.0 * star_spd[s_idx]) % FB_W)
             sy = int(star_y[s_idx])
             bright = 180 if (i + s_idx) % 7 != 0 else 255
             frame[sy, sx] = [bright, bright, 255]
 
-        # 2. Curved 3D Half-Pipe Checkerboard Track
-        # Map pixels below horizon onto cylindrical trough coordinates
-        dy = yy - horizon_y
-        ground = dy > 0.5
-        depth = np.zeros_like(yy)
-        depth[ground] = 115.0 / (dy[ground] + 2.0)
+        # 2. Curved 3D Half-Pipe Checkerboard
+        # Apply subtle winding curve to hit_z / angle
+        curved_ang = cyl_ang + curve * (hit_z * hit_z) * 0.08
+        in_pipe = (t_hit > 0.0) & (hit_z > 0.2) & (hit_z < 18.0) & (np.abs(curved_ang) <= 1.42)
 
-        # Curve center shifts with depth (farther = more curved)
-        track_cx = FB_W * 0.5 + curve_offset * np.clip(depth * 0.14, 0.0, 1.5)
-        nx = (xx - track_cx) / (dy * 1.35 + 16.0) # normalized across pipe width (-1..1)
-
-        # Cylindrical half-pipe wall mask (|nx| <= 1.18)
-        in_pipe = ground & (np.abs(nx) <= 1.18)
-        pipe_u = np.arcsin(np.clip(nx / 1.18, -1.0, 1.0)) # angle across trough (-pi/2 .. pi/2)
-        pipe_z = depth + t * 14.0 # scrolling forward!
-
-        # Checkerboard pattern in (pipe_u, pipe_z)
-        cu = np.floor(pipe_u * 4.5).astype(np.int32)
-        cz = np.floor(pipe_z * 1.2).astype(np.int32)
+        cu = np.floor(curved_ang * 4.5).astype(np.int32)
+        cz = np.floor((hit_z + t * 11.5) * 1.6).astype(np.int32)
         chk = (cu + cz) & 1
 
-        # Distant fog fade near horizon
-        fog = np.clip((dy - 1.0) / 36.0, 0.15, 1.0)
-        # Sonic 2 Special Stage vibrant blue/cyan & warm orange/amber checkerboard!
+        fog = np.clip(1.0 - (hit_z / 18.0), 0.12, 1.0)
         col_a = np.array([18.0, 62.0, 185.0])
         col_b = np.array([25.0, 175.0, 245.0]) if (int(t * 2) % 2 == 0) else np.array([245.0, 115.0, 20.0])
 
         pipe_col = np.where(chk[:, :, None] == 0, col_a, col_b) * fog[:, :, None]
-        # Bright neon side rails on edges of half-pipe
-        rail = in_pipe & (np.abs(nx) > 1.06)
+        rail = in_pipe & (np.abs(curved_ang) > 1.30)
         pipe_col[rail] = [255.0, 210.0, 65.0]
-
         frame[in_pipe] = np.clip(pipe_col[in_pipe], 0, 255).astype(np.uint8)
 
-        # 3. 3D-Projected Spinning Gold Rings rushing down the half-pipe
+        # Helper to project 3D cylinder point (ang, z) -> screen (sx, sy)
+        def project_cyl(ang_val: float, z_val: float, lift: float = 0.0):
+            # Position on cylinder (radius R - lift)
+            rr = R - lift
+            wx = rr * np.sin(ang_val) - curve * (z_val * z_val) * 0.08
+            wy = R - rr * np.cos(ang_val)
+            # Transform to camera space (subtract cam_y=0.68, un-rotate pitch)
+            cy_c = wy - 0.68
+            cz_c = z_val
+            ry_p = cy_c * cp - cz_c * sp
+            rz_p = cy_c * sp + cz_c * cp
+            if rz_p <= 0.1:
+                return None
+            sx = FB_W * 0.5 + (wx / rz_p) * focal
+            sy = FB_H * 0.5 - (ry_p / rz_p) * focal
+            return sx, sy, rz_p
+
+        # 3. 3D-Projected Spinning Gold Rings along the curved walls
         for r_item in rings:
             t_spawn, lane_ang = r_item
             dt_r = t - t_spawn
             if dt_r < 0.0 or dt_r > 1.9:
                 continue
-            # z goes from far (depth ~ 18) to near player (depth ~ 1.1)
-            z_cur = 18.0 * (1.0 - dt_r / 1.9) ** 1.7 + 1.05
-            ry_scr = horizon_y + 115.0 / z_cur - 2.0
-            if ry_scr < horizon_y or ry_scr > FB_H + 10:
+            z_cur = 17.0 * (1.0 - dt_r / 1.9) ** 1.6 + 1.55
+            proj_pt = project_cyl(lane_ang, z_cur, lift=0.14)
+            if proj_pt is None:
                 continue
+            rx_scr, ry_scr, rz_p = proj_pt
 
-            rcx = FB_W * 0.5 + curve_offset * np.clip(z_cur * 0.14, 0.0, 1.5)
-            # Project lane_ang onto curved pipe trough
-            rx_scr = rcx + np.sin(lane_ang) * 1.05 * ((ry_scr - horizon_y) * 1.35 + 16.0)
-            ry_lift = ry_scr - np.cos(lane_ang) * 4.0 - (14.0 / z_cur)
-
-            # Collection check when ring reaches player depth!
-            if dt_r > 1.72 and abs(lane_ang - player_ang) < 0.35:
-                r_item[0] = -99.0 # collected!
+            if dt_r > 1.72 and abs(lane_ang - player_ang) < 0.38:
+                r_item[0] = -99.0
                 for _ in range(10):
                     sparkles.append([
-                        float(rx_scr), float(ry_lift),
+                        float(rx_scr), float(ry_scr),
                         float(rng.uniform(-35, 35)), float(rng.uniform(-45, 5)),
                         0.45
                     ])
                 continue
 
-            # 3D spin width modulation
-            spin_w = max(2, int(abs(np.cos(t * 7.5 + t_spawn * 3.0)) * (28.0 / z_cur)))
-            spr_h = max(3, int(28.0 / z_cur))
-            blit_sprite(frame, ring_rgb, ring_mask, int(rx_scr), int(ry_lift), spin_w, spr_h)
+            spin_w = max(2, int(abs(np.cos(t * 7.5 + t_spawn * 3.0)) * (36.0 / rz_p)))
+            spr_h = max(3, int(36.0 / rz_p))
+            blit_sprite(frame, ring_rgb, ring_mask, int(rx_scr), int(ry_scr), spin_w, spr_h)
 
-        # 4. Update & draw ring-collection sparkles
+        # 4. Sparkles
         new_sparkles = []
-        for sp in sparkles:
-            sp[0] += sp[2] / FPS
-            sp[1] += sp[3] / FPS
-            sp[4] -= 1.0 / FPS
-            if sp[4] > 0:
-                sx, sy = int(sp[0]), int(sp[1])
+        for sp_item in sparkles:
+            sp_item[0] += sp_item[2] / FPS
+            sp_item[1] += sp_item[3] / FPS
+            sp_item[4] -= 1.0 / FPS
+            if sp_item[4] > 0:
+                sx, sy = int(sp_item[0]), int(sp_item[1])
                 if 0 <= sx < FB_W - 1 and 0 <= sy < FB_H - 1:
                     frame[sy : sy + 2, sx : sx + 2] = [255, 240, 120]
-                new_sparkles.append(sp)
+                new_sparkles.append(sp_item)
         sparkles = new_sparkles
 
-        # 5. Draw Running Mr. Teehee at the bottom of the half-pipe!
-        px_base = int(FB_W * 0.5 + np.sin(player_ang) * 95.0)
-        py_base = 148
-        run_phase = t * (BPM / 60.0) * np.pi * 2.0 # locked to 128 BPM!
-        bob = int(abs(np.sin(run_phase)) * -4.0 - low * 3.0)
+        # 5. Running Mr. Teehee climbing & tilting sideways along the curved half-pipe!
+        p_proj = project_cyl(player_ang, 1.65, lift=0.0)
+        if p_proj is not None:
+            px_base, py_base, _ = p_proj
+            # Tilt perpendicular to the curved half-pipe wall!
+            tilt = -player_ang * 0.92
+            ct, st_t = np.cos(tilt), np.sin(tilt)
 
-        # Draw ground shadow + running legs & pumping arms with PIL
-        pil_f = Image.fromarray(frame, "RGB")
-        draw = ImageDraw.Draw(pil_f)
+            def rot_pt(lx, ly):
+                return (px_base + lx * ct - ly * st_t, py_base + lx * st_t + ly * ct)
 
-        # Shadow on pipe floor
-        draw.ellipse([px_base - 14, py_base + 14, px_base + 14, py_base + 21], fill=(8, 18, 52))
+            run_phase = t * (BPM / 60.0) * np.pi * 2.0
+            bob = abs(np.sin(run_phase)) * -3.5 - low * 2.5
 
-        # Running legs (alternating stride)
-        stride_l = np.sin(run_phase) * 10.0
-        stride_r = np.sin(run_phase + np.pi) * 10.0
-        lift_l = max(0.0, np.cos(run_phase)) * 6.0
-        lift_r = max(0.0, np.cos(run_phase + np.pi)) * 6.0
+            pil_f = Image.fromarray(frame, "RGB")
+            draw = ImageDraw.Draw(pil_f)
 
-        hip_y = py_base + 2 + bob
-        # Left leg (Frutiger cyan/blue) + orange shoe
-        draw.line([(px_base - 4, hip_y), (px_base - 5 + stride_l * 0.4, py_base + 14 - lift_l)], fill=(20, 185, 255), width=4)
-        draw.rectangle([px_base - 8 + stride_l * 0.4, py_base + 12 - lift_l, px_base - 1 + stride_l * 0.4, py_base + 17 - lift_l], fill=(255, 110, 20))
+            # Shadow on wall
+            sh_c = rot_pt(0, 0)
+            draw.ellipse([sh_c[0] - 11, sh_c[1] - 4, sh_c[0] + 11, sh_c[1] + 4], fill=(8, 18, 52))
 
-        # Right leg
-        draw.line([(px_base + 4, hip_y), (px_base + 5 + stride_r * 0.4, py_base + 14 - lift_r)], fill=(15, 130, 235), width=4)
-        draw.rectangle([px_base + 2 + stride_r * 0.4, py_base + 12 - lift_r, px_base + 9 + stride_r * 0.4, py_base + 17 - lift_r], fill=(255, 110, 20))
+            stride_l = np.sin(run_phase) * 8.0
+            stride_r = np.sin(run_phase + np.pi) * 8.0
+            lift_l = max(0.0, np.cos(run_phase)) * 5.0
+            lift_r = max(0.0, np.cos(run_phase + np.pi)) * 5.0
 
-        # Torso + pumping arms
-        draw.rectangle([px_base - 7, hip_y - 12, px_base + 7, hip_y + 2], fill=(255, 115, 20))
-        arm_l = np.sin(run_phase + np.pi) * 7.0
-        arm_r = np.sin(run_phase) * 7.0
-        draw.line([(px_base - 7, hip_y - 9), (px_base - 13, hip_y - 2 + arm_l)], fill=(20, 200, 255), width=3)
-        draw.line([(px_base + 7, hip_y - 9), (px_base + 13, hip_y - 2 + arm_r)], fill=(20, 200, 255), width=3)
+            hip_y = -13.0 + bob
+            # Legs
+            draw.line([rot_pt(-4, hip_y), rot_pt(-4 + stride_l * 0.4, -2 - lift_l)], fill=(20, 185, 255), width=4)
+            draw.line([rot_pt( 4, hip_y), rot_pt( 4 + stride_r * 0.4, -2 - lift_r)], fill=(15, 130, 235), width=4)
+            # Shoes
+            f_l = rot_pt(-4 + stride_l * 0.4, -2 - lift_l)
+            f_r = rot_pt( 4 + stride_r * 0.4, -2 - lift_r)
+            draw.ellipse([f_l[0] - 3, f_l[1] - 3, f_l[0] + 3, f_l[1] + 3], fill=(255, 110, 20))
+            draw.ellipse([f_r[0] - 3, f_r[1] - 3, f_r[0] + 3, f_r[1] + 3], fill=(255, 110, 20))
 
-        frame = np.asarray(pil_f, dtype=np.uint8).copy()
+            # Torso + pumping arms
+            draw.line([rot_pt(0, hip_y), rot_pt(0, hip_y - 12)], fill=(255, 115, 20), width=11)
+            arm_l = np.sin(run_phase + np.pi) * 6.0
+            arm_r = np.sin(run_phase) * 6.0
+            draw.line([rot_pt(-6, hip_y - 9), rot_pt(-12, hip_y - 2 + arm_l)], fill=(20, 200, 255), width=3)
+            draw.line([rot_pt( 6, hip_y - 9), rot_pt( 12, hip_y - 2 + arm_r)], fill=(20, 200, 255), width=3)
 
-        # Blit Mr. Teehee's bobbing head on top!
-        blit_sprite(frame, head_rgb, head_mask, px_base, hip_y - 26, head_w, head_h)
+            frame = np.asarray(pil_f, dtype=np.uint8).copy()
+
+            # Rotated Mr. Teehee head tilted sideways with her body!
+            hc = rot_pt(0, hip_y - 25)
+            head_px = np.round(hc[0] + (h_rx * ct - h_ry * st_t)).astype(np.int32)
+            head_py = np.round(hc[1] + (h_rx * st_t + h_ry * ct)).astype(np.int32)
+            hv = (head_px >= 0) & (head_px < FB_W) & (head_py >= 0) & (head_py < FB_H)
+            frame[head_py[hv], head_px[hv]] = h_col[hv]
 
         proc.stdin.write(frame.tobytes())
 
@@ -307,7 +334,7 @@ def main():
     ret = proc.wait()
     ffmpeg_log.close()
     if ret != 0:
-        err = open("/tmp/ffmpeg_stage13.log", "r").read()
+        err = open("/tmp/ffmpeg_stage13b.log", "r").read()
         raise RuntimeError(f"FFmpeg failed:\n{err}")
     print(f"Done in {time.time() - t0:.1f}s! Saved {OUT_MP4}", flush=True)
 
