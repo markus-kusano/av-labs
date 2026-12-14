@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw
 
 WAV_PATH = "/home/antigravity/av-labs/out/stage3_b_full_cut.wav"
 PNG_PATH = "/home/antigravity/av-labs/assets/bern-smalllest.png"
-OUT_MP4 = "/home/antigravity/av-labs/out/stage12b_dense_teehee_wall.mp4"
+OUT_MP4 = "/home/antigravity/av-labs/out/stage12c_lush_trees_living_cells.mp4"
 
 FB_W, FB_H = 320, 180
 OUT_W, OUT_H = 1280, 720
@@ -164,6 +164,18 @@ def main():
     water_curr = np.zeros((FB_H, FB_W), dtype=np.int32)
     water_prev = np.zeros((FB_H, FB_W), dtype=np.int32)
 
+    # Ch3 Randomized L-System Tree Specs (6 varied trees)
+    tree_specs = []
+    for tx_base in (26, 78, 134, 192, 248, 296):
+        tree_specs.append({
+            "x": float(tx_base + rng.uniform(-8, 8)),
+            "len": float(rng.uniform(26.0, 39.0)),
+            "lean": float(rng.uniform(-0.22, 0.22)),
+            "asym": float(rng.uniform(-0.14, 0.14)),
+            "phase": float(rng.uniform(0.0, 2.0 * np.pi)),
+            "depth": int(rng.choice([6, 7])),
+        })
+
     # Ch4 Gray-Scott setup
     U = np.ones((FB_H, FB_W), dtype=np.float32)
     V = np.zeros((FB_H, FB_W), dtype=np.float32)
@@ -285,28 +297,36 @@ def main():
             sway = np.sin(lt * 2.5) * 0.14 + high * 0.22
             spread = 0.36 + 0.32 * low
 
-            def draw_tree(x, y, ang, length, depth):
-                if depth <= 0 or length < 2.2:
+            def draw_tree(x, y, ang, length, depth, asym, sway_local):
+                if depth <= 0 or length < 2.0:
                     return
                 nx = x + np.cos(ang) * length
                 ny = y + np.sin(ang) * length
                 lum = hero_lum[int(ny) % FB_H, int(nx) % FB_W]
                 col = (235, 110, 20) if depth > 3 else (25, int(175 + 75 * lum), int(210 + 45 * lum))
                 draw.line([(x, y), (nx, ny)], fill=col, width=max(1, depth // 2))
-                draw_tree(nx, ny, ang - spread + sway * 0.3, length * 0.73, depth - 1)
-                draw_tree(nx, ny, ang + spread + sway * 0.3, length * 0.73, depth - 1)
 
-            for rx in (44, 115, 205, 276):
-                draw_tree(rx, FB_H - 4, -np.pi / 2.0 + sway * 0.2, 34.0, 6)
+                # Dense leaf canopy clusters on outer branches
+                if depth <= 2:
+                    for lx_off, ly_off in ((-2, -1), (2, -1), (0, 2), (-1, 1)):
+                        lc = (20, int(185 + 65 * lum), 255) if (depth == 1) else (45, 225, int(175 + 70 * lum))
+                        draw.rectangle([nx + lx_off - 1, ny + ly_off - 1, nx + lx_off + 1, ny + ly_off + 1], fill=lc)
+
+                draw_tree(nx, ny, ang - spread + asym + sway_local * 0.3, length * 0.74, depth - 1, asym, sway_local)
+                draw_tree(nx, ny, ang + spread + asym + sway_local * 0.3, length * 0.74, depth - 1, asym, sway_local)
+                if depth == 3:
+                    # Extra middle sub-branch for fuller leaf density
+                    draw_tree(nx, ny, ang + sway_local * 0.2, length * 0.68, depth - 1, asym, sway_local)
+
+            for ts in tree_specs:
+                sway_local = np.sin(lt * 2.5 + ts["phase"]) * 0.14 + high * 0.22
+                draw_tree(ts["x"], FB_H - 4, -np.pi / 2.0 + ts["lean"] + sway_local * 0.2, ts["len"], ts["depth"], ts["asym"], sway_local)
 
             bg_trees = bayer_dither_rgb(np.asarray(canvas), bayer_01, levels=6)
             # Blend phosphor trail from previous frame's swirling pixels
             frame = np.clip(bg_trees.astype(np.int32) + (trail_buf.astype(np.int32) >> 1), 0, 255).astype(np.uint8)
 
             # Pixel-Swirl Snake Choreography:
-            # 0.00..0.38: pixels stream in along slithering Lissajous snake
-            # 0.38..0.72: coil & assemble into gliding Mr. Teehee photo
-            # 0.72..1.00: swirl-dissolve back into snake ribbon!
             if prog < 0.38:
                 assemble = smoothstep(0.15, 0.38, prog)
             elif prog < 0.72:
@@ -314,16 +334,13 @@ def main():
             else:
                 assemble = 1.0 - smoothstep(0.72, 0.96, prog)
 
-            # Gliding photo center (never static!)
             cx = FB_W * 0.5 + np.sin(lt * 2.1) * 65.0
             cy = FB_H * 0.5 + np.cos(lt * 1.7) * 16.0
 
-            # Slithering Pon de Floor snake path per pixel
             st = lt * 2.6 - p_lag
             sn_x = FB_W * 0.5 + np.sin(st * 1.9) * 125.0 + np.cos(st * 4.3) * 28.0 + p_jitter[:, 0] * (1.0 - assemble)
             sn_y = FB_H * 0.5 + np.cos(st * 1.5) * 62.0 + np.sin(st * 3.7) * 18.0 + p_jitter[:, 1] * (1.0 - assemble)
 
-            # Add rotational swirl during transition
             swirl_ang = (1.0 - assemble) * 4.5
             ca_s, sa_s = np.cos(swirl_ang), np.sin(swirl_ang)
             target_x = cx + (p_rx * ca_s - p_ry * sa_s)
@@ -338,9 +355,20 @@ def main():
             frame[cur_y[valid], cur_x[valid]] = p_rgb[valid]
 
         else:
-            # --- CHAPTER 4: LIVE GRAY-SCOTT CORAL + SWIRL REASSEMBLY + RGB GHOST ECHO ---
+            # --- CHAPTER 4: LIVING ADVECTED GRAY-SCOTT CORAL + SWIRL REASSEMBLY ---
             lt = t - BAR_DUR * 6
             prog = min(1.0, lt / (BAR_DUR * 2.2))
+
+            # Undulating / swirling fluid advection so the cells swim across the screen!
+            sx_wave = np.round(np.sin(yy[:, 0] * 0.06 + lt * 3.2) * (1.0 + 2.2 * low)).astype(np.int32)
+            for row_i in range(FB_H):
+                if sx_wave[row_i] != 0:
+                    U[row_i] = np.roll(U[row_i], sx_wave[row_i])
+                    V[row_i] = np.roll(V[row_i], sx_wave[row_i])
+            dy_shift = int(round(np.cos(lt * 2.1) * (1.0 + 1.8 * high)))
+            if dy_shift != 0:
+                U = np.roll(U, dy_shift, axis=0)
+                V = np.roll(V, dy_shift, axis=0)
 
             feed_map = 0.035 + 0.022 * hero_lum * prog
             kill = 0.062 - 0.008 * prog
