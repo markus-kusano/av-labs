@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw
 WAV_PATH = "/home/antigravity/av-labs/out/stage3_b_full_cut.wav"
 PNG_PATH = "/home/antigravity/av-labs/assets/bern-smalllest.png"
 HAIR_TEX_PATH = "/home/antigravity/av-labs/out/tex1_lic_hair.png"
-OUT_MP4 = "/home/antigravity/av-labs/out/stage12e_snake_head.mp4"
+OUT_MP4 = "/home/antigravity/av-labs/out/stage12f_coral_tunnel.mp4"
 
 FB_W, FB_H = 320, 180
 OUT_W, OUT_H = 1280, 720
@@ -191,12 +191,26 @@ def main():
             "depth": int(rng.choice([6, 7])),
         })
 
-    # Ch4 Gray-Scott setup
-    U = np.ones((FB_H, FB_W), dtype=np.float32)
-    V = np.zeros((FB_H, FB_W), dtype=np.float32)
-    for sp in rng.choice(FB_H * FB_W, size=140):
-        sy, sx = sp // FB_W, sp % FB_W
-        V[max(0, sy - 1) : min(FB_H, sy + 2), max(0, sx - 1) : min(FB_W, sx + 2)] = 0.75
+    # Ch4 Live 256x256 Gray-Scott + Polar Tunnel LUTs
+    dx_c = xx - FB_W * 0.5
+    dy_c = yy - FB_H * 0.5
+    r_c = np.sqrt(dx_c * dx_c + dy_c * dy_c) + 1e-4
+    ang_c = np.arctan2(dy_c, dx_c)
+    dist_lut = ((32.0 * 256.0) / (r_c + 12.0)).astype(np.int32)
+    angle_lut = ((ang_c / np.pi) * 128.0).astype(np.int32)
+
+    im_256 = Image.open(PNG_PATH).convert("RGBA").resize((256, 256), Image.BILINEAR)
+    bg_256 = Image.new("RGBA", (256, 256), (10, 28, 72, 255))
+    arr_256 = np.asarray(Image.alpha_composite(bg_256, im_256).convert("RGB"), dtype=np.float32)
+    hero_lum_256 = (0.299 * arr_256[:, :, 0] + 0.587 * arr_256[:, :, 1] + 0.114 * arr_256[:, :, 2]) / 255.0
+
+    U = np.ones((256, 256), dtype=np.float32)
+    V = np.zeros((256, 256), dtype=np.float32)
+    for sp in rng.choice(256 * 256, size=140):
+        sy, sx = sp // 256, sp % 256
+        for d_y in (-1, 0, 1):
+            for d_x in (-1, 0, 1):
+                V[(sy + d_y) % 256, (sx + d_x) % 256] = 0.75
     U -= V * 0.5
 
     ffmpeg_log = open("/tmp/ffmpeg_stage12.log", "wb")
@@ -399,22 +413,22 @@ def main():
             frame[head_py[h_valid], head_px[h_valid]] = h_rgb[h_valid]
 
         else:
-            # --- CHAPTER 4: LIVING ADVECTED GRAY-SCOTT CORAL + SWIRL REASSEMBLY ---
+            # --- CHAPTER 4: LIVE ADVECTED GRAY-SCOTT CORAL IN POLAR TUNNEL + SWIRL REASSEMBLY ---
             lt = t - BAR_DUR * 6
             prog = min(1.0, lt / (BAR_DUR * 2.2))
 
-            # Undulating / swirling fluid advection so the cells swim across the screen!
-            sx_wave = np.round(np.sin(yy[:, 0] * 0.06 + lt * 3.2) * (1.0 + 2.2 * low)).astype(np.int32)
-            for row_i in range(FB_H):
+            # Undulating / swirling fluid advection on 256x256 tile
+            sx_wave = np.round(np.sin(np.arange(256) * 0.06 + lt * 3.2) * (1.0 + 2.0 * low)).astype(np.int32)
+            for row_i in range(256):
                 if sx_wave[row_i] != 0:
                     U[row_i] = np.roll(U[row_i], sx_wave[row_i])
                     V[row_i] = np.roll(V[row_i], sx_wave[row_i])
-            dy_shift = int(round(np.cos(lt * 2.1) * (1.0 + 1.8 * high)))
+            dy_shift = int(round(np.cos(lt * 2.1) * (1.0 + 1.5 * high)))
             if dy_shift != 0:
                 U = np.roll(U, dy_shift, axis=0)
                 V = np.roll(V, dy_shift, axis=0)
 
-            feed_map = 0.035 + 0.022 * hero_lum * prog
+            feed_map = 0.035 + 0.020 * hero_lum_256 * prog
             kill = 0.062 - 0.008 * prog
             for _ in range(5):
                 lap_u = (
@@ -439,7 +453,14 @@ def main():
                 + np.array([255.0, 110.0, 15.0]) * v_norm
                 + (U[:, :, None] * v_norm) * np.array([20.0, 220.0, 255.0]) * 0.7
             )
-            frame = bayer_dither_rgb(np.clip(coral_img, 0, 255).astype(np.uint8), bayer_01, levels=6)
+            coral_tile = bayer_dither_rgb(np.clip(coral_img, 0, 255).astype(np.uint8), bayer_01, levels=6)
+
+            # Map live coral tile through the Polar Tunnel LUT!
+            tu = (dist_lut + int(lt * 150 + low * 40)) & 255
+            tv = (angle_lut + int(np.cos(lt * 2.4) * 70 + high * 45)) & 255
+            frame = coral_tile[tu, tv].copy()
+            if high > 0.55:
+                frame = np.roll(frame, 1, axis=2)
 
             # Swirl pixels from coral edges into gliding Mr. Teehee + RGB ghost echo
             assemble = smoothstep(0.15, 0.65, prog) * (1.0 - smoothstep(0.80, 1.0, prog) * 0.7)
