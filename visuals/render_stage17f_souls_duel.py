@@ -1,0 +1,812 @@
+#!/usr/bin/env python3
+"""
+Stage 17: Low-Poly N64 Ocarina of Time Style — Mr. Teehee's Shadow Temple!
+Rendered with headless OpenGL 3.3+ (moderngl + xvfb-run):
+- Narrow dark hallway with dirty faded pastel-pink brick texture & flickering wall torches
+- Opens into a foggy Shadow Temple courtyard with a gnarled tree & puffy pink leaves
+- Curvey pastel-pink Link Mr. Teehee with dark shadowy belts, gauntlets, boots,
+  back shield & sword scabbard, pointed pink cap, and glowing Navi fairy
+- Spooky pastel-purple unicorn enemy with pastel rainbow mane/tail & pastel-blue bottom
+  jumping up and down in the foggy courtyard!
+"""
+import subprocess
+import time
+import numpy as np
+import moderngl
+from PIL import Image, ImageDraw
+
+WAV_PATH = "/home/antigravity/av-labs/out/stage15_b_bukem_dnb_extended.wav"
+OUT_MP4 = "/home/antigravity/av-labs/out/stage17f_souls_duel.mp4"
+
+W, H = 960, 720  # Classic N64 4:3 crisp aspect ratio
+FPS = 30
+DURATION = 19.5
+
+
+# --- Math Helpers (Column-major 4x4 matrices for OpenGL) ---
+def mat4_identity():
+    return np.eye(4, dtype=np.float32)
+
+
+def mat4_translate(x, y, z):
+    m = np.eye(4, dtype=np.float32)
+    m[0, 3], m[1, 3], m[2, 3] = x, y, z
+    return m
+
+
+def mat4_scale(sx, sy, sz):
+    m = np.eye(4, dtype=np.float32)
+    m[0, 0], m[1, 1], m[2, 2] = sx, sy, sz
+    return m
+
+
+def mat4_rot_x(a):
+    c, s = np.cos(a), np.sin(a)
+    m = np.eye(4, dtype=np.float32)
+    m[1, 1], m[1, 2], m[2, 1], m[2, 2] = c, -s, s, c
+    return m
+
+
+def mat4_rot_y(a):
+    c, s = np.cos(a), np.sin(a)
+    m = np.eye(4, dtype=np.float32)
+    m[0, 0], m[0, 2], m[2, 0], m[2, 2] = c, s, -s, c
+    return m
+
+
+def mat4_rot_z(a):
+    c, s = np.cos(a), np.sin(a)
+    m = np.eye(4, dtype=np.float32)
+    m[0, 0], m[0, 1], m[1, 0], m[1, 1] = c, -s, s, c
+    return m
+
+
+def mat4_perspective(fov_deg, aspect, near, far):
+    f = 1.0 / np.tan(np.radians(fov_deg) * 0.5)
+    m = np.zeros((4, 4), dtype=np.float32)
+    m[0, 0] = f / aspect
+    m[1, 1] = f
+    m[2, 2] = (far + near) / (near - far)
+    m[2, 3] = (2.0 * far * near) / (near - far)
+    m[3, 2] = -1.0
+    return m
+
+
+def mat4_look_at(eye, target, up=(0.0, 1.0, 0.0)):
+    eye = np.asarray(eye, dtype=np.float32)
+    target = np.asarray(target, dtype=np.float32)
+    up = np.asarray(up, dtype=np.float32)
+    f = target - eye
+    f /= np.linalg.norm(f) + 1e-8
+    s = np.cross(f, up)
+    s /= np.linalg.norm(s) + 1e-8
+    u = np.cross(s, f)
+    m = np.eye(4, dtype=np.float32)
+    m[0, :3] = s
+    m[1, :3] = u
+    m[2, :3] = -f
+    m[0, 3] = -np.dot(s, eye)
+    m[1, 3] = -np.dot(u, eye)
+    m[2, 3] = np.dot(f, eye)
+    return m
+
+
+# --- Low-Poly Mesh Builders (pos3 + normal3 + uv2 + color3 = 11 floats/vert) ---
+def make_box(w=1.0, h=1.0, d=1.0, color=(1, 1, 1), uv_scale=(1.0, 1.0)):
+    hw, hh, hd = w * 0.5, h * 0.5, d * 0.5
+    faces = [
+        # (normal, [(x,y,z,u,v), ...])
+        ((0, 0, 1),  [(-hw, -hh, hd, 0, 0), (hw, -hh, hd, 1, 0), (hw, hh, hd, 1, 1), (-hw, hh, hd, 0, 1)]),
+        ((0, 0, -1), [(hw, -hh, -hd, 0, 0), (-hw, -hh, -hd, 1, 0), (-hw, hh, -hd, 1, 1), (hw, hh, -hd, 0, 1)]),
+        ((1, 0, 0),  [(hw, -hh, hd, 0, 0), (hw, -hh, -hd, 1, 0), (hw, hh, -hd, 1, 1), (hw, hh, hd, 0, 1)]),
+        ((-1, 0, 0), [(-hw, -hh, -hd, 0, 0), (-hw, -hh, hd, 1, 0), (-hw, hh, hd, 1, 1), (-hw, hh, -hd, 0, 1)]),
+        ((0, 1, 0),  [(-hw, hh, hd, 0, 0), (hw, hh, hd, 1, 0), (hw, hh, -hd, 1, 1), (-hw, hh, -hd, 0, 1)]),
+        ((0, -1, 0), [(-hw, -hh, -hd, 0, 0), (hw, -hh, -hd, 1, 0), (hw, -hh, hd, 1, 1), (-hw, -hh, hd, 0, 1)]),
+    ]
+    verts = []
+    for n, quad in faces:
+        for idx in (0, 1, 2, 0, 2, 3):
+            x, y, z, u, v = quad[idx]
+            verts.extend([x, y, z, n[0], n[1], n[2], u * uv_scale[0], v * uv_scale[1], color[0], color[1], color[2]])
+    return np.array(verts, dtype=np.float32)
+
+
+def make_lathe(profile, segs=10, color=(1, 1, 1), rx_scale=1.0, rz_scale=1.0, uv_u_repeat=1.0):
+    """
+    Revolves a 2D profile [(radius, y), ...] around Y axis into low-poly triangles.
+    Great for curvey torsos, flared tunics, hats, limbs, horns, and tree trunks!
+    """
+    verts = []
+    angs = np.linspace(0, 2 * np.pi, segs + 1)
+    for k in range(len(profile) - 1):
+        r0, y0 = profile[k]
+        r1, y1 = profile[k + 1]
+        for s in range(segs):
+            a0, a1 = angs[s], angs[s + 1]
+            p00 = np.array([r0 * np.cos(a0) * rx_scale, y0, r0 * np.sin(a0) * rz_scale])
+            p10 = np.array([r0 * np.cos(a1) * rx_scale, y0, r0 * np.sin(a1) * rz_scale])
+            p11 = np.array([r1 * np.cos(a1) * rx_scale, y1, r1 * np.sin(a1) * rz_scale])
+            p01 = np.array([r1 * np.cos(a0) * rx_scale, y1, r1 * np.sin(a0) * rz_scale])
+
+            v0 = k / max(len(profile) - 1, 1)
+            v1 = (k + 1) / max(len(profile) - 1, 1)
+            u0 = (s / segs) * uv_u_repeat
+            u1 = ((s + 1) / segs) * uv_u_repeat
+            tris_uv = [
+                ((p00, u0, v0), (p10, u1, v0), (p11, u1, v1)),
+                ((p00, u0, v0), (p11, u1, v1), (p01, u0, v1)),
+            ]
+            for tri_uv in tris_uv:
+                pA, pB, pC = tri_uv[0][0], tri_uv[1][0], tri_uv[2][0]
+                n = np.cross(pB - pA, pC - pA)
+                ln = np.linalg.norm(n)
+                if ln < 1e-6:
+                    continue
+                n /= ln
+                for pt, uu, vv in tri_uv:
+                    verts.extend([pt[0], pt[1], pt[2], n[0], n[1], n[2], uu, vv, color[0], color[1], color[2]])
+    return np.array(verts, dtype=np.float32)
+
+
+def make_octa_puff(radius=1.0, color=(1, 1, 1)):
+    """Low-poly N64 puffball (for tree leaves, unicorn mane puffs, and torch flames)."""
+    pts = [
+        (0, radius, 0), (radius, 0, 0), (0, 0, radius),
+        (-radius, 0, 0), (0, 0, -radius), (0, -radius, 0),
+    ]
+    tris = [
+        (0, 2, 1), (0, 3, 2), (0, 4, 3), (0, 1, 4),
+        (5, 1, 2), (5, 2, 3), (5, 3, 4), (5, 4, 1),
+    ]
+    verts = []
+    for i0, i1, i2 in tris:
+        p0, p1, p2 = np.array(pts[i0]), np.array(pts[i1]), np.array(pts[i2])
+        n = np.cross(p1 - p0, p2 - p0)
+        n /= np.linalg.norm(n) + 1e-8
+        for pt in (p0, p1, p2):
+            verts.extend([pt[0], pt[1], pt[2], n[0], n[1], n[2], 0.5, 0.5, color[0], color[1], color[2]])
+    return np.array(verts, dtype=np.float32)
+
+
+# --- Procedural N64 Textures ---
+def make_dirty_pink_brick_texture() -> Image.Image:
+    """64x64 dirty faded pastel-pink Shadow Temple brick texture."""
+    rng = np.random.default_rng(77)
+    im = Image.new("RGB", (64, 64), (72, 46, 62))  # dark dusty plum mortar
+    d = ImageDraw.Draw(im)
+    row_h = 16
+    brick_w = 32
+    for row in range(4):
+        y0 = row * row_h
+        offset = 16 if (row % 2 == 1) else 0
+        for col in range(-1, 3):
+            x0 = col * brick_w + offset
+            tone = int(rng.integers(-12, 14))
+            r = np.clip(168 + tone, 120, 210)
+            g = np.clip(108 + tone // 2, 75, 145)
+            b = np.clip(134 + tone, 95, 170)
+            d.rectangle([x0 + 1, y0 + 1, x0 + brick_w - 2, y0 + row_h - 2], fill=(r, g, b))
+            # Top highlight & bottom shadow grime
+            d.line([(x0 + 1, y0 + 1), (x0 + brick_w - 2, y0 + 1)], fill=(min(255, r + 22), min(255, g + 18), min(255, b + 20)))
+            d.line([(x0 + 1, y0 + row_h - 2), (x0 + brick_w - 2, y0 + row_h - 2)], fill=(r - 32, g - 26, b - 28))
+    # Dirty speckles / weathering
+    arr = np.asarray(im).copy().astype(np.int32)
+    noise = rng.integers(-18, 15, size=(64, 64, 1))
+    arr = np.clip(arr + noise, 25, 235).astype(np.uint8)
+    return Image.fromarray(arr, "RGB")
+
+
+
+
+def make_crochet_hat_texture() -> Image.Image:
+    """64x64 pastel-pink & cream granny-square crochet texture with red cherries."""
+    im = Image.new("RGB", (64, 64), (250, 175, 208))
+    d = ImageDraw.Draw(im)
+    # Pink ruffled brim (bottom v=0..16)
+    d.rectangle([0, 0, 63, 16], fill=(248, 152, 194))
+    for x in range(0, 64, 8):
+        d.rectangle([x + 2, 2, x + 5, 12], fill=(255, 205, 226))
+    # Cream granny-square center with red cherries & green leaves
+    d.rectangle([6, 18, 57, 56], fill=(255, 244, 246), outline=(245, 160, 198), width=3)
+    d.line([(32, 26), (22, 42)], fill=(95, 175, 92), width=3)
+    d.line([(32, 26), (42, 42)], fill=(95, 175, 92), width=3)
+    d.polygon([(32, 24), (44, 20), (39, 29)], fill=(88, 165, 86))
+    d.ellipse([13, 37, 27, 51], fill=(235, 38, 72), outline=(165, 20, 48))
+    d.ellipse([36, 37, 50, 51], fill=(235, 38, 72), outline=(165, 20, 48))
+    d.point([(18, 41), (19, 41), (41, 41), (42, 41)], fill=(255, 210, 220))
+    return im
+
+def make_cherry_shield_texture() -> Image.Image:
+    """64x64 weathered dark-wood shield texture with a faded pastel cherry emblem."""
+    rng = np.random.default_rng(314)
+    im = Image.new("RGB", (64, 64), (66, 44, 52))
+    d = ImageDraw.Draw(im)
+    # Wood grain planks & dark border
+    for x in range(0, 64, 8):
+        shade = int(rng.integers(-8, 9))
+        d.rectangle([x, 0, x + 7, 63], fill=(66 + shade, 44 + shade // 2, 52 + shade))
+    d.rectangle([0, 0, 63, 63], outline=(42, 26, 36), width=4)
+    # Faded sage stem & leaf
+    d.line([(32, 16), (23, 34)], fill=(118, 138, 108), width=2)
+    d.line([(32, 16), (41, 34)], fill=(118, 138, 108), width=2)
+    d.polygon([(32, 15), (42, 12), (38, 20)], fill=(112, 134, 104))
+    # Two faded pastel-crimson cherries painted on the wood
+    d.ellipse([16, 32, 29, 46], fill=(178, 86, 112), outline=(118, 52, 74))
+    d.ellipse([34, 32, 47, 46], fill=(178, 86, 112), outline=(118, 52, 74))
+    d.point([(20, 36), (21, 36), (38, 36), (39, 36)], fill=(224, 164, 178))
+    arr = np.asarray(im).astype(np.int32) + rng.integers(-8, 8, size=(64, 64, 1))
+    return Image.fromarray(np.clip(arr, 15, 240).astype(np.uint8), "RGB")
+
+def make_courtyard_stone_texture() -> Image.Image:
+    """64x64 foggy dark-lavender stone floor texture."""
+    rng = np.random.default_rng(99)
+    arr = np.zeros((64, 64, 3), dtype=np.uint8)
+    arr[:, :] = [88, 66, 94]
+    im = Image.fromarray(arr, "RGB")
+    d = ImageDraw.Draw(im)
+    for y in range(0, 64, 16):
+        d.line([(0, y), (63, y)], fill=(54, 38, 62))
+    for x in range(0, 64, 16):
+        d.line([(x, 0), (x, 63)], fill=(54, 38, 62))
+    arr = np.asarray(im).astype(np.int32) + rng.integers(-10, 10, size=(64, 64, 1))
+    return Image.fromarray(np.clip(arr, 20, 200).astype(np.uint8), "RGB")
+
+
+VERTEX_SHADER = """
+#version 330
+in vec3 in_pos;
+in vec3 in_norm;
+in vec2 in_uv;
+in vec3 in_col;
+
+uniform mat4 u_mvp;
+uniform mat4 u_model;
+
+out vec3 v_world_pos;
+out vec3 v_norm;
+out vec2 v_uv;
+out vec3 v_col;
+
+void main() {
+    vec4 wp = u_model * vec4(in_pos, 1.0);
+    v_world_pos = wp.xyz;
+    v_norm = normalize(mat3(u_model) * in_norm);
+    v_uv = in_uv;
+    v_col = in_col;
+    gl_Position = u_mvp * vec4(in_pos, 1.0);
+}
+"""
+
+FRAGMENT_SHADER = """
+#version 330
+in vec3 v_world_pos;
+in vec3 v_norm;
+in vec2 v_uv;
+in vec3 v_col;
+
+uniform sampler2D u_tex;
+uniform int u_use_tex;
+uniform vec3 u_cam_pos;
+uniform vec3 u_fog_col;
+uniform float u_fog_density;
+uniform float u_emissive;
+
+// Up to 6 flickering torch point lights + Navi light
+uniform vec3 u_lights[7];
+uniform vec3 u_light_cols[7];
+
+out vec4 f_color;
+
+void main() {
+    vec3 base = v_col;
+    if (u_use_tex == 1) {
+        base *= texture(u_tex, v_uv).rgb;
+    }
+
+    // Moonlit ambient + soft directional fill
+    vec3 N = normalize(v_norm);
+    vec3 dir_light = normalize(vec3(0.3, 0.9, 0.4));
+    float diff = max(dot(N, dir_light), 0.0) * 0.42;
+    vec3 lit = base * (vec3(0.30, 0.24, 0.36) + vec3(0.75, 0.68, 0.85) * diff);
+
+    // Point lights (wall torches + Navi)
+    for (int i = 0; i < 7; i++) {
+        vec3 to_l = u_lights[i] - v_world_pos;
+        float dist = length(to_l);
+        float atten = 1.0 / (1.0 + 0.14 * dist + 0.07 * dist * dist);
+        float ndl = max(dot(N, normalize(to_l)), 0.15);
+        lit += base * u_light_cols[i] * ndl * atten;
+    }
+
+    lit += base * u_emissive;
+
+    // N64 Exponential Distance Fog
+    float cam_dist = length(u_cam_pos - v_world_pos);
+    float fog_f = 1.0 - exp(-pow(cam_dist * u_fog_density, 2.0));
+    fog_f = clamp(fog_f, 0.0, 0.92);
+    vec3 final_col = mix(lit, u_fog_col, fog_f);
+
+    f_color = vec4(clamp(final_col, 0.0, 1.0), 1.0);
+}
+"""
+
+
+def main():
+    t0 = time.time()
+    ctx = moderngl.create_standalone_context()
+    ctx.enable(moderngl.DEPTH_TEST)
+    prog = ctx.program(vertex_shader=VERTEX_SHADER, fragment_shader=FRAGMENT_SHADER)
+
+    fbo = ctx.simple_framebuffer((W, H))
+    fbo.use()
+
+    def upload_mesh(verts: np.ndarray):
+        vbo = ctx.buffer(verts.tobytes())
+        return ctx.vertex_array(prog, [(vbo, "3f 3f 2f 3f", "in_pos", "in_norm", "in_uv", "in_col")])
+
+    # Textures
+    brick_im = make_dirty_pink_brick_texture()
+    tex_brick = ctx.texture((64, 64), 3, brick_im.tobytes())
+    tex_brick.filter = (moderngl.LINEAR, moderngl.LINEAR)  # Classic N64 bilinear!
+
+    stone_im = make_courtyard_stone_texture()
+    tex_stone = ctx.texture((64, 64), 3, stone_im.tobytes())
+    tex_stone.filter = (moderngl.LINEAR, moderngl.LINEAR)
+
+    shield_im = make_cherry_shield_texture().transpose(Image.FLIP_TOP_BOTTOM)
+    tex_shield = ctx.texture((64, 64), 3, shield_im.tobytes())
+    tex_shield.filter = (moderngl.LINEAR, moderngl.LINEAR)
+
+    hat_im = make_crochet_hat_texture()
+    tex_hat = ctx.texture((64, 64), 3, hat_im.tobytes())
+    tex_hat.filter = (moderngl.LINEAR, moderngl.LINEAR)
+
+    # --- Build Environment Geometry ---
+    # Narrow Hallway (x in [-2.2, +2.2], y in [0, 3.6], z in [2.0, -14.0])
+    hall_floor = upload_mesh(make_box(4.4, 0.2, 16.0, (1.0, 0.92, 0.95), (2.2, 8.0)))
+    hall_ceil = upload_mesh(make_box(4.4, 0.2, 16.0, (0.75, 0.65, 0.78), (2.2, 8.0)))
+    hall_wall_l = upload_mesh(make_box(0.3, 3.6, 16.0, (1.0, 0.95, 0.98), (8.0, 1.8)))
+    hall_wall_r = upload_mesh(make_box(0.3, 3.6, 16.0, (1.0, 0.95, 0.98), (8.0, 1.8)))
+    arch_top = upload_mesh(make_box(4.8, 0.9, 0.6, (0.85, 0.72, 0.80), (2.4, 0.5)))
+
+    # Open Foggy Courtyard (z in [-14, -40], x in [-16, +16])
+    court_floor = upload_mesh(make_box(32.0, 0.2, 26.0, (0.95, 0.85, 0.95), (12.0, 10.0)))
+    pillar_mesh = upload_mesh(make_box(1.1, 5.0, 1.1, (0.82, 0.68, 0.78), (1.0, 2.5)))
+
+    # Torches (dark iron sconce + glowing flame puff)
+    sconce_mesh = upload_mesh(make_box(0.16, 0.45, 0.16, (0.18, 0.14, 0.20)))
+    flame_mesh = upload_mesh(make_octa_puff(0.18, (1.0, 0.58, 0.35)))
+
+    # Gnarled Temple Tree with Pink Puffy Leaves
+    trunk_mesh = upload_mesh(make_lathe([(0.48, 0.0), (0.32, 1.2), (0.26, 2.5), (0.18, 3.4)], segs=8, color=(0.30, 0.20, 0.26)))
+    leaf_puff_a = upload_mesh(make_octa_puff(1.15, (0.98, 0.66, 0.82)))
+    leaf_puff_b = upload_mesh(make_octa_puff(0.95, (1.00, 0.78, 0.88)))
+
+    # --- Build Curvey Pastel-Pink Link Mr. Teehee (with Shadowy Dark Belts & Shield!) ---
+    # Curvey hourglass torso & flared skirt tunic
+    teehee_tunic = upload_mesh(make_lathe([
+        (0.32, 0.00),   # flared skirt hem
+        (0.24, 0.22),   # hips
+        (0.14, 0.42),   # pinched waist
+        (0.22, 0.58),   # curvey bust
+        (0.16, 0.70),   # shoulders
+        (0.08, 0.74),   # neck
+    ], segs=10, color=(0.98, 0.64, 0.82), rx_scale=1.12, rz_scale=0.88))
+
+    # Dark shadowy waist belt + diagonal chest sword strap
+    dark_belt = upload_mesh(make_lathe([
+        (0.155, 0.39), (0.155, 0.46)
+    ], segs=10, color=(0.12, 0.09, 0.14), rx_scale=1.14, rz_scale=0.90))
+    gold_buckle = upload_mesh(make_box(0.10, 0.08, 0.06, (0.95, 0.82, 0.45)))
+    chest_strap = upload_mesh(make_box(0.08, 0.44, 0.34, (0.10, 0.08, 0.12)))
+
+    # Head, bangs, eyes, and pointed pastel-pink Link cap
+    skin_head = upload_mesh(make_octa_puff(0.20, (0.98, 0.84, 0.78)))
+    hair_back = upload_mesh(make_box(0.32, 0.28, 0.14, (0.20, 0.13, 0.16)))
+    # Rounded granny-square crochet bucket hat (flared brim + rounded dome, NOT pointy!)
+    link_cap = upload_mesh(make_lathe([
+        (0.32, -0.03), (0.24, 0.03), (0.23, 0.16), (0.18, 0.25), (0.01, 0.29)
+    ], segs=10, color=(1.0, 0.96, 0.98), uv_u_repeat=4.0))
+
+    # Limbs (pastel skin thighs, dark gauntlets & dark boots)
+    arm_mesh = upload_mesh(make_lathe([(0.065, 0.0), (0.055, -0.32)], segs=7, color=(0.98, 0.64, 0.82)))
+    gauntlet_mesh = upload_mesh(make_lathe([(0.072, -0.18), (0.062, -0.36)], segs=7, color=(0.14, 0.10, 0.16)))
+    leg_mesh = upload_mesh(make_lathe([(0.08, 0.0), (0.065, -0.26)], segs=7, color=(0.96, 0.82, 0.76)))
+    boot_mesh = upload_mesh(make_lathe([(0.095, -0.24), (0.085, -0.52)], segs=7, color=(0.13, 0.10, 0.15)))
+
+    # Link Shield & Sword on back (matching screenshot!)
+    shield_body = upload_mesh(make_box(0.44, 0.52, 0.07, (1.0, 0.96, 0.98)))
+    hat_cherry = upload_mesh(make_octa_puff(0.055, (0.94, 0.22, 0.42)))
+    hat_stem = upload_mesh(make_box(0.02, 0.10, 0.02, (0.42, 0.78, 0.46)))
+    shield_emblem = upload_mesh(make_box(0.22, 0.22, 0.09, (0.92, 0.42, 0.65)))
+    scabbard_mesh = upload_mesh(make_box(0.08, 0.68, 0.06, (0.15, 0.12, 0.20)))
+    sword_hilt = upload_mesh(make_box(0.18, 0.12, 0.07, (0.85, 0.75, 0.45)))
+
+    # Huge Dark Souls Greatsword (obsidian black blade + pastel-pink edge/fuller!)
+    gs_blade = upload_mesh(make_box(0.18, 1.85, 0.05, (0.09, 0.07, 0.11)))
+    gs_pink_edge = upload_mesh(make_box(0.21, 1.72, 0.025, (0.98, 0.56, 0.80)))
+    gs_guard = upload_mesh(make_box(0.46, 0.09, 0.10, (0.16, 0.12, 0.18)))
+    gs_grip = upload_mesh(make_box(0.07, 0.42, 0.07, (0.22, 0.14, 0.20)))
+    gs_slash_arc = upload_mesh(make_lathe([
+        (1.65, -0.04), (1.95, 0.0), (1.65, 0.04)
+    ], segs=14, color=(1.0, 0.65, 0.86)))
+    roll_dust = upload_mesh(make_octa_puff(0.16, (0.88, 0.74, 0.86)))
+    soul_orb_p = upload_mesh(make_octa_puff(0.11, (0.82, 0.58, 0.98)))
+    soul_orb_b = upload_mesh(make_octa_puff(0.09, (0.62, 0.84, 1.00)))
+
+    # Navi Fairy
+    navi_core = upload_mesh(make_octa_puff(0.09, (0.98, 0.55, 0.82)))
+    navi_wing = upload_mesh(make_box(0.18, 0.09, 0.02, (0.80, 0.92, 1.0)))
+
+    # --- Build Spooky Pastel-Purple Unicorn Enemy (with Rainbow Hair & Blue Bottom!) ---
+    # 5-sided (pentagon 3D) cylindrical dome with rounded top & pastel-blue bottom!
+    uni_upper_body = upload_mesh(make_lathe([
+        (0.46, 0.00), (0.45, 0.16), (0.37, 0.30), (0.20, 0.39), (0.01, 0.42)
+    ], segs=5, color=(0.74, 0.56, 0.90), rx_scale=1.0, rz_scale=1.05))
+    uni_blue_bottom = upload_mesh(make_lathe([
+        (0.01, -0.28), (0.28, -0.24), (0.43, -0.12), (0.46, 0.00)
+    ], segs=5, color=(0.58, 0.80, 0.98), rx_scale=1.0, rz_scale=1.05))
+    uni_neck = upload_mesh(make_lathe([
+        (0.20, 0.0), (0.16, 0.44)
+    ], segs=5, color=(0.74, 0.56, 0.90)))
+    uni_head = upload_mesh(make_lathe([
+        (0.01, -0.18), (0.22, -0.08), (0.22, 0.10), (0.14, 0.20), (0.01, 0.24)
+    ], segs=5, color=(0.78, 0.60, 0.94), rx_scale=0.95, rz_scale=1.15))
+    uni_horn = upload_mesh(make_lathe([(0.06, 0.0), (0.01, 0.42)], segs=6, color=(0.95, 0.90, 1.0)))
+    uni_leg_blue = upload_mesh(make_box(0.14, 0.46, 0.14, (0.56, 0.78, 0.96)))   # pastel blue legs
+    uni_eye_spooky = upload_mesh(make_box(0.06, 0.08, 0.04, (1.0, 0.22, 0.45)))  # spooky glowing crimson-pink eyes!
+    rainbow_cols = [
+        (0.98, 0.58, 0.66),  # pastel red
+        (0.98, 0.76, 0.54),  # pastel orange
+        (0.98, 0.94, 0.60),  # pastel yellow
+        (0.62, 0.94, 0.78),  # pastel mint
+        (0.62, 0.80, 0.98),  # pastel blue
+        (0.80, 0.64, 0.98),  # pastel violet
+    ]
+    mane_puffs = [upload_mesh(make_octa_puff(0.12, c)) for c in rainbow_cols]
+
+    # Blob shadow & Z-target lock-on triangle
+    shadow_mesh = upload_mesh(make_lathe([(0.36, 0.0), (0.01, 0.0)], segs=12, color=(0.05, 0.03, 0.07)))
+    z_target_tri = upload_mesh(make_lathe([(0.24, 0.18), (0.01, -0.18)], segs=3, color=(1.0, 0.85, 0.30)))
+
+    def draw(vao, model_mat, tex=None, emissive=0.0):
+        mvp = proj @ view @ model_mat
+        prog["u_mvp"].write(mvp.T.tobytes())
+        prog["u_model"].write(model_mat.T.tobytes())
+        prog["u_emissive"].value = emissive
+        if tex is not None:
+            tex.use(0)
+            prog["u_tex"].value = 0
+            prog["u_use_tex"].value = 1
+        else:
+            prog["u_use_tex"].value = 0
+        vao.render()
+
+    ffmpeg_log = open("/tmp/ffmpeg_stage17f.log", "wb")
+    ffmpeg_cmd = [
+        "ffmpeg", "-y",
+        "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24",
+        "-s", f"{W}x{H}", "-r", str(FPS),
+        "-i", "-", "-i", WAV_PATH,
+        "-vf", "vflip",  # OpenGL framebuffer origin is bottom-left!
+        "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "192k", "-shortest", OUT_MP4,
+    ]
+    proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stderr=ffmpeg_log)
+
+    num_frames = int(FPS * DURATION)
+    proj = mat4_perspective(52.0, W / H, 0.15, 75.0)
+    torch_positions = [
+        (-2.0, 2.2, -3.5), (2.0, 2.2, -3.5),
+        (-2.0, 2.2, -8.0), (2.0, 2.2, -8.0),
+        (-2.0, 2.2, -12.5), (2.0, 2.2, -12.5),
+    ]
+
+    print(f"Rendering {num_frames} frames (Stage 17F: Dark Souls Dodge Roll, Huge Black-Pink Greatsword Swing & Unicorn Death)...", flush=True)
+
+    for i in range(num_frames):
+        t = i / FPS
+
+        # Phase 1 (0..2.3s): Pink fairy bobs gently down the hallway alone!
+        # Phase 2 (2.3..4.3s): Mr. Teehee ragdoll rockets out of the sky, slams & bounces twice!
+        # Phase 3 (4.3..5.3s): Stands up!
+        # Phase 4 (5.3..12.2s): Walks out of the hallway into the foggy courtyard!
+        rag_pitch = 0.0
+        rag_roll = 0.0
+        rag_flail = 0.0
+        show_player = True
+
+        if t < 4.6:
+            # Phase 1: Fairy bobs gently all the way down the hallway & exits into the chamber (z=-15.2)!
+            show_player = False
+            px, py, pz = 0.0, 0.52, -2.0 - (t / 4.6) * 13.2
+            walk_phase = 0.0
+            yaw = np.pi
+            navi_pos = (0.35 + np.sin(t * 2.4) * 0.35, 1.45 + np.sin(t * 4.2) * 0.18, pz)
+        elif t < 6.6:
+            # Phase 2: Just as the fairy exits into the chamber, Mr. Teehee rockets out of the sky!
+            u = (t - 4.6) / 2.0
+            pz = -12.5 - u * 3.8
+            px = np.sin(u * 5.0) * 0.25
+            yaw = np.pi
+            walk_phase = 0.0
+            if u < 0.40:
+                v_u = u / 0.40
+                py = 6.4 * (1.0 - v_u * v_u) + 0.28
+                rag_pitch = 1.4 + u * 16.0
+                rag_roll = u * 11.0
+            elif u < 0.72:
+                b1 = (u - 0.40) / 0.32
+                py = 0.28 + 4.0 * b1 * (1.0 - b1) * 1.15
+                rag_pitch = 1.4 + u * 14.0
+                rag_roll = u * 9.0
+            else:
+                b2 = (u - 0.72) / 0.28
+                py = 0.28 + 4.0 * b2 * (1.0 - b2) * 0.42
+                rag_pitch = 1.57 * (1.0 - b2) + 1.2 * b2
+                rag_roll = 0.35 * (1.0 - b2)
+            rag_flail = np.sin(t * 26.0) * 1.35
+            navi_pos = (px + 0.65 + np.sin(t * 5.0) * 0.18, max(1.2, py + 0.7), pz + 0.2)
+        elif t < 7.6:
+            # Phase 3: Stands up in the chamber!
+            su = (t - 6.6) / 1.0
+            s_smooth = su * su * (3.0 - 2.0 * su)
+            px, pz = 0.0, -16.3
+            py = 0.28 + (0.52 - 0.28) * s_smooth
+            rag_pitch = 1.2 * (1.0 - s_smooth)
+            rag_roll = 0.2 * (1.0 - s_smooth)
+            walk_phase = 0.0
+            yaw = np.pi
+            navi_pos = (px + 0.62 + np.sin(t * 3.1) * 0.12, 1.55 + np.sin(t * 4.5) * 0.14, pz + 0.15)
+        else:
+            # Phase 4..7: Dark Souls 2-stick orbital duel in the foggy courtyard!
+            navi_pos = (px + 0.62 + np.sin(t * 3.1) * 0.12, 1.55 + np.sin(t * 4.5) * 0.14, pz + 0.15) if "px" in locals() else (0.6, 1.55, -16.3)
+
+        # Compute duel state for t >= 7.6
+        sword_swing_ang = 0.0
+        sword_in_hand = (t >= 7.6)
+        show_slash = False
+        if 7.6 <= t < 11.2:
+            # Circling left around the unicorn (2-stick strafe!)
+            cu = (t - 7.6) / 3.6
+            ang_c = np.pi * 0.5 + cu * 0.95
+            px = 2.2 - np.cos(ang_c) * 4.2
+            pz = -23.0 + np.sin(ang_c) * 4.8
+            py = 0.52
+            walk_phase = (t - 7.6) * 7.2
+            yaw = np.arctan2(2.2 - px, -23.0 - pz)
+            navi_pos = (px + 0.62 + np.sin(t * 3.1) * 0.12, 1.55 + np.sin(t * 4.5) * 0.14, pz + 0.15)
+        elif 11.2 <= t < 12.4:
+            # Dark Souls Omni-Directional Dodge Roll sideways around the unicorn lunge!
+            ru = (t - 11.2) / 1.2
+            ang_c = np.pi * 0.5 + 0.95 + ru * 0.85
+            px = 2.2 - np.cos(ang_c) * 3.5
+            pz = -23.0 + np.sin(ang_c) * 3.5
+            py = 0.42 + np.sin(ru * np.pi) * 0.45
+            rag_pitch = ru * 2.0 * np.pi  # full somersault roll!
+            rag_flail = 0.9  # tucked limbs
+            walk_phase = 0.0
+            yaw = np.arctan2(2.2 - px, -23.0 - pz)
+            navi_pos = (px + 0.62 + np.sin(t * 3.1) * 0.12, 1.65, pz + 0.15)
+        elif 12.4 <= t < 14.3:
+            # Huge Greatsword Wind-Up & Sweeping Slash!
+            su = (t - 12.4) / 1.9
+            px, pz, py = -0.35, -20.8, 0.52
+            walk_phase = 0.0
+            yaw = np.arctan2(2.2 - px, -23.0 - pz)
+            if su < 0.45:
+                # Wind-up overhead
+                sword_swing_ang = -1.3 * (su / 0.45)
+            elif su < 0.72:
+                # Massive sweeping cleave!
+                sw_u = (su - 0.45) / 0.27
+                sword_swing_ang = -1.3 + sw_u * 3.1
+                show_slash = True
+            else:
+                sword_swing_ang = 1.8 * (1.0 - (su - 0.72) / 0.28 * 0.4)
+            navi_pos = (px + 0.62 + np.sin(t * 3.1) * 0.12, 1.55 + np.sin(t * 4.5) * 0.14, pz + 0.15)
+        elif t >= 14.3:
+            # Victory stance as unicorn dissolves into soul orbs!
+            px, pz, py = -0.35, -20.8, 0.52
+            walk_phase = 0.0
+            yaw = np.arctan2(2.2 - px, -23.0 - pz)
+            sword_swing_ang = 0.35
+            navi_pos = (px + 0.55 + np.sin(t * 3.1) * 0.25, 1.70 + np.sin(t * 4.5) * 0.18, pz + 0.2)
+
+        # Twin-stick orbital camera!
+        if t < 7.6:
+            cam_back = 3.2 + 1.4 * np.clip((t - 4.6) / 3.0, 0.0, 1.0)
+            cam_height = 2.0 + 0.55 * np.clip((t - 4.6) / 3.0, 0.0, 1.0)
+            eye = (px * 0.6, cam_height, pz + cam_back)
+            target = (px * 0.5, 1.15, pz - 4.5)
+        else:
+            orb_u = np.clip((t - 7.6) / 11.5, 0.0, 1.0)
+            cam_ang = 0.35 + orb_u * 1.15
+            eye = (px - np.sin(cam_ang) * 4.4, 2.45, pz + np.cos(cam_ang) * 4.4)
+            target = (0.85, 1.10, -22.2)
+        view = mat4_look_at(eye, target)
+
+        fog_col = (0.14, 0.09, 0.18) if pz > -14.0 else (0.24, 0.17, 0.28)
+        fbo.clear(fog_col[0], fog_col[1], fog_col[2], 1.0)
+        prog["u_cam_pos"].write(np.array(eye, dtype=np.float32).tobytes())
+        prog["u_fog_col"].write(np.array(fog_col, dtype=np.float32).tobytes())
+        prog["u_fog_density"].value = 0.055 if pz > -14.0 else 0.042
+        lights = list(torch_positions) + [navi_pos]
+        light_cols = []
+        for idx_l in range(6):
+            flick = 0.85 + 0.25 * np.sin(t * 17.0 + idx_l * 2.3)
+            light_cols.append((1.45 * flick, 0.72 * flick, 0.55 * flick))
+        light_cols.append((1.10, 0.48, 0.82))  # Pink fairy glow
+        prog["u_lights"].write(np.array(lights, dtype=np.float32).tobytes())
+        prog["u_light_cols"].write(np.array(light_cols, dtype=np.float32).tobytes())
+
+        # 1. Hallway & Courtyard
+        draw(hall_floor, mat4_translate(0, -0.1, -6.0), tex_brick)
+        draw(hall_ceil, mat4_translate(0, 3.7, -6.0), tex_brick)
+        draw(hall_wall_l, mat4_translate(-2.35, 1.8, -6.0), tex_brick)
+        draw(hall_wall_r, mat4_translate(2.35, 1.8, -6.0), tex_brick)
+        draw(arch_top, mat4_translate(0, 3.25, -14.0), tex_brick)
+
+        draw(court_floor, mat4_translate(0, -0.1, -27.0), tex_stone)
+        for px_pil, pz_pil in [(-5.5, -18.5), (5.5, -18.5), (-6.5, -27.0), (6.5, -27.0)]:
+            draw(pillar_mesh, mat4_translate(px_pil, 2.5, pz_pil), tex_brick)
+
+        # Torches
+        for idx_t, (tx, ty, tz) in enumerate(torch_positions):
+            sign = 1.0 if tx < 0 else -1.0
+            draw(sconce_mesh, mat4_translate(tx + sign * 0.1, ty - 0.2, tz))
+            sc = 0.85 + 0.25 * np.sin(t * 19.0 + idx_t * 1.7)
+            draw(flame_mesh, mat4_translate(tx + sign * 0.1, ty + 0.12, tz) @ mat4_scale(sc, sc * 1.3, sc), emissive=0.95)
+
+        # Pink Puffy Tree in Courtyard
+        tree_x, tree_z = -3.8, -22.5
+        draw(trunk_mesh, mat4_translate(tree_x, 0.0, tree_z))
+        for ox, oy, oz, is_b in [
+            (0.0, 3.8, 0.0, False), (-0.9, 3.3, 0.4, True), (0.9, 3.4, -0.3, True),
+            (0.2, 3.3, 0.9, False), (-0.3, 3.4, -0.9, True), (0.0, 4.4, 0.1, True),
+        ]:
+            draw(leaf_puff_b if is_b else leaf_puff_a, mat4_translate(tree_x + ox, oy, tree_z + oz))
+
+        # 2. Spooky Pastel-Purple Unicorn (Jumps, Lunges, Gets Slashed, & Dissolves into Soul Orbs!)
+        uni_x, uni_z = 2.2, -23.0
+        uni_alive = t < 15.6
+        uni_death_roll = 0.0
+        uni_emissive = 0.0
+        if t < 11.2:
+            jump_u = abs(np.sin(t * 3.8))
+            uni_y = 0.46 + (jump_u ** 1.3) * 1.15
+        elif t < 12.5:
+            # Lunge forward toward Mr. Teehee (forcing her Dark Souls dodge roll!)
+            lu = (t - 11.2) / 1.3
+            uni_x = 2.2 - np.sin(lu * np.pi) * 1.6
+            uni_z = -23.0 + np.sin(lu * np.pi) * 1.6
+            uni_y = 0.50 + np.sin(lu * np.pi) * 0.95
+        elif t < 13.7:
+            uni_y = 0.46 + abs(np.sin(t * 3.8)) * 0.55
+        elif t < 15.6:
+            # Slashed by the Huge Greatsword! Topples over & flashes before dissolving!
+            du = (t - 13.7) / 1.9
+            uni_y = max(0.28, 0.46 - du * 0.20)
+            uni_death_roll = min(1.57, du * 2.4)
+            uni_emissive = 0.85 if int(t * 24) % 2 == 0 else 0.25
+
+        if uni_alive:
+            draw(shadow_mesh, mat4_translate(uni_x, 0.02, uni_z) @ mat4_scale(1.6, 1.0, 2.0))
+            u_root = (
+                mat4_translate(uni_x, uni_y, uni_z)
+                @ mat4_rot_y(-0.55)
+                @ mat4_rot_z(uni_death_roll)
+                @ mat4_rot_x(np.cos(t * 3.8) * 0.12 if t < 13.7 else 0.0)
+            )
+            draw(uni_upper_body, u_root, emissive=uni_emissive)
+            draw(uni_blue_bottom, u_root, emissive=uni_emissive)
+            draw(uni_neck, u_root @ mat4_translate(0, 0.24, 0.30) @ mat4_rot_x(0.32), emissive=uni_emissive)
+            draw(uni_head, u_root @ mat4_translate(0, 0.66, 0.48) @ mat4_rot_x(0.15), emissive=uni_emissive)
+            draw(uni_horn, u_root @ mat4_translate(0, 0.84, 0.58) @ mat4_rot_x(0.45), emissive=0.45 + uni_emissive)
+            draw(uni_eye_spooky, u_root @ mat4_translate(-0.13, 0.70, 0.70), emissive=0.95)
+            draw(uni_eye_spooky, u_root @ mat4_translate(0.13, 0.70, 0.70), emissive=0.95)
+
+            for m_idx, m_puff in enumerate(mane_puffs):
+                draw(m_puff, u_root @ mat4_translate(0, 0.68 - m_idx * 0.09, 0.42 - m_idx * 0.07), emissive=uni_emissive)
+                draw(m_puff, u_root @ mat4_translate(0, 0.18 - m_idx * 0.04, -0.58 - m_idx * 0.06), emissive=uni_emissive)
+
+            leg_kick = np.sin(t * 7.6) * 0.35 if t < 13.7 else 0.4
+            for lx, lz, lk in [(-0.20, 0.34, leg_kick), (0.20, 0.34, leg_kick), (-0.20, -0.34, -leg_kick), (0.20, -0.34, -leg_kick)]:
+                draw(uni_leg_blue, u_root @ mat4_translate(lx, -0.28, lz) @ mat4_rot_x(lk), emissive=uni_emissive)
+
+            if 10.0 < t < 13.8:
+                zt_y = uni_y + 1.25 + np.sin(t * 6.0) * 0.08
+                draw(z_target_tri, mat4_translate(uni_x, zt_y, uni_z) @ mat4_rot_y(t * 4.0), emissive=0.90)
+        else:
+            # Enemy felled! Floating pastel-purple & blue soul orbs drift upward!
+            dt_d = t - 15.6
+            for s_idx in range(14):
+                ang_s = s_idx * 0.85 + dt_d * 2.2
+                rad_s = 0.35 + dt_d * 0.55 + (s_idx % 3) * 0.25
+                sy_orb = 0.4 + dt_d * (0.9 + (s_idx % 4) * 0.25)
+                sc_orb = max(0.05, 1.0 - dt_d * 0.22)
+                orb_m = soul_orb_p if (s_idx % 2 == 0) else soul_orb_b
+                draw(orb_m, mat4_translate(uni_x + np.cos(ang_s) * rad_s, sy_orb, uni_z + np.sin(ang_s) * rad_s) @ mat4_scale(sc_orb, sc_orb, sc_orb), emissive=0.95)
+
+        # 3. Curvey Pastel-Pink Link Mr. Teehee (with Ragdoll Rocket Entry!)
+        bob = abs(np.sin(walk_phase)) * 0.06 if walk_phase > 0 else 0.0
+        if show_player:
+            draw(shadow_mesh, mat4_translate(px, 0.02, pz))
+        p_root = (
+            mat4_translate(px, py + bob, pz)
+            @ mat4_rot_y(yaw)
+            @ mat4_rot_x(rag_pitch)
+            @ mat4_rot_z(rag_roll)
+        )
+
+        if show_player:
+            draw(teehee_tunic, p_root)
+            draw(dark_belt, p_root)
+            draw(gold_buckle, p_root @ mat4_translate(0, 0.42, 0.15))
+            draw(chest_strap, p_root @ mat4_translate(0, 0.54, 0) @ mat4_rot_z(0.55))
+
+            # Head + Pointed Pink Link Cap
+            h_root = p_root @ mat4_translate(0, 0.88, 0)
+            draw(skin_head, h_root)
+            draw(hair_back, h_root @ mat4_translate(0, 0.02, -0.14))
+            draw(link_cap, h_root @ mat4_translate(0, 0.08, -0.01) @ mat4_rot_x(-0.10), tex_hat)
+            # 3D cherries clearly protruding on the back of the rounded crochet hat!
+            draw(hat_stem, h_root @ mat4_translate(-0.04, 0.24, -0.25) @ mat4_rot_z(0.28))
+            draw(hat_stem, h_root @ mat4_translate(0.04, 0.24, -0.25) @ mat4_rot_z(-0.28))
+            draw(hat_cherry, h_root @ mat4_translate(-0.06, 0.18, -0.26), emissive=0.20)
+            draw(hat_cherry, h_root @ mat4_translate(0.06, 0.18, -0.26), emissive=0.20)
+
+            # Shield & Sword Scabbard on her back (facing camera!)
+            draw(scabbard_mesh, p_root @ mat4_translate(0.05, 0.55, -0.19) @ mat4_rot_z(-0.55))
+            draw(sword_hilt, p_root @ mat4_translate(-0.14, 0.86, -0.19) @ mat4_rot_z(-0.55))
+            draw(shield_body, p_root @ mat4_translate(-0.04, 0.46, -0.24) @ mat4_rot_z(0.12), tex_shield)
+
+        # Articulated Arms + Dark Gauntlets & Legs + Dark Boots
+        swing = rag_flail if rag_flail != 0.0 else (np.sin(walk_phase) * 0.55 if walk_phase > 0 else 0.0)
+        if show_player:
+            if 11.2 <= t < 12.4:
+                # Roll dust puffs!
+                draw(roll_dust, mat4_translate(px + np.sin(t * 15) * 0.3, 0.18, pz + np.cos(t * 15) * 0.3))
+            for side, sw in [(-1, swing), (1, -swing)]:
+                if side == 1 and sword_in_hand:
+                    # Right arm wields the Huge Black & Pastel-Pink Greatsword!
+                    a_mat = p_root @ mat4_translate(0.24, 0.64, 0) @ mat4_rot_x(-0.85 + sword_swing_ang) @ mat4_rot_z(-0.25)
+                    draw(arm_mesh, a_mat)
+                    draw(gauntlet_mesh, a_mat)
+                    sw_mat = a_mat @ mat4_translate(0.0, -0.34, 0.14) @ mat4_rot_x(1.35)
+                    draw(gs_grip, sw_mat)
+                    draw(gs_guard, sw_mat @ mat4_translate(0, 0.22, 0))
+                    draw(gs_blade, sw_mat @ mat4_translate(0, 1.15, 0))
+                    draw(gs_pink_edge, sw_mat @ mat4_translate(0, 1.15, 0), emissive=0.45)
+                else:
+                    a_mat = p_root @ mat4_translate(side * 0.24, 0.64, 0) @ mat4_rot_x(sw * 0.7)
+                    draw(arm_mesh, a_mat)
+                    draw(gauntlet_mesh, a_mat)
+            if show_slash:
+                draw(gs_slash_arc, p_root @ mat4_translate(0.1, 0.55, 0.35) @ mat4_rot_x(0.35) @ mat4_rot_z(-0.25), emissive=0.95)
+
+                l_mat = p_root @ mat4_translate(side * 0.11, 0.04, 0) @ mat4_rot_x(-sw)
+                draw(leg_mesh, l_mat)
+                draw(boot_mesh, l_mat)
+
+        # Navi Fairy
+        n_mat = mat4_translate(navi_pos[0], navi_pos[1], navi_pos[2])
+        draw(navi_core, n_mat, emissive=1.0)
+        flap = np.sin(t * 28.0) * 0.5
+        draw(navi_wing, n_mat @ mat4_translate(-0.10, 0.04, 0) @ mat4_rot_z(flap), emissive=0.7)
+        draw(navi_wing, n_mat @ mat4_translate(0.10, 0.04, 0) @ mat4_rot_z(-flap), emissive=0.7)
+
+        raw = fbo.read(components=3)
+        proc.stdin.write(raw)
+
+    proc.stdin.close()
+    ret = proc.wait()
+    ffmpeg_log.close()
+    if ret != 0:
+        err = open("/tmp/ffmpeg_stage17f.log", "r").read()
+        raise RuntimeError(f"FFmpeg failed:\n{err}")
+    print(f"Done in {time.time() - t0:.1f}s! Saved {OUT_MP4}", flush=True)
+
+
+if __name__ == "__main__":
+    main()
