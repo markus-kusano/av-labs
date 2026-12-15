@@ -1,0 +1,1485 @@
+#!/usr/bin/env python3
+"""
+Stage 17M: Endless Procedural Shadow Forest + Disappearing Tunnel + AI Combat Loop!
+- Infinite chunked rolling hills with procedural N64 grass & dirt textures
+- Small procedural ponds with shimmering pastel-pink water
+- Infinite deterministic gnarled Shadow Forest trees with puffy pink leaves (pillars removed)
+- Surreal disappearing hallway/tunnel that sinks & vanishes into the fog as Mr. Teehee leaves it
+- Explosive low-vertical sideways lunge-jump dodges (L/R), backflip, roll, vertical/horizontal slash, roll-to-slash
+- Spawning pastel-purple unicorn waves & Mr. Teehee's autonomous AI combat loop
+"""
+import subprocess
+import time
+import numpy as np
+import moderngl
+from PIL import Image, ImageDraw
+
+WAV_PATH = "/home/antigravity/av-labs/out/stage15_b_bukem_dnb_extended.wav"
+OUT_MP4 = "/home/antigravity/av-labs/out/stage17o_1min_blob_navi.mp4"
+
+W, H = 960, 720
+FPS = 30
+DURATION = 60.0
+
+
+# --- Math Helpers (Column-major 4x4 matrices for OpenGL) ---
+def mat4_identity():
+    return np.eye(4, dtype=np.float32)
+
+
+def mat4_translate(x, y, z):
+    m = np.eye(4, dtype=np.float32)
+    m[0, 3], m[1, 3], m[2, 3] = x, y, z
+    return m
+
+
+def mat4_scale(sx, sy, sz):
+    m = np.eye(4, dtype=np.float32)
+    m[0, 0], m[1, 1], m[2, 2] = sx, sy, sz
+    return m
+
+
+def mat4_rot_x(a):
+    c, s = np.cos(a), np.sin(a)
+    m = np.eye(4, dtype=np.float32)
+    m[1, 1], m[1, 2], m[2, 1], m[2, 2] = c, -s, s, c
+    return m
+
+
+def mat4_rot_y(a):
+    c, s = np.cos(a), np.sin(a)
+    m = np.eye(4, dtype=np.float32)
+    m[0, 0], m[0, 2], m[2, 0], m[2, 2] = c, s, -s, c
+    return m
+
+
+def mat4_rot_z(a):
+    c, s = np.cos(a), np.sin(a)
+    m = np.eye(4, dtype=np.float32)
+    m[0, 0], m[0, 1], m[1, 0], m[1, 1] = c, -s, s, c
+    return m
+
+
+def mat4_perspective(fov_deg, aspect, near, far):
+    f = 1.0 / np.tan(np.radians(fov_deg) * 0.5)
+    m = np.zeros((4, 4), dtype=np.float32)
+    m[0, 0] = f / aspect
+    m[1, 1] = f
+    m[2, 2] = (far + near) / (near - far)
+    m[2, 3] = (2.0 * far * near) / (near - far)
+    m[3, 2] = -1.0
+    return m
+
+
+def mat4_look_at(eye, target, up=(0.0, 1.0, 0.0)):
+    eye = np.asarray(eye, dtype=np.float32)
+    target = np.asarray(target, dtype=np.float32)
+    up = np.asarray(up, dtype=np.float32)
+    f = target - eye
+    f /= np.linalg.norm(f) + 1e-8
+    s = np.cross(f, up)
+    s /= np.linalg.norm(s) + 1e-8
+    u = np.cross(s, f)
+    m = np.eye(4, dtype=np.float32)
+    m[0, :3] = s
+    m[1, :3] = u
+    m[2, :3] = -f
+    m[0, 3] = -np.dot(s, eye)
+    m[1, 3] = -np.dot(u, eye)
+    m[2, 3] = np.dot(f, eye)
+    return m
+
+
+def smoothstep(edge0, edge1, x):
+    t = np.clip((x - edge0) / (edge1 - edge0), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+# --- Infinite Procedural World Functions ---
+def cell_hash(ix, iz, seed=0):
+    n = (ix * 374761393 + iz * 668265263 + seed * 1442695041) & 0xFFFFFFFF
+    n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
+    n = n ^ (n >> 16)
+    return (n & 0xFFFFFF) / float(0x1000000)
+
+
+POND_CELL = 22.0
+
+
+def get_pond_in_cell(cx, cz):
+    """Returns (px, pz, radius, water_y) if this 22x22 cell has a pink-water pond, else None."""
+    if cell_hash(cx, cz, 101) > 0.52:
+        return None
+    px = (cx + 0.25 + 0.50 * cell_hash(cx, cz, 102)) * POND_CELL
+    pz = (cz + 0.25 + 0.50 * cell_hash(cx, cz, 103)) * POND_CELL
+    # Keep clear of the starting hallway & initial duel spot
+    if pz > -18.5 and abs(px) < 11.0:
+        return None
+    if np.hypot(px - 0.5, pz - (-21.0)) < 7.5:
+        return None
+    rad = 2.6 + 1.5 * cell_hash(cx, cz, 104)
+    base_h = base_hill_h(px, pz)
+    water_y = base_h - 0.18
+    return (px, pz, rad, water_y)
+
+
+def base_hill_h(x, z):
+    out_blend = smoothstep(-15.0, -21.5, -z)  # wait: z goes negative! Use -z from 15.0 to 21.5
+    out_blend = smoothstep(15.0, 22.0, -z)
+    h = (
+        np.sin(x * 0.12) * np.cos(z * 0.10) * 1.25
+        + np.sin(x * 0.055 + z * 0.075) * 1.05
+        + np.cos(x * 0.21 - z * 0.18) * 0.38
+    )
+    return float(h * out_blend)
+
+
+def terrain_h(x, z):
+    """Infinite rolling hills with carved basins for small pink-water ponds."""
+    h = base_hill_h(x, z)
+    cx = int(np.floor(x / POND_CELL))
+    cz = int(np.floor(z / POND_CELL))
+    for dx in (-1, 0, 1):
+        for dz in (-1, 0, 1):
+            pond = get_pond_in_cell(cx + dx, cz + dz)
+            if pond is not None:
+                px, pz, rad, water_y = pond
+                d = np.hypot(x - px, z - pz)
+                if d < rad + 2.4:
+                    dip = 1.0 - smoothstep(rad * 0.45, rad + 2.2, d)
+                    target_y = water_y - 0.90
+                    h = h * (1.0 - dip) + target_y * dip
+    return float(h)
+
+
+def terrain_normal(x, z):
+    eps = 0.25
+    hl = terrain_h(x - eps, z)
+    hr = terrain_h(x + eps, z)
+    hd = terrain_h(x, z - eps)
+    hu = terrain_h(x, z + eps)
+    n = np.array([hl - hr, 2.0 * eps, hd - hu], dtype=np.float32)
+    n /= np.linalg.norm(n) + 1e-8
+    return n
+
+
+
+TREE_CELL = 8.5
+
+
+def get_tree_in_cell(gx, gz):
+    if cell_hash(gx, gz, 201) > 0.62:
+        return None
+    tx = (gx + 0.15 + 0.70 * cell_hash(gx, gz, 202)) * TREE_CELL
+    tz = (gz + 0.15 + 0.70 * cell_hash(gx, gz, 203)) * TREE_CELL
+    if tz > -16.2 and abs(tx) < 5.5:
+        return None
+    if np.hypot(tx - 0.5, tz - (-21.0)) < 4.5:
+        return None
+    pcx, pcz = int(np.floor(tx / POND_CELL)), int(np.floor(tz / POND_CELL))
+    for pdx in (-1, 0, 1):
+        for pdz in (-1, 0, 1):
+            pnd = get_pond_in_cell(pcx + pdx, pcz + pdz)
+            if pnd is not None and np.hypot(tx - pnd[0], tz - pnd[1]) < pnd[2] + 1.2:
+                return None
+    sc_t = 0.78 + 0.58 * cell_hash(gx, gz, 204)
+    rot_t = cell_hash(gx, gz, 205) * 2.0 * np.pi
+    return (tx, tz, sc_t, rot_t)
+
+
+def push_out_of_trees(x, z, radius=0.55):
+    t_cx = int(np.floor(x / TREE_CELL))
+    t_cz = int(np.floor(z / TREE_CELL))
+    for dtx in (-1, 0, 1):
+        for dtz in (-1, 0, 1):
+            tr = get_tree_in_cell(t_cx + dtx, t_cz + dtz)
+            if tr is not None:
+                tx, tz, sc_t, _ = tr
+                min_d = radius + 0.42 * sc_t
+                dx, dz = x - tx, z - tz
+                d = float(np.hypot(dx, dz))
+                if 1e-5 < d < min_d:
+                    push = (min_d - d) / d
+                    x += dx * push
+                    z += dz * push
+    return x, z
+
+
+def build_terrain_chunk(cx, cz, chunk_size=16.0, divs=14):
+    """Builds a terrain mesh chunk + any pink-water pond disc meshes inside it."""
+    x0, z0 = cx * chunk_size, cz * chunk_size
+    step = chunk_size / divs
+    verts = []
+    for ix in range(divs):
+        for iz in range(divs):
+            wx0, wz0 = x0 + ix * step, z0 + iz * step
+            wx1, wz1 = wx0 + step, wz0 + step
+            pts = [(wx0, wz0), (wx1, wz0), (wx1, wz1), (wx0, wz1)]
+            p_data = []
+            for wx, wz in pts:
+                wy = terrain_h(wx, wz)
+                n = terrain_normal(wx, wz)
+                dirt_mix = 0.5 + 0.5 * np.sin(wx * 0.27 + wz * 0.19) * np.cos(wx * 0.11 - wz * 0.29)
+                slope = 1.0 - float(n[1])
+                dirt_f = float(np.clip(dirt_mix * 0.75 + slope * 1.8, 0.0, 1.0))
+                # Shadowy mossy grass vs earthy plum-dirt
+                g_col = np.array([0.74, 0.68, 0.86])
+                d_col = np.array([0.92, 0.72, 0.78])
+                c = g_col * (1.0 - dirt_f) + d_col * dirt_f
+                p_data.append((wx, wy, wz, n[0], n[1], n[2], wx * 0.35, wz * 0.35, c[0], c[1], c[2]))
+            for idx in (0, 2, 1, 0, 3, 2):
+                verts.extend(p_data[idx])
+    return np.array(verts, dtype=np.float32)
+
+
+def make_water_disc(px, pz, rad, water_y, segs=18):
+    verts = []
+    angs = np.linspace(0, 2 * np.pi, segs + 1)
+    for k in range(segs):
+        a0, a1 = angs[k], angs[k + 1]
+        x0, z0 = px + np.cos(a0) * rad, pz + np.sin(a0) * rad
+        x1, z1 = px + np.cos(a1) * rad, pz + np.sin(a1) * rad
+        c = (1.0, 0.72, 0.90)
+        verts.extend([px, water_y, pz, 0, 1, 0, 0.5, 0.5, *c])
+        verts.extend([x1, water_y, z1, 0, 1, 0, 0.5 + 0.5 * np.cos(a1), 0.5 + 0.5 * np.sin(a1), *c])
+        verts.extend([x0, water_y, z0, 0, 1, 0, 0.5 + 0.5 * np.cos(a0), 0.5 + 0.5 * np.sin(a0), *c])
+    return np.array(verts, dtype=np.float32)
+
+
+# --- Low-Poly Mesh Builders (pos3 + normal3 + uv2 + color3 = 11 floats/vert) ---
+def make_box(w=1.0, h=1.0, d=1.0, color=(1, 1, 1), uv_scale=(1.0, 1.0)):
+    hw, hh, hd = w * 0.5, h * 0.5, d * 0.5
+    faces = [
+        ((0, 0, 1),  [(-hw, -hh, hd, 0, 0), (hw, -hh, hd, 1, 0), (hw, hh, hd, 1, 1), (-hw, hh, hd, 0, 1)]),
+        ((0, 0, -1), [(hw, -hh, -hd, 0, 0), (-hw, -hh, -hd, 1, 0), (-hw, hh, -hd, 1, 1), (hw, hh, -hd, 0, 1)]),
+        ((1, 0, 0),  [(hw, -hh, hd, 0, 0), (hw, -hh, -hd, 1, 0), (hw, hh, -hd, 1, 1), (hw, hh, hd, 0, 1)]),
+        ((-1, 0, 0), [(-hw, -hh, -hd, 0, 0), (-hw, -hh, hd, 1, 0), (-hw, hh, hd, 1, 1), (-hw, hh, -hd, 0, 1)]),
+        ((0, 1, 0),  [(-hw, hh, hd, 0, 0), (hw, hh, hd, 1, 0), (hw, hh, -hd, 1, 1), (-hw, hh, -hd, 0, 1)]),
+        ((0, -1, 0), [(-hw, -hh, -hd, 0, 0), (hw, -hh, -hd, 1, 0), (hw, -hh, hd, 1, 1), (-hw, -hh, hd, 0, 1)]),
+    ]
+    verts = []
+    for n, quad in faces:
+        for idx in (0, 1, 2, 0, 2, 3):
+            x, y, z, u, v = quad[idx]
+            verts.extend([x, y, z, n[0], n[1], n[2], u * uv_scale[0], v * uv_scale[1], color[0], color[1], color[2]])
+    return np.array(verts, dtype=np.float32)
+
+
+def make_lathe(profile, segs=10, color=(1, 1, 1), rx_scale=1.0, rz_scale=1.0, uv_u_repeat=1.0):
+    verts = []
+    angs = np.linspace(0, 2 * np.pi, segs + 1)
+    n_prof = len(profile)
+    for i in range(n_prof - 1):
+        r0, y0 = profile[i]
+        r1, y1 = profile[i + 1]
+        v0 = i / max(1, n_prof - 1)
+        v1 = (i + 1) / max(1, n_prof - 1)
+        for j in range(segs):
+            a0, a1 = angs[j], angs[j + 1]
+            u0 = (j / segs) * uv_u_repeat
+            u1 = ((j + 1) / segs) * uv_u_repeat
+            p00 = (np.cos(a0) * r0 * rx_scale, y0, np.sin(a0) * r0 * rz_scale)
+            p10 = (np.cos(a1) * r0 * rx_scale, y0, np.sin(a1) * r0 * rz_scale)
+            p11 = (np.cos(a1) * r1 * rx_scale, y1, np.sin(a1) * r1 * rz_scale)
+            p01 = (np.cos(a0) * r1 * rx_scale, y1, np.sin(a0) * r1 * rz_scale)
+            for tri, uvs in [((p00, p10, p11), (u0, v0, u1, v0, u1, v1)), ((p00, p11, p01), (u0, v0, u1, v1, u0, v1))]:
+                e1 = np.subtract(tri[1], tri[0])
+                e2 = np.subtract(tri[2], tri[0])
+                n = np.cross(e2, e1)
+                nl = np.linalg.norm(n)
+                n = n / nl if nl > 1e-6 else np.array([0, 1, 0])
+                for k, pt in enumerate(tri):
+                    verts.extend([pt[0], pt[1], pt[2], n[0], n[1], n[2], uvs[k * 2], uvs[k * 2 + 1], color[0], color[1], color[2]])
+    return np.array(verts, dtype=np.float32)
+
+
+def make_octa_puff(radius=1.0, color=(1, 1, 1)):
+    pts = [(0, radius, 0), (0, -radius, 0), (radius, 0, 0), (-radius, 0, 0), (0, 0, radius), (0, 0, -radius)]
+    faces = [
+        (0, 4, 2), (0, 2, 5), (0, 5, 3), (0, 3, 4),
+        (1, 2, 4), (1, 5, 2), (1, 3, 5), (1, 4, 3),
+    ]
+    verts = []
+    for a, b, c in faces:
+        pa, pb, pc = pts[a], pts[b], pts[c]
+        n = np.cross(np.subtract(pb, pa), np.subtract(pc, pa))
+        n = n / (np.linalg.norm(n) + 1e-6)
+        for pt in (pa, pb, pc):
+            verts.extend([pt[0], pt[1], pt[2], n[0], n[1], n[2], 0.5, 0.5, color[0], color[1], color[2]])
+    return np.array(verts, dtype=np.float32)
+
+
+def make_black_knight_greatsword():
+    """Shorter sculpted all-black Black Knight Greatsword with curved notched cutouts."""
+    slices = [
+        (0.00, 0.130, 0.040, 0.0,  (0.08, 0.06, 0.09)),
+        (0.18, 0.145, 0.042, 0.02, (0.09, 0.07, 0.10)),
+        (0.32, 0.095, 0.036, 0.01, (0.07, 0.05, 0.08)),
+        (0.50, 0.132, 0.040, 0.03, (0.10, 0.08, 0.11)),
+        (0.68, 0.082, 0.034, 0.01, (0.07, 0.05, 0.08)),
+        (0.86, 0.118, 0.036, 0.04, (0.11, 0.09, 0.12)),
+        (1.06, 0.072, 0.028, 0.02, (0.12, 0.10, 0.13)),
+        (1.28, 0.006, 0.008, 0.00, (0.15, 0.13, 0.16)),
+    ]
+    verts = []
+    def ring_pts(y, w, t, off):
+        return [
+            (w + off, y, 0.0),
+            (off * 0.3, y, t),
+            (-w + off * 0.6, y, 0.0),
+            (off * 0.3, y, -t),
+        ]
+    for i in range(len(slices) - 1):
+        y0, w0, t0, o0, c0 = slices[i]
+        y1, w1, t1, o1, c1 = slices[i + 1]
+        r0 = ring_pts(y0, w0, t0, o0)
+        r1 = ring_pts(y1, w1, t1, o1)
+        for j in range(4):
+            jn = (j + 1) % 4
+            p00, p10 = r0[j], r0[jn]
+            p11, p01 = r1[jn], r1[j]
+            for tri, cols in [((p00, p10, p11), (c0, c0, c1)), ((p00, p11, p01), (c0, c1, c1))]:
+                e1 = np.subtract(tri[1], tri[0])
+                e2 = np.subtract(tri[2], tri[0])
+                n = np.cross(e2, e1)
+                nl = np.linalg.norm(n)
+                n = n / nl if nl > 1e-6 else np.array([0, 0, 1])
+                for pt, col in zip(tri, cols):
+                    verts.extend([pt[0], pt[1], pt[2], n[0], n[1], n[2], 0.5, 0.5, col[0], col[1], col[2]])
+    return np.array(verts, dtype=np.float32)
+
+
+# --- Procedural N64 Textures ---
+def make_dirty_pink_brick_texture() -> Image.Image:
+    rng = np.random.default_rng(77)
+    im = Image.new("RGB", (64, 64), (72, 46, 62))
+    d = ImageDraw.Draw(im)
+    for row in range(4):
+        y0 = row * 16
+        offset = 16 if (row % 2 == 1) else 0
+        for col in range(-1, 3):
+            x0 = col * 32 + offset
+            tone = int(rng.integers(-12, 14))
+            r = int(np.clip(168 + tone, 120, 210))
+            g = int(np.clip(108 + tone // 2, 75, 145))
+            b = int(np.clip(134 + tone, 95, 170))
+            d.rectangle([x0 + 1, y0 + 1, x0 + 30, y0 + 14], fill=(r, g, b))
+            d.line([(x0 + 1, y0 + 1), (x0 + 30, y0 + 1)], fill=(min(255, r + 22), min(255, g + 18), min(255, b + 20)))
+            d.line([(x0 + 1, y0 + 14), (x0 + 30, y0 + 14)], fill=(r - 32, g - 26, b - 28))
+    arr = np.asarray(im).copy().astype(np.int32)
+    arr = np.clip(arr + rng.integers(-18, 15, size=(64, 64, 1)), 25, 235).astype(np.uint8)
+    return Image.fromarray(arr, "RGB")
+
+
+def make_forest_ground_texture() -> Image.Image:
+    """64x64 procedural N64 shadowy grass & dirt texture."""
+    rng = np.random.default_rng(4242)
+    arr = np.zeros((64, 64, 3), dtype=np.int32)
+    arr[:, :] = [86, 70, 96]
+    im = Image.fromarray(arr.astype(np.uint8), "RGB")
+    d = ImageDraw.Draw(im)
+    # Mottled grass tufts & dirt patches
+    for _ in range(95):
+        x, y = int(rng.integers(0, 64)), int(rng.integers(0, 64))
+        w, h = int(rng.integers(2, 7)), int(rng.integers(2, 6))
+        if rng.random() < 0.55:
+            # Shadowy moss-grass tuft
+            col = (int(rng.integers(72, 106)), int(rng.integers(82, 114)), int(rng.integers(76, 108)))
+        else:
+            # Earthy plum-dirt patch
+            col = (int(rng.integers(98, 134)), int(rng.integers(72, 98)), int(rng.integers(82, 110)))
+        d.ellipse([x, y, x + w, y + h], fill=col)
+    # Tiny grass blade strokes
+    for _ in range(70):
+        x, y = int(rng.integers(0, 64)), int(rng.integers(2, 63))
+        d.line([(x, y), (x + int(rng.integers(-1, 2)), y - 2)], fill=(116, 128, 110))
+    arr = np.asarray(im).astype(np.int32) + rng.integers(-10, 10, size=(64, 64, 1))
+    return Image.fromarray(np.clip(arr, 24, 220).astype(np.uint8), "RGB")
+
+
+def make_pink_water_texture() -> Image.Image:
+    """64x64 dreamy pastel-pink pond water with soft ripples."""
+    y_g, x_g = np.mgrid[0:64, 0:64]
+    wave = 0.5 + 0.5 * np.sin(x_g * 0.29 + np.sin(y_g * 0.20) * 1.4) * np.cos(y_g * 0.29)
+    r = np.clip(226 + wave * 28, 0, 255).astype(np.uint8)
+    g = np.clip(134 + wave * 54, 0, 255).astype(np.uint8)
+    b = np.clip(186 + wave * 42, 0, 255).astype(np.uint8)
+    return Image.fromarray(np.stack([r, g, b], axis=-1), "RGB")
+
+
+def make_crochet_hat_texture() -> Image.Image:
+    im = Image.new("RGB", (64, 64), (250, 175, 208))
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, 63, 16], fill=(248, 152, 194))
+    for x in range(0, 64, 8):
+        d.rectangle([x + 2, 2, x + 5, 12], fill=(255, 205, 226))
+    d.rectangle([6, 18, 57, 56], fill=(255, 244, 246), outline=(245, 160, 198), width=3)
+    d.line([(32, 26), (22, 42)], fill=(95, 175, 92), width=3)
+    d.line([(32, 26), (42, 42)], fill=(95, 175, 92), width=3)
+    d.polygon([(32, 24), (44, 20), (39, 29)], fill=(88, 165, 86))
+    d.ellipse([13, 37, 27, 51], fill=(235, 38, 72), outline=(165, 20, 48))
+    d.ellipse([36, 37, 50, 51], fill=(235, 38, 72), outline=(165, 20, 48))
+    d.point([(18, 41), (19, 41), (41, 41), (42, 41)], fill=(255, 210, 220))
+    return im
+
+
+def make_cherry_shield_texture() -> Image.Image:
+    rng = np.random.default_rng(314)
+    im = Image.new("RGB", (64, 64), (66, 44, 52))
+    d = ImageDraw.Draw(im)
+    for x in range(0, 64, 8):
+        shade = int(rng.integers(-8, 9))
+        d.rectangle([x, 0, x + 7, 63], fill=(66 + shade, 44 + shade // 2, 52 + shade))
+    d.rectangle([0, 0, 63, 63], outline=(42, 26, 36), width=4)
+    d.line([(32, 16), (23, 34)], fill=(118, 138, 108), width=2)
+    d.line([(32, 16), (41, 34)], fill=(118, 138, 108), width=2)
+    d.polygon([(32, 15), (42, 12), (38, 20)], fill=(112, 134, 104))
+    d.ellipse([16, 32, 29, 46], fill=(178, 86, 112), outline=(118, 52, 74))
+    d.ellipse([34, 32, 47, 46], fill=(178, 86, 112), outline=(118, 52, 74))
+    d.point([(20, 36), (21, 36), (38, 36), (39, 36)], fill=(224, 164, 178))
+    arr = np.asarray(im).astype(np.int32) + rng.integers(-8, 8, size=(64, 64, 1))
+    return Image.fromarray(np.clip(arr, 15, 240).astype(np.uint8), "RGB")
+
+
+VERTEX_SHADER = """
+#version 330
+in vec3 in_pos;
+in vec3 in_norm;
+in vec2 in_uv;
+in vec3 in_col;
+
+uniform mat4 u_mvp;
+uniform mat4 u_model;
+
+out vec3 v_world_pos;
+out vec3 v_norm;
+out vec2 v_uv;
+out vec3 v_col;
+
+void main() {
+    vec4 wp = u_model * vec4(in_pos, 1.0);
+    v_world_pos = wp.xyz;
+    v_norm = normalize(mat3(u_model) * in_norm);
+    v_uv = in_uv;
+    v_col = in_col;
+    gl_Position = u_mvp * vec4(in_pos, 1.0);
+}
+"""
+
+FRAGMENT_SHADER = """
+#version 330
+in vec3 v_world_pos;
+in vec3 v_norm;
+in vec2 v_uv;
+in vec3 v_col;
+
+uniform sampler2D u_tex;
+uniform int u_use_tex;
+uniform vec3 u_cam_pos;
+uniform vec3 u_fog_col;
+uniform float u_fog_density;
+uniform float u_emissive;
+uniform float u_alpha;
+uniform int u_is_trail;
+
+uniform vec3 u_lights[7];
+uniform vec3 u_light_cols[7];
+
+out vec4 f_color;
+
+void main() {
+    if (u_is_trail == 1) {
+        vec3 trail_dark = vec3(0.15, 0.08, 0.17);
+        vec3 trail_pink = vec3(0.95, 0.56, 0.76);
+        vec3 t_col = mix(trail_dark, trail_pink, smoothstep(0.0, 1.0, 0.35 * v_uv.x + 0.65 * v_uv.y));
+        float a = pow(clamp(v_uv.x, 0.0, 1.0), 1.30) * (0.28 + 0.44 * clamp(v_uv.y, 0.0, 1.0));
+        f_color = vec4(t_col, a);
+        return;
+    }
+    vec3 base = v_col;
+    if (u_use_tex == 1) {
+        base *= texture(u_tex, v_uv).rgb;
+    }
+
+    vec3 N = normalize(v_norm);
+    vec3 dir_light = normalize(vec3(0.3, 0.9, 0.4));
+    float diff = max(dot(N, dir_light), 0.0) * 0.46;
+    vec3 lit = base * (vec3(0.32, 0.25, 0.38) + vec3(0.75, 0.68, 0.85) * diff);
+
+    for (int i = 0; i < 7; i++) {
+        vec3 to_l = u_lights[i] - v_world_pos;
+        float dist = length(to_l);
+        float atten = 1.0 / (1.0 + 0.14 * dist + 0.07 * dist * dist);
+        float ndl = max(dot(N, normalize(to_l)), 0.15);
+        lit += base * u_light_cols[i] * ndl * atten;
+    }
+
+    lit += base * u_emissive;
+
+    float cam_dist = length(u_cam_pos - v_world_pos);
+    float fog_f = 1.0 - exp(-pow(cam_dist * u_fog_density, 2.0));
+    fog_f = clamp(fog_f, 0.0, 0.92);
+    vec3 final_col = mix(lit, u_fog_col, fog_f);
+
+    f_color = vec4(clamp(final_col, 0.0, 1.0), u_alpha);
+}
+"""
+
+
+def main():
+    t0 = time.time()
+    ctx = moderngl.create_standalone_context()
+    ctx.enable(moderngl.DEPTH_TEST)
+    ctx.enable(moderngl.BLEND)
+    ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
+    prog = ctx.program(vertex_shader=VERTEX_SHADER, fragment_shader=FRAGMENT_SHADER)
+
+    fbo = ctx.simple_framebuffer((W, H))
+    fbo.use()
+
+    def upload_mesh(verts: np.ndarray):
+        vbo = ctx.buffer(verts.tobytes())
+        return ctx.vertex_array(prog, [(vbo, "3f 3f 2f 3f", "in_pos", "in_norm", "in_uv", "in_col")])
+
+    # Textures
+    tex_brick = ctx.texture((64, 64), 3, make_dirty_pink_brick_texture().tobytes())
+    tex_brick.filter = (moderngl.LINEAR, moderngl.LINEAR)
+
+    tex_forest = ctx.texture((64, 64), 3, make_forest_ground_texture().tobytes())
+    tex_forest.filter = (moderngl.LINEAR, moderngl.LINEAR)
+
+    tex_water = ctx.texture((64, 64), 3, make_pink_water_texture().tobytes())
+    tex_water.filter = (moderngl.LINEAR, moderngl.LINEAR)
+
+    tex_shield = ctx.texture((64, 64), 3, make_cherry_shield_texture().transpose(Image.FLIP_TOP_BOTTOM).tobytes())
+    tex_shield.filter = (moderngl.LINEAR, moderngl.LINEAR)
+
+    tex_hat = ctx.texture((64, 64), 3, make_crochet_hat_texture().tobytes())
+    tex_hat.filter = (moderngl.LINEAR, moderngl.LINEAR)
+
+    # Disappearing Hallway Geometry (no pillars outside!)
+    hall_floor = upload_mesh(make_box(4.4, 0.2, 16.0, (1.0, 0.92, 0.95), (2.2, 8.0)))
+    hall_ceil = upload_mesh(make_box(4.4, 0.2, 16.0, (0.75, 0.65, 0.78), (2.2, 8.0)))
+    hall_wall_l = upload_mesh(make_box(0.3, 3.6, 16.0, (1.0, 0.95, 0.98), (8.0, 1.8)))
+    hall_wall_r = upload_mesh(make_box(0.3, 3.6, 16.0, (1.0, 0.95, 0.98), (8.0, 1.8)))
+    arch_top = upload_mesh(make_box(4.8, 0.9, 0.6, (0.85, 0.72, 0.80), (2.4, 0.5)))
+
+    sconce_mesh = upload_mesh(make_box(0.16, 0.45, 0.16, (0.18, 0.14, 0.20)))
+    flame_mesh = upload_mesh(make_octa_puff(0.18, (1.0, 0.58, 0.35)))
+
+    # Gnarled Shadow Forest Tree Meshes
+    trunk_mesh = upload_mesh(make_lathe([(0.48, 0.0), (0.32, 1.2), (0.26, 2.5), (0.18, 3.4)], segs=8, color=(0.30, 0.20, 0.26)))
+    leaf_puff_a = upload_mesh(make_octa_puff(1.15, (0.98, 0.66, 0.82)))
+    leaf_puff_b = upload_mesh(make_octa_puff(0.95, (1.00, 0.78, 0.88)))
+
+    # Curvey Pastel-Pink Link Mr. Teehee
+    teehee_tunic = upload_mesh(make_lathe([
+        (0.32, 0.00), (0.24, 0.22), (0.14, 0.42), (0.22, 0.58), (0.16, 0.70), (0.08, 0.74),
+    ], segs=10, color=(0.98, 0.64, 0.82), rx_scale=1.12, rz_scale=0.88))
+    dark_belt = upload_mesh(make_lathe([(0.155, 0.39), (0.155, 0.46)], segs=10, color=(0.12, 0.09, 0.14), rx_scale=1.14, rz_scale=0.90))
+    gold_buckle = upload_mesh(make_box(0.10, 0.08, 0.06, (0.95, 0.82, 0.45)))
+    chest_strap = upload_mesh(make_box(0.08, 0.44, 0.34, (0.10, 0.08, 0.12)))
+
+    skin_head = upload_mesh(make_octa_puff(0.20, (0.98, 0.84, 0.78)))
+    hair_back = upload_mesh(make_box(0.32, 0.28, 0.14, (0.20, 0.13, 0.16)))
+    link_cap = upload_mesh(make_lathe([
+        (0.32, -0.03), (0.24, 0.03), (0.23, 0.16), (0.18, 0.25), (0.01, 0.29)
+    ], segs=10, color=(1.0, 0.96, 0.98), uv_u_repeat=4.0))
+
+    arm_mesh = upload_mesh(make_lathe([(0.065, 0.0), (0.055, -0.32)], segs=7, color=(0.98, 0.64, 0.82)))
+    gauntlet_mesh = upload_mesh(make_lathe([(0.072, -0.18), (0.062, -0.36)], segs=7, color=(0.14, 0.10, 0.16)))
+    leg_mesh = upload_mesh(make_lathe([(0.08, 0.0), (0.065, -0.26)], segs=7, color=(0.96, 0.82, 0.76)))
+    boot_mesh = upload_mesh(make_lathe([(0.095, -0.24), (0.085, -0.52)], segs=7, color=(0.13, 0.10, 0.15)))
+
+    shield_body = upload_mesh(make_box(0.44, 0.52, 0.07, (1.0, 0.96, 0.98)))
+    hat_cherry = upload_mesh(make_octa_puff(0.055, (0.94, 0.22, 0.42)))
+    hat_stem = upload_mesh(make_box(0.02, 0.10, 0.02, (0.42, 0.78, 0.46)))
+    scabbard_mesh = upload_mesh(make_box(0.08, 0.68, 0.06, (0.15, 0.12, 0.20)))
+    sword_hilt = upload_mesh(make_box(0.18, 0.12, 0.07, (0.85, 0.75, 0.45)))
+
+    gs_blade = upload_mesh(make_black_knight_greatsword())
+    gs_guard = upload_mesh(make_box(0.40, 0.08, 0.10, (0.14, 0.12, 0.13)))
+    gs_grip = upload_mesh(make_box(0.06, 0.36, 0.06, (0.10, 0.08, 0.10)))
+    gs_pommel = upload_mesh(make_octa_puff(0.065, (0.13, 0.11, 0.14)))
+
+    blood_puff = upload_mesh(make_octa_puff(0.080, (0.68, 0.07, 0.16)))
+    roll_dust = upload_mesh(make_octa_puff(0.16, (0.88, 0.74, 0.86)))
+    soul_orb_p = upload_mesh(make_octa_puff(0.11, (0.82, 0.58, 0.98)))
+    soul_orb_b = upload_mesh(make_octa_puff(0.09, (0.62, 0.84, 1.00)))
+    spawn_ring = upload_mesh(make_lathe([(0.95, 0.05), (0.80, 0.22), (0.01, 0.05)], segs=12, color=(0.92, 0.42, 0.78)))
+
+    navi_core = upload_mesh(make_lathe([
+        (0.005, -0.095), (0.075, -0.06), (0.098, 0.0), (0.075, 0.06), (0.005, 0.095)
+    ], segs=12, color=(1.0, 0.90, 0.97)))
+    navi_halo_inner = upload_mesh(make_lathe([
+        (0.005, -0.19), (0.15, -0.12), (0.195, 0.0), (0.15, 0.12), (0.005, 0.19)
+    ], segs=12, color=(1.0, 0.42, 0.78)))
+    navi_halo_outer = upload_mesh(make_lathe([
+        (0.005, -0.34), (0.27, -0.21), (0.34, 0.0), (0.27, 0.21), (0.005, 0.34)
+    ], segs=12, color=(0.98, 0.32, 0.72)))
+    navi_wing_top = upload_mesh(make_box(0.22, 0.10, 0.015, (1.0, 0.86, 0.96)))
+    navi_wing_bot = upload_mesh(make_box(0.14, 0.07, 0.015, (1.0, 0.80, 0.94)))
+
+    # Rounder/Squarer Blob Unicorn Enemy Meshes (shorter neck, chubby round body!)
+    uni_upper_body = upload_mesh(make_lathe([
+        (0.50, 0.00), (0.49, 0.18), (0.42, 0.34), (0.26, 0.45), (0.01, 0.49)
+    ], segs=10, color=(0.74, 0.56, 0.90), rx_scale=1.02, rz_scale=1.02))
+    uni_blue_bottom = upload_mesh(make_lathe([
+        (0.01, -0.32), (0.32, -0.28), (0.47, -0.14), (0.50, 0.00)
+    ], segs=10, color=(0.58, 0.80, 0.98), rx_scale=1.02, rz_scale=1.02))
+    uni_neck = upload_mesh(make_lathe([(0.22, 0.0), (0.19, 0.16)], segs=8, color=(0.74, 0.56, 0.90)))
+    uni_head = upload_mesh(make_lathe([
+        (0.01, -0.18), (0.23, -0.08), (0.23, 0.10), (0.15, 0.20), (0.01, 0.24)
+    ], segs=8, color=(0.78, 0.60, 0.94), rx_scale=1.0, rz_scale=1.04))
+    uni_horn = upload_mesh(make_lathe([(0.06, 0.0), (0.01, 0.42)], segs=6, color=(0.95, 0.90, 1.0)))
+    uni_leg_blue = upload_mesh(make_box(0.14, 0.46, 0.14, (0.56, 0.78, 0.96)))
+    uni_eye_spooky = upload_mesh(make_box(0.06, 0.08, 0.04, (1.0, 0.22, 0.45)))
+    rainbow_cols = [
+        (0.98, 0.58, 0.66), (0.98, 0.76, 0.54), (0.98, 0.94, 0.60),
+        (0.62, 0.94, 0.78), (0.62, 0.80, 0.98), (0.80, 0.64, 0.98),
+    ]
+    mane_puffs = [upload_mesh(make_octa_puff(0.12, c)) for c in rainbow_cols]
+
+    shadow_mesh = upload_mesh(make_lathe([(0.36, 0.0), (0.01, 0.0)], segs=12, color=(0.05, 0.03, 0.07)))
+    z_target_tri = upload_mesh(make_lathe([(0.24, 0.18), (0.01, -0.18)], segs=3, color=(1.0, 0.85, 0.30)))
+
+    def draw(vao, model_mat, tex=None, emissive=0.0, alpha=1.0, is_trail=0):
+        mvp = proj @ view @ model_mat
+        prog["u_mvp"].write(mvp.T.tobytes())
+        prog["u_model"].write(model_mat.T.tobytes())
+        prog["u_emissive"].value = emissive
+        prog["u_alpha"].value = alpha
+        prog["u_is_trail"].value = is_trail
+        if tex is not None:
+            tex.use(0)
+            prog["u_tex"].value = 0
+            prog["u_use_tex"].value = 1
+        else:
+            prog["u_use_tex"].value = 0
+        vao.render()
+
+    ffmpeg_log = open("/tmp/ffmpeg_stage17o.log", "wb")
+    ffmpeg_cmd = [
+        "ffmpeg", "-y",
+        "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24",
+        "-s", f"{W}x{H}", "-r", str(FPS),
+        "-i", "-", "-stream_loop", "-1", "-i", WAV_PATH,
+        "-vf", "vflip",
+        "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "192k", "-shortest", OUT_MP4,
+    ]
+    proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stderr=ffmpeg_log)
+
+    num_frames = int(FPS * DURATION)
+    proj = mat4_perspective(52.0, W / H, 0.15, 75.0)
+    torch_positions = [
+        (-2.0, 2.2, -3.5), (2.0, 2.2, -3.5),
+        (-2.0, 2.2, -8.0), (2.0, 2.2, -8.0),
+        (-2.0, 2.2, -12.5), (2.0, 2.2, -12.5),
+    ]
+
+    terrain_chunks = {}
+    water_discs = {}
+
+    trail_history = []
+    blood_puffs = []
+    soul_bursts = []  # [{"x", "z", "t0"}]
+    rng = np.random.default_rng(777)
+
+    cam_eye_s = np.array([0.0, 2.0, 1.2], dtype=np.float32)
+    cam_tgt_s = np.array([0.0, 1.15, -6.5], dtype=np.float32)
+
+    # AI & Spawner State (takes over at t = 10.40s!)
+    ai_inited = False
+    ai_px, ai_pz = -0.6, -19.2
+    ai_yaw = np.arctan2(2.2 - (-0.6), -23.0 - (-19.2))
+    ai_state = "VERTICAL_SLASH"
+    ai_timer = 0.0
+    ai_dur = 0.82
+    ai_move_dir = np.array([0.0, 0.0], dtype=np.float32)
+    ai_start_pos = np.array([ai_px, ai_pz], dtype=np.float32)
+    ai_hit_done = False
+    move_idx = 0
+    scripted_opening = ["VERTICAL_SLASH", "DODGE_LEFT", "HORIZONTAL_SLASH", "DODGE_RIGHT", "DODGE_BACK", "ROLL", "ROLL_TO_SLASH"]
+    enemies = []
+
+    def spawn_enemy(px_ref, pz_ref, force_pos=None):
+        if force_pos is not None:
+            ex, ez = force_pos
+            sp_t = 0.0
+        else:
+            ang = float(rng.uniform(-np.pi, np.pi))
+            dist = float(rng.uniform(9.5, 13.5))
+            ex = px_ref + np.cos(ang) * dist
+            ez = pz_ref + np.sin(ang) * dist
+            sp_t = 0.65
+        enemies.append({
+            "x": float(ex), "z": float(ez),
+            "y": terrain_h(ex, ez) + 0.46,
+            "yaw": float(np.arctan2(px_ref - ex, pz_ref - ez)),
+            "hp": 2,
+            "state": "SPAWN" if sp_t > 0 else "CHASE",
+            "timer": 0.0,
+            "dur": sp_t,
+            "death_roll": 0.0,
+            "emissive": 0.0,
+            "lunge_vx": 0.0, "lunge_vz": 0.0,
+            "knock_vx": 0.0, "knock_vz": 0.0,
+            "flinch_pitch": 0.0, "flinch_roll": 0.0,
+        })
+
+    spawn_enemy(ai_px, ai_pz, force_pos=(2.2, -23.0))
+
+    print(f"Rendering {num_frames} frames (Stage 17O: 1-Min Cut + Glowing Pink Navi + Round/Square Blob Unicorn)...", flush=True)
+
+    dt_p = 1.0 / FPS
+    for i in range(num_frames):
+        t = i / FPS
+
+        rag_pitch = 0.0
+        rag_roll = 0.0
+        rag_flail = 0.0
+        show_player = True
+        sword_swing_ang = 0.0
+        sword_yaw_ang = 0.0
+        sword_roll_ang = 0.0
+        torso_lean = 0.0
+        torso_twist = 0.0
+        leg_l_ang = 0.0
+        leg_r_ang = 0.0
+        leg_l_roll = 0.0
+        leg_r_roll = 0.0
+        foot_lunge = False
+        sword_in_hand = False
+        sword_on_back = True
+        show_slash = False
+        is_rolling = False
+
+        if t < 4.6:
+            show_player = False
+            u_f = t / 4.6
+            u_ease = 1.0 - (1.0 - u_f) ** 2.2
+            px, py, pz = 0.0, 0.52, -2.0 - u_ease * 13.2
+            walk_phase = 0.0
+            yaw = np.pi
+            navi_pos = (0.35 + np.sin(t * 2.4) * 0.35, 1.45 + np.sin(t * 4.2) * 0.18, pz)
+            des_eye = np.array([0.0, 2.0, pz + 3.2], dtype=np.float32)
+            des_tgt = np.array([0.0, 1.15, pz - 4.5], dtype=np.float32)
+        elif t < 6.6:
+            u = (t - 4.6) / 2.0
+            pz = -15.2
+            px = np.sin(u * 4.0) * 0.22
+            yaw = np.pi
+            walk_phase = 0.0
+            if u < 0.40:
+                v_u = u / 0.40
+                py = 6.4 * (1.0 - v_u * v_u) + 0.28
+                rag_pitch = 1.4 + u * 16.0
+                rag_roll = u * 11.0
+            elif u < 0.72:
+                b1 = (u - 0.40) / 0.32
+                py = 0.28 + 4.0 * b1 * (1.0 - b1) * 1.15
+                rag_pitch = 1.4 + u * 14.0
+                rag_roll = u * 9.0
+            else:
+                b2 = (u - 0.72) / 0.28
+                py = 0.28 + 4.0 * b2 * (1.0 - b2) * 0.42
+                rag_pitch = 1.57 * (1.0 - b2) + 1.2 * b2
+                rag_roll = 0.35 * (1.0 - b2)
+            rag_flail = np.sin(t * 26.0) * 1.35
+            navi_pos = (0.55 + np.sin(t * 3.0) * 0.12, 1.55 + np.sin(t * 4.2) * 0.14, -15.2)
+            des_eye = np.array([0.0, 2.25, -11.2], dtype=np.float32)
+            des_tgt = np.array([0.0, 1.10, -16.8], dtype=np.float32)
+        elif t < 7.6:
+            su = (t - 6.6) / 1.0
+            s_smooth = su * su * (3.0 - 2.0 * su)
+            px, pz = 0.0, -15.2
+            py = 0.28 + (0.52 - 0.28) * s_smooth
+            rag_pitch = 1.2 * (1.0 - s_smooth)
+            rag_roll = 0.2 * (1.0 - s_smooth)
+            walk_phase = 0.0
+            yaw = np.pi
+            navi_pos = (px + 0.62 + np.sin(t * 3.1) * 0.12, 1.55 + np.sin(t * 4.5) * 0.14, pz + 0.15)
+            des_eye = np.array([0.0, 2.25, -11.2], dtype=np.float32)
+            des_tgt = np.array([px, 1.15, pz], dtype=np.float32)
+        elif t < 8.8:
+            du = (t - 7.6) / 1.2
+            px, py, pz = 0.0, 0.52, -15.2
+            walk_phase = 0.0
+            yaw = np.pi - 0.25 * du
+            if du < 0.45:
+                sword_on_back = True
+                sword_in_hand = False
+                rag_flail = -1.8 * (du / 0.45)
+            else:
+                pu = (du - 0.45) / 0.55
+                sword_on_back = False
+                sword_in_hand = True
+                sword_swing_ang = -1.85 * (1.0 - pu)
+            navi_pos = (px + 0.62 + np.sin(t * 3.1) * 0.12, 1.55 + np.sin(t * 4.5) * 0.14, pz + 0.15)
+            des_eye = np.array([px - 0.8, 2.25, pz + 4.0], dtype=np.float32)
+            des_tgt = np.array([px, 1.15, pz], dtype=np.float32)
+        elif t < 10.4:
+            cu = (t - 8.8) / 1.6
+            px = -0.6 * cu
+            pz = -15.2 + (-19.2 - (-15.2)) * cu
+            py = terrain_h(px, pz) + 0.52
+            walk_phase = (t - 8.8) * 7.5
+            yaw = np.arctan2(2.2 - px, -23.0 - pz)
+            sword_in_hand = True
+            sword_on_back = False
+            navi_pos = (px + 0.62 + np.sin(t * 3.1) * 0.12, py + 1.05 + np.sin(t * 4.5) * 0.14, pz + 0.15)
+            cam_ang = 0.25 + cu * 0.35
+            des_eye = np.array([px - np.sin(cam_ang) * 4.2, py + 1.85, pz + np.cos(cam_ang) * 4.2], dtype=np.float32)
+            des_tgt = np.array([px, py + 0.65, pz], dtype=np.float32)
+        else:
+            # --- AUTONOMOUS AI COMBAT LOOP + ENEMY SPAWNER ---
+            sword_in_hand = True
+            sword_on_back = False
+            walk_phase = 0.0
+
+            # Keep 2 living/spawning enemies active in the endless forest!
+            active_e = [e for e in enemies if e["state"] != "DYING" and e["state"] != "DEAD"]
+            if len(active_e) < 2 and (t > 12.2 or len(active_e) == 0):
+                spawn_enemy(ai_px, ai_pz)
+
+            # Update Enemies
+            new_enemies = []
+            for e in enemies:
+                e["timer"] += dt_p
+                dx_p, dz_p = ai_px - e["x"], ai_pz - e["z"]
+                dist_p = float(np.hypot(dx_p, dz_p)) + 1e-6
+                gh = terrain_h(e["x"], e["z"])
+                if e["state"] == "SPAWN":
+                    u_sp = min(1.0, e["timer"] / max(0.01, e["dur"]))
+                    e["y"] = gh - 0.6 * (1.0 - u_sp) + 0.46 * u_sp
+                    e["emissive"] = 0.6 * (1.0 - u_sp)
+                    if e["timer"] >= e["dur"]:
+                        e["state"] = "CHASE"
+                        e["timer"] = 0.0
+                elif e["state"] == "CHASE":
+                    e["yaw"] = float(np.arctan2(dx_p, dz_p))
+                    spd = 2.65
+                    if dist_p > 2.1:
+                        e["x"] += (dx_p / dist_p) * spd * dt_p
+                        e["z"] += (dz_p / dist_p) * spd * dt_p
+                    e["y"] = terrain_h(e["x"], e["z"]) + 0.46 + abs(np.sin(t * 4.2 + e["x"])) * 0.65
+                    if dist_p < 3.5 and e["timer"] > 0.75:
+                        e["state"] = "WINDUP"
+                        e["timer"] = 0.0
+                        e["dur"] = 0.42
+                elif e["state"] == "WINDUP":
+                    e["yaw"] = float(np.arctan2(dx_p, dz_p))
+                    e["y"] = gh + 0.46
+                    e["emissive"] = 0.35 + 0.25 * np.sin(t * 32.0)
+                    if e["timer"] >= e["dur"]:
+                        e["state"] = "LUNGE"
+                        e["timer"] = 0.0
+                        e["dur"] = 0.50
+                        e["lunge_vx"] = (dx_p / dist_p) * 5.2
+                        e["lunge_vz"] = (dz_p / dist_p) * 5.2
+                elif e["state"] == "LUNGE":
+                    lu = min(1.0, e["timer"] / e["dur"])
+                    if dist_p > 1.38:
+                        e["x"] += e["lunge_vx"] * dt_p * (1.0 - 0.4 * lu)
+                        e["z"] += e["lunge_vz"] * dt_p * (1.0 - 0.4 * lu)
+                    e["y"] = terrain_h(e["x"], e["z"]) + 0.46 + np.sin(lu * np.pi) * 0.85
+                    e["emissive"] = 0.20
+                    if e["timer"] >= e["dur"]:
+                        e["state"] = "CHASE"
+                        e["timer"] = 0.0
+                        e["emissive"] = 0.0
+                elif e["state"] == "FLINCH":
+                    fu = min(1.0, e["timer"] / max(0.01, e["dur"]))
+                    damp = (1.0 - fu) ** 1.6
+                    e["x"] += e["knock_vx"] * dt_p * damp
+                    e["z"] += e["knock_vz"] * dt_p * damp
+                    e["y"] = terrain_h(e["x"], e["z"]) + 0.46 + np.sin(fu * np.pi) * 0.18
+                    e["flinch_pitch"] = -np.sin(fu * np.pi) * 0.58
+                    e["flinch_roll"] = np.sin(fu * np.pi) * 0.34
+                    e["emissive"] = 0.95 * (1.0 - fu)
+                    if e["timer"] >= e["dur"]:
+                        e["state"] = "CHASE"
+                        e["timer"] = 0.0
+                        e["flinch_pitch"] = 0.0
+                        e["flinch_roll"] = 0.0
+                        e["emissive"] = 0.0
+                elif e["state"] == "DYING":
+                    du = min(1.0, e["timer"] / 1.55)
+                    e["y"] = max(gh + 0.26, gh + 0.46 - du * 0.22)
+                    e["death_roll"] = min(1.57, du * 2.5)
+                    e["emissive"] = 0.85 if int(t * 24) % 2 == 0 else 0.25
+                    if e["timer"] >= 1.55:
+                        e["state"] = "DEAD"
+                        soul_bursts.append({"x": e["x"], "y": e["y"], "z": e["z"], "t0": t})
+                if e["state"] != "DEAD":
+                    new_enemies.append(e)
+            enemies = new_enemies
+
+            # Find nearest living target for Teehee AI
+            living = [e for e in enemies if e["state"] in ("SPAWN", "CHASE", "WINDUP", "LUNGE")]
+            target_e = min(living, key=lambda e: np.hypot(e["x"] - ai_px, e["z"] - ai_pz)) if living else None
+
+            def start_ai_move(m_name):
+                nonlocal ai_state, ai_timer, ai_dur, ai_start_pos, ai_move_dir, ai_yaw, ai_hit_done
+                ai_state = m_name
+                ai_timer = 0.0
+                ai_hit_done = False
+                ai_start_pos = np.array([ai_px, ai_pz], dtype=np.float32)
+                if target_e is not None:
+                    ai_yaw = float(np.arctan2(target_e["x"] - ai_px, target_e["z"] - ai_pz))
+                fx, fz = np.sin(ai_yaw), np.cos(ai_yaw)
+                lx, lz = -fz, fx
+                rx, rz = fz, -fx
+                if m_name == "VERTICAL_SLASH":
+                    ai_dur = 0.80
+                    ai_move_dir = np.array([fx, fz], dtype=np.float32)
+                elif m_name == "HORIZONTAL_SLASH":
+                    ai_dur = 0.78
+                    ai_move_dir = np.array([fx, fz], dtype=np.float32)
+                elif m_name == "DODGE_LEFT":
+                    ai_dur = 0.46
+                    ai_move_dir = np.array([lx, lz], dtype=np.float32)
+                elif m_name == "DODGE_RIGHT":
+                    ai_dur = 0.46
+                    ai_move_dir = np.array([rx, rz], dtype=np.float32)
+                elif m_name == "DODGE_BACK":
+                    ai_dur = 0.58
+                    ai_move_dir = np.array([-fx, -fz], dtype=np.float32)
+                elif m_name == "ROLL":
+                    ai_dur = 0.54
+                    ai_move_dir = np.array([fx, fz], dtype=np.float32)
+                elif m_name == "ROLL_TO_SLASH":
+                    ai_dur = 1.25
+                    ai_move_dir = np.array([fx, fz], dtype=np.float32)
+
+            if not ai_inited:
+                ai_inited = True
+                start_ai_move(scripted_opening[0])
+                move_idx = 1
+
+            ai_timer += dt_p
+            if ai_state == "APPROACH":
+                if target_e is not None:
+                    dx_e, dz_e = target_e["x"] - ai_px, target_e["z"] - ai_pz
+                    dist_e = float(np.hypot(dx_e, dz_e)) + 1e-6
+                    ai_yaw = float(np.arctan2(dx_e, dz_e))
+                    # Reactive dodge if enemy is winding up or lunging close!
+                    if target_e["state"] in ("WINDUP", "LUNGE") and dist_e < 3.7:
+                        start_ai_move(str(rng.choice(["DODGE_LEFT", "DODGE_RIGHT", "DODGE_BACK", "ROLL"])))
+                    elif dist_e < 2.55:
+                        start_ai_move(str(rng.choice(["VERTICAL_SLASH", "HORIZONTAL_SLASH", "ROLL_TO_SLASH"])))
+                    else:
+                        ai_px += (dx_e / dist_e) * 4.4 * dt_p
+                        ai_pz += (dz_e / dist_e) * 4.4 * dt_p
+                        walk_phase = t * 9.0
+                py_off = 0.52
+            else:
+                u_m = min(1.0, ai_timer / max(0.01, ai_dur))
+                py_off = 0.52
+                if ai_state == "VERTICAL_SLASH":
+                    foot_lunge = True
+                    if u_m < 0.18:
+                        cu_n = u_m / 0.18
+                        lunge_d = -0.10 * cu_n
+                        sword_swing_ang = -1.65 * cu_n
+                        torso_lean = -0.15 * cu_n
+                        leg_l_ang, leg_r_ang = 0.18 * cu_n, -0.18 * cu_n
+                    elif u_m < 0.36:
+                        sw_u = (u_m - 0.18) / 0.18
+                        lunge_d = -0.10 + (1.0 - (1.0 - sw_u) ** 2.4) * 0.65
+                        sword_swing_ang = -1.65 + (sw_u ** 2.8) * 3.45
+                        torso_lean = -0.15 + sw_u * 0.55
+                        leg_l_ang, leg_r_ang = 0.18 + sw_u * 0.62, -0.18 - sw_u * 0.68
+                        show_slash = True
+                    else:
+                        rec_u = (u_m - 0.36) / 0.64
+                        lunge_d = 0.55 - rec_u * 0.25
+                        sword_swing_ang = 1.80 * (1.0 - rec_u)
+                        torso_lean = 0.40 * (1.0 - rec_u)
+                        leg_l_ang, leg_r_ang = 0.80 * (1.0 - rec_u), -0.86 * (1.0 - rec_u)
+                    ai_px = float(ai_start_pos[0] + ai_move_dir[0] * lunge_d)
+                    ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * lunge_d)
+                    py_off = 0.52 - abs(leg_l_ang) * 0.10
+                elif ai_state == "HORIZONTAL_SLASH":
+                    sword_roll_ang = 1.45
+                    foot_lunge = True
+                    if u_m < 0.18:
+                        cu_h = u_m / 0.18
+                        step_d = 0.08 * cu_h
+                        sword_yaw_ang = -1.75 * cu_h
+                        sword_swing_ang = 0.55
+                        torso_twist = -0.48 * cu_h
+                        torso_lean = 0.22
+                        leg_l_ang, leg_r_ang = 0.42, -0.35
+                    elif u_m < 0.36:
+                        sw_u = (u_m - 0.18) / 0.18
+                        step_d = 0.08 + sw_u * 0.44
+                        sword_yaw_ang = -1.75 + (sw_u ** 2.8) * 3.55
+                        sword_swing_ang = 0.55
+                        torso_twist = -0.48 + sw_u * 1.18
+                        torso_lean = 0.28
+                        leg_l_ang, leg_r_ang = 0.42 + sw_u * 0.30, -0.35 - sw_u * 0.38
+                        show_slash = True
+                    else:
+                        rec_u = (u_m - 0.36) / 0.64
+                        step_d = 0.52 * (1.0 - rec_u * 0.25)
+                        sword_yaw_ang = 1.80 * (1.0 - rec_u * 0.6)
+                        sword_swing_ang = 0.55 * (1.0 - rec_u * 0.6)
+                        torso_twist = 0.70 * (1.0 - rec_u)
+                        torso_lean = 0.28 * (1.0 - rec_u)
+                        leg_l_ang, leg_r_ang = 0.72 * (1.0 - rec_u), -0.73 * (1.0 - rec_u)
+                    ai_px = float(ai_start_pos[0] + ai_move_dir[0] * step_d)
+                    ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * step_d)
+                    py_off = 0.52 - abs(leg_l_ang) * 0.08
+                elif ai_state in ("DODGE_LEFT", "DODGE_RIGHT"):
+                    # Explosive sideways lunge-jump! Low vertical arc, fast lateral burst, splayed pushing feet!
+                    is_left = (ai_state == "DODGE_LEFT")
+                    sgn = 1.0 if is_left else -1.0
+                    burst = 1.0 - (1.0 - u_m) ** 3.2
+                    ai_px = float(ai_start_pos[0] + ai_move_dir[0] * 2.25 * burst)
+                    ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * 2.25 * burst)
+                    py_off = 0.48 + np.sin(u_m * np.pi) * 0.22  # low, explosive sideways skim!
+                    rag_roll = sgn * np.sin(u_m * np.pi) * 0.42
+                    torso_lean = 0.24 * np.sin(u_m * np.pi)
+                    foot_lunge = True
+                    splay = np.sin(u_m * np.pi)
+                    if is_left:
+                        leg_l_roll, leg_r_roll = 0.78 * splay, -0.52 * splay
+                        leg_l_ang, leg_r_ang = 0.42 * splay, -0.45 * splay
+                    else:
+                        leg_l_roll, leg_r_roll = 0.52 * splay, -0.78 * splay
+                        leg_l_ang, leg_r_ang = -0.45 * splay, 0.42 * splay
+                elif ai_state == "DODGE_BACK":
+                    b_ease = 1.0 - (1.0 - u_m) ** 1.9
+                    ai_px = float(ai_start_pos[0] + ai_move_dir[0] * 2.05 * b_ease)
+                    ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * 2.05 * b_ease)
+                    py_off = 0.52 + np.sin(u_m * np.pi) * 0.72
+                    rag_pitch = -u_m * 2.0 * np.pi
+                    rag_flail = 0.65
+                elif ai_state == "ROLL":
+                    is_rolling = True
+                    r_ease = 1.0 - (1.0 - u_m) ** 2.2
+                    ai_px = float(ai_start_pos[0] + ai_move_dir[0] * 2.20 * r_ease)
+                    ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * 2.20 * r_ease)
+                    py_off = 0.42 + np.sin(u_m * np.pi) * 0.34
+                    rag_pitch = u_m * 2.0 * np.pi
+                    rag_flail = 0.95
+                elif ai_state == "ROLL_TO_SLASH":
+                    if u_m < 0.42:
+                        is_rolling = True
+                        ru = u_m / 0.42
+                        r_ease = 1.0 - (1.0 - ru) ** 2.3
+                        ai_px = float(ai_start_pos[0] + ai_move_dir[0] * 2.15 * r_ease)
+                        ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * 2.15 * r_ease)
+                        py_off = 0.42 + np.sin(ru * np.pi) * 0.34
+                        rag_pitch = ru * 2.0 * np.pi
+                        rag_flail = 0.95
+                    else:
+                        hu = (u_m - 0.42) / 0.58
+                        sword_roll_ang = 1.45
+                        foot_lunge = True
+                        base_d = 2.15
+                        if hu < 0.15:
+                            cu_h = hu / 0.15
+                            step_d = base_d + 0.08 * cu_h
+                            sword_yaw_ang = -1.75 * cu_h
+                            sword_swing_ang = 0.55
+                            torso_twist = -0.48 * cu_h
+                            torso_lean = 0.22
+                            leg_l_ang, leg_r_ang = 0.42, -0.35
+                        elif hu < 0.34:
+                            sw_u = (hu - 0.15) / 0.19
+                            step_d = base_d + 0.08 + sw_u * 0.45
+                            sword_yaw_ang = -1.75 + (sw_u ** 2.8) * 3.55
+                            sword_swing_ang = 0.55
+                            torso_twist = -0.48 + sw_u * 1.18
+                            torso_lean = 0.28
+                            leg_l_ang, leg_r_ang = 0.42 + sw_u * 0.30, -0.35 - sw_u * 0.38
+                            show_slash = True
+                        else:
+                            rec_u = (hu - 0.34) / 0.66
+                            step_d = base_d + 0.53 * (1.0 - rec_u * 0.3)
+                            sword_yaw_ang = 1.80 * (1.0 - rec_u * 0.5)
+                            sword_swing_ang = 0.55 * (1.0 - rec_u * 0.5)
+                            torso_twist = 0.70 * (1.0 - rec_u)
+                            torso_lean = 0.28 * (1.0 - rec_u)
+                            leg_l_ang, leg_r_ang = 0.72 * (1.0 - rec_u), -0.73 * (1.0 - rec_u)
+                        ai_px = float(ai_start_pos[0] + ai_move_dir[0] * step_d)
+                        ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * step_d)
+                        py_off = 0.45 + np.clip(hu * 2.5, 0.0, 1.0) * 0.07
+
+                # Hit detection during active slash!
+                if show_slash and not ai_hit_done:
+                    for e in living:
+                        if np.hypot(e["x"] - ai_px, e["z"] - ai_pz) < 3.1:
+                            e["hp"] -= 1
+                            e["emissive"] = 0.9
+                            ai_hit_done = True
+                            for _ in range(7):
+                                blood_puffs.append({
+                                    "pos": np.array([e["x"] + float(rng.uniform(-0.25, 0.25)), e["y"] + 0.2, e["z"] + float(rng.uniform(-0.25, 0.25))], dtype=np.float32),
+                                    "vel": np.array([float(rng.uniform(-1.5, 1.5)), float(rng.uniform(0.8, 2.2)), float(rng.uniform(-1.5, 1.5))], dtype=np.float32),
+                                    "age": 0.0, "life": 0.48,
+                                })
+                            if e["hp"] <= 0:
+                                e["state"] = "DYING"
+                                e["timer"] = 0.0
+                                e["flinch_pitch"] = 0.0
+                                e["flinch_roll"] = 0.0
+                            else:
+                                e["state"] = "FLINCH"
+                                e["timer"] = 0.0
+                                e["dur"] = 0.40
+                                kx, kz = e["x"] - ai_px, e["z"] - ai_pz
+                                kd = float(np.hypot(kx, kz)) + 1e-6
+                                e["knock_vx"] = (kx / kd) * 4.8
+                                e["knock_vz"] = (kz / kd) * 4.8
+                            break
+
+                # Transition to next AI move when current move completes
+                if ai_timer >= ai_dur:
+                    if move_idx < len(scripted_opening):
+                        start_ai_move(scripted_opening[move_idx])
+                        move_idx += 1
+                    else:
+                        ai_state = "APPROACH"
+                        ai_timer = 0.0
+
+            # --- Full Collision Detection & Resolution ---
+            # 1) Enemy <-> Enemy separation
+            for idx_a in range(len(enemies)):
+                ea = enemies[idx_a]
+                if ea["state"] in ("DYING", "DEAD"):
+                    continue
+                for idx_b in range(idx_a + 1, len(enemies)):
+                    eb = enemies[idx_b]
+                    if eb["state"] in ("DYING", "DEAD"):
+                        continue
+                    dx_ab, dz_ab = eb["x"] - ea["x"], eb["z"] - ea["z"]
+                    d_ab = float(np.hypot(dx_ab, dz_ab))
+                    min_ee = 1.42
+                    if 1e-5 < d_ab < min_ee:
+                        push = 0.5 * (min_ee - d_ab) / d_ab
+                        ea["x"] -= dx_ab * push
+                        ea["z"] -= dz_ab * push
+                        eb["x"] += dx_ab * push
+                        eb["z"] += dz_ab * push
+
+            # 2) Player <-> Living Enemy separation (prevents clipping during slashes/rolls/lunges!)
+            for e in enemies:
+                if e["state"] in ("DYING", "DEAD"):
+                    continue
+                dx_pe, dz_pe = ai_px - e["x"], ai_pz - e["z"]
+                d_pe = float(np.hypot(dx_pe, dz_pe))
+                min_pe = 1.36
+                if d_pe < min_pe:
+                    if d_pe < 1e-5:
+                        dx_pe, dz_pe, d_pe = 1.0, 0.0, 1.0
+                    overlap = min_pe - d_pe
+                    nx_pe, nz_pe = dx_pe / d_pe, dz_pe / d_pe
+                    # Push 60% player, 40% enemy & keep ai_start_pos synced so ease curves dont snap back!
+                    cx_p, cz_p = nx_pe * overlap * 0.60, nz_pe * overlap * 0.60
+                    ai_px += cx_p
+                    ai_pz += cz_p
+                    ai_start_pos[0] += cx_p
+                    ai_start_pos[1] += cz_p
+                    e["x"] -= nx_pe * overlap * 0.40
+                    e["z"] -= nz_pe * overlap * 0.40
+
+            # 3) Tree trunk collision for Player & Enemies
+            old_px_t, old_pz_t = ai_px, ai_pz
+            ai_px, ai_pz = push_out_of_trees(ai_px, ai_pz, radius=0.52)
+            ai_start_pos[0] += (ai_px - old_px_t)
+            ai_start_pos[1] += (ai_pz - old_pz_t)
+            for e in enemies:
+                if e["state"] not in ("DYING", "DEAD"):
+                    e["x"], e["z"] = push_out_of_trees(e["x"], e["z"], radius=0.68)
+
+            px, pz, yaw = ai_px, ai_pz, ai_yaw
+            py = terrain_h(px, pz) + py_off
+            navi_pos = (px + 0.62 + np.sin(t * 3.1) * 0.12, py + 1.08 + np.sin(t * 4.5) * 0.14, pz + 0.15)
+            cam_ang = 0.62 + 0.22 * np.sin((t - 10.4) * 0.28)
+            des_eye = np.array([px - np.sin(cam_ang) * 4.6, py + 1.95, pz + np.cos(cam_ang) * 4.6], dtype=np.float32)
+            des_tgt = np.array([px, py + 0.65, pz], dtype=np.float32)
+
+        # Smooth camera interpolation
+        if i == 0:
+            cam_eye_s[:] = des_eye
+            cam_tgt_s[:] = des_tgt
+        else:
+            cam_eye_s += (des_eye - cam_eye_s) * 0.10
+            cam_tgt_s += (des_tgt - cam_tgt_s) * 0.12
+        eye = tuple(cam_eye_s)
+        target = tuple(cam_tgt_s)
+        view = mat4_look_at(eye, target)
+
+        fog_col = (0.14, 0.09, 0.18) if pz > -14.0 else (0.24, 0.17, 0.28)
+        fbo.clear(fog_col[0], fog_col[1], fog_col[2], 1.0)
+        prog["u_cam_pos"].write(np.array(eye, dtype=np.float32).tobytes())
+        prog["u_fog_col"].write(np.array(fog_col, dtype=np.float32).tobytes())
+        prog["u_fog_density"].value = 0.055 if pz > -14.0 else 0.036
+
+        # Surreal disappearing hallway fade (vanishes between t=9.0 and t=11.2!)
+        hall_fade = 1.0 if t < 9.0 else max(0.0, 1.0 - (t - 9.0) / 2.2)
+
+        lights = list(torch_positions) + [navi_pos]
+        light_cols = []
+        for idx_l in range(6):
+            flick = (0.85 + 0.25 * np.sin(t * 17.0 + idx_l * 2.3)) * hall_fade
+            light_cols.append((1.45 * flick, 0.72 * flick, 0.55 * flick))
+        light_cols.append((1.45, 0.55, 1.00))
+        prog["u_lights"].write(np.array(lights, dtype=np.float32).tobytes())
+        prog["u_light_cols"].write(np.array(light_cols, dtype=np.float32).tobytes())
+
+        # 1. Infinite Chunked Rolling Hills + Pink-Water Ponds
+        cur_cx = int(np.floor(px / 16.0))
+        cur_cz = int(np.floor(pz / 16.0))
+        for dcx in range(-3, 4):
+            for dcz in range(-3, 4):
+                key = (cur_cx + dcx, cur_cz + dcz)
+                if key not in terrain_chunks:
+                    terrain_chunks[key] = upload_mesh(build_terrain_chunk(key[0], key[1]))
+                draw(terrain_chunks[key], mat4_identity(), tex_forest)
+
+        # Draw small pink-water ponds in nearby pond cells
+        p_cx = int(np.floor(px / POND_CELL))
+        p_cz = int(np.floor(pz / POND_CELL))
+        for dcx in range(-2, 3):
+            for dcz in range(-2, 3):
+                pkey = (p_cx + dcx, p_cz + dcz)
+                pond = get_pond_in_cell(pkey[0], pkey[1])
+                if pond is not None:
+                    if pkey not in water_discs:
+                        water_discs[pkey] = upload_mesh(make_water_disc(pond[0], pond[1], pond[2] + 0.45, pond[3]))
+                    w_bob = np.sin(t * 2.4 + pkey[0]) * 0.025
+                    draw(water_discs[pkey], mat4_translate(0, w_bob, 0), tex_water, emissive=0.32, alpha=0.82)
+
+        # 2. Surreal Disappearing Hallway (sinks & shrinks into nothing as Teehee walks away!)
+        if hall_fade > 0.01:
+            sink_y = -(1.0 - hall_fade) * 4.0
+            h_xf = mat4_translate(0, sink_y, 0) @ mat4_scale(1.0, hall_fade, hall_fade)
+            draw(hall_floor, h_xf @ mat4_translate(0, -0.09, -6.0), tex_brick, alpha=hall_fade)
+            draw(hall_ceil, h_xf @ mat4_translate(0, 3.7, -6.0), tex_brick, alpha=hall_fade)
+            draw(hall_wall_l, h_xf @ mat4_translate(-2.35, 1.8, -6.0), tex_brick, alpha=hall_fade)
+            draw(hall_wall_r, h_xf @ mat4_translate(2.35, 1.8, -6.0), tex_brick, alpha=hall_fade)
+            draw(arch_top, h_xf @ mat4_translate(0, 3.25, -14.0), tex_brick, alpha=hall_fade)
+            for idx_t, (tx, ty, tz) in enumerate(torch_positions):
+                sign = 1.0 if tx < 0 else -1.0
+                draw(sconce_mesh, h_xf @ mat4_translate(tx + sign * 0.1, ty - 0.2, tz), alpha=hall_fade)
+                sc = (0.85 + 0.25 * np.sin(t * 19.0 + idx_t * 1.7)) * hall_fade
+                draw(flame_mesh, h_xf @ mat4_translate(tx + sign * 0.1, ty + 0.12, tz) @ mat4_scale(sc, sc * 1.3, sc), emissive=0.95, alpha=hall_fade)
+
+        # 3. Infinite Procedural Shadow Forest Trees (no pillars!)
+        t_cx = int(np.floor(px / TREE_CELL))
+        t_cz = int(np.floor(pz / TREE_CELL))
+        for dtx in range(-5, 6):
+            for dtz in range(-5, 6):
+                gx, gz = t_cx + dtx, t_cz + dtz
+                tr = get_tree_in_cell(gx, gz)
+                if tr is None:
+                    continue
+                tx, tz, sc_t, rot_t = tr
+                ty = terrain_h(tx, tz) - 0.15
+                tr_mat = mat4_translate(tx, ty, tz) @ mat4_rot_y(rot_t) @ mat4_scale(sc_t, sc_t, sc_t)
+                draw(trunk_mesh, tr_mat)
+                for ox, oy, oz, is_b in [
+                    (0.0, 3.8, 0.0, False), (-0.9, 3.3, 0.4, True), (0.9, 3.4, -0.3, True),
+                    (0.2, 3.3, 0.9, False), (-0.3, 3.4, -0.9, True), (0.0, 4.4, 0.1, True),
+                ]:
+                    draw(leaf_puff_b if is_b else leaf_puff_a, tr_mat @ mat4_translate(ox, oy, oz))
+
+        # 4. Enemies (Spawning & Attacking Pastel-Purple Unicorns!)
+        for e in enemies:
+            ex, ey, ez = e["x"], e["y"], e["z"]
+            gh_e = terrain_h(ex, ez)
+            if e["state"] == "SPAWN":
+                draw(spawn_ring, mat4_translate(ex, gh_e + 0.05, ez) @ mat4_rot_y(t * 5.0), emissive=0.85, alpha=0.8)
+            else:
+                draw(shadow_mesh, mat4_translate(ex, gh_e + 0.03, ez) @ mat4_scale(1.6, 1.0, 2.0))
+            u_root = (
+                mat4_translate(ex, ey, ez)
+                @ mat4_rot_y(e["yaw"])
+                @ mat4_rot_z(e["death_roll"] + e.get("flinch_roll", 0.0))
+                @ mat4_rot_x((np.cos(t * 3.8) * 0.12 if e["state"] != "DYING" else 0.0) + e.get("flinch_pitch", 0.0))
+            )
+            em = e["emissive"]
+            draw(uni_upper_body, u_root, emissive=em)
+            draw(uni_blue_bottom, u_root, emissive=em)
+            draw(uni_neck, u_root @ mat4_translate(0, 0.24, 0.24) @ mat4_rot_x(0.22), emissive=em)
+            draw(uni_head, u_root @ mat4_translate(0, 0.45, 0.34) @ mat4_rot_x(0.12), emissive=em)
+            draw(uni_horn, u_root @ mat4_translate(0, 0.63, 0.44) @ mat4_rot_x(0.45), emissive=0.45 + em)
+            draw(uni_eye_spooky, u_root @ mat4_translate(-0.13, 0.49, 0.55), emissive=0.95)
+            draw(uni_eye_spooky, u_root @ mat4_translate(0.13, 0.49, 0.55), emissive=0.95)
+            for m_idx, m_puff in enumerate(mane_puffs):
+                draw(m_puff, u_root @ mat4_translate(0, 0.48 - m_idx * 0.08, 0.24 - m_idx * 0.06), emissive=em)
+                draw(m_puff, u_root @ mat4_translate(0, 0.16 - m_idx * 0.04, -0.54 - m_idx * 0.05), emissive=em)
+            leg_kick = np.sin(t * 7.6) * 0.35 if e["state"] != "DYING" else 0.4
+            for lx, lz, lk in [(-0.20, 0.34, leg_kick), (0.20, 0.34, leg_kick), (-0.20, -0.34, -leg_kick), (0.20, -0.34, -leg_kick)]:
+                draw(uni_leg_blue, u_root @ mat4_translate(lx, -0.28, lz) @ mat4_rot_x(lk), emissive=em)
+            if t >= 10.0 and e["state"] in ("CHASE", "WINDUP", "LUNGE"):
+                zt_y = ey + 1.25 + np.sin(t * 6.0) * 0.08
+                draw(z_target_tri, mat4_translate(ex, zt_y, ez) @ mat4_rot_y(t * 4.0), emissive=0.90)
+
+        # Soul Orb Bursts from felled unicorns
+        new_bursts = []
+        for sb in soul_bursts:
+            dt_d = t - sb["t0"]
+            if dt_d < 3.6:
+                for s_idx in range(14):
+                    ang_s = s_idx * 0.85 + dt_d * 2.2
+                    rad_s = 0.35 + dt_d * 0.55 + (s_idx % 3) * 0.25
+                    sy_orb = sb["y"] + dt_d * (0.9 + (s_idx % 4) * 0.25)
+                    sc_orb = max(0.05, 1.0 - dt_d * 0.26)
+                    orb_m = soul_orb_p if (s_idx % 2 == 0) else soul_orb_b
+                    draw(orb_m, mat4_translate(sb["x"] + np.cos(ang_s) * rad_s, sy_orb, sb["z"] + np.sin(ang_s) * rad_s) @ mat4_scale(sc_orb, sc_orb, sc_orb), emissive=0.95)
+                new_bursts.append(sb)
+        soul_bursts = new_bursts
+
+        # 5. Curvey Pastel-Pink Link Mr. Teehee
+        bob = abs(np.sin(walk_phase)) * 0.06 if walk_phase > 0 else 0.0
+        if show_player:
+            draw(shadow_mesh, mat4_translate(px, terrain_h(px, pz) + 0.03, pz))
+        p_root = (
+            mat4_translate(px, py + bob, pz)
+            @ mat4_rot_y(yaw + torso_twist)
+            @ mat4_rot_x(rag_pitch + torso_lean)
+            @ mat4_rot_z(rag_roll)
+        )
+        if show_player:
+            draw(teehee_tunic, p_root)
+            draw(dark_belt, p_root)
+            draw(gold_buckle, p_root @ mat4_translate(0, 0.42, 0.15))
+            draw(chest_strap, p_root @ mat4_translate(0, 0.54, 0) @ mat4_rot_z(0.55))
+
+            h_root = p_root @ mat4_translate(0, 0.88, 0)
+            draw(skin_head, h_root)
+            draw(hair_back, h_root @ mat4_translate(0, 0.02, -0.14))
+            draw(link_cap, h_root @ mat4_translate(0, 0.08, -0.01) @ mat4_rot_x(-0.10), tex_hat)
+            draw(hat_stem, h_root @ mat4_translate(-0.04, 0.24, -0.25) @ mat4_rot_z(0.28))
+            draw(hat_stem, h_root @ mat4_translate(0.04, 0.24, -0.25) @ mat4_rot_z(-0.28))
+            draw(hat_cherry, h_root @ mat4_translate(-0.06, 0.18, -0.26), emissive=0.20)
+            draw(hat_cherry, h_root @ mat4_translate(0.06, 0.18, -0.26), emissive=0.20)
+
+            draw(scabbard_mesh, p_root @ mat4_translate(0.05, 0.55, -0.19) @ mat4_rot_z(-0.55))
+            draw(sword_hilt, p_root @ mat4_translate(-0.14, 0.86, -0.19) @ mat4_rot_z(-0.55))
+            if sword_on_back:
+                bs_mat = p_root @ mat4_translate(0.16, 0.90, -0.22) @ mat4_rot_z(np.pi - 0.52)
+                draw(gs_pommel, bs_mat @ mat4_translate(0, -0.18, 0))
+                draw(gs_grip, bs_mat)
+                draw(gs_guard, bs_mat @ mat4_translate(0, 0.19, 0))
+                draw(gs_blade, bs_mat @ mat4_translate(0, 0.22, 0))
+            draw(shield_body, p_root @ mat4_translate(-0.04, 0.46, -0.24) @ mat4_rot_z(0.12), tex_shield)
+
+        swing = rag_flail if rag_flail != 0.0 else (np.sin(walk_phase) * 0.55 if walk_phase > 0 else 0.0)
+        if show_player:
+            if is_rolling:
+                draw(roll_dust, mat4_translate(px + np.sin(t * 15) * 0.3, terrain_h(px, pz) + 0.18, pz + np.cos(t * 15) * 0.3))
+            for side, sw in [(-1, swing), (1, -swing)]:
+                if side == 1 and sword_in_hand:
+                    a_mat = p_root @ mat4_translate(0.24, 0.64, 0) @ mat4_rot_y(sword_yaw_ang) @ mat4_rot_x(-0.85 + sword_swing_ang) @ mat4_rot_z(-0.25 + sword_roll_ang)
+                    draw(arm_mesh, a_mat)
+                    draw(gauntlet_mesh, a_mat)
+                    sw_mat = a_mat @ mat4_translate(0.0, -0.34, 0.14) @ mat4_rot_x(1.35)
+                    draw(gs_pommel, sw_mat @ mat4_translate(0, -0.18, 0))
+                    draw(gs_grip, sw_mat)
+                    draw(gs_guard, sw_mat @ mat4_translate(0, 0.19, 0))
+                    draw(gs_blade, sw_mat @ mat4_translate(0, 0.22, 0))
+                else:
+                    arm_x_rot = rag_flail if (side == 1 and 7.6 <= t < 8.2) else (sw * 0.7)
+                    a_mat = p_root @ mat4_translate(side * 0.24, 0.64, 0) @ mat4_rot_x(arm_x_rot)
+                    draw(arm_mesh, a_mat)
+                    draw(gauntlet_mesh, a_mat)
+
+                l_ang = (leg_l_ang if side == -1 else leg_r_ang) if foot_lunge else (-sw)
+                l_roll = (leg_l_roll if side == -1 else leg_r_roll) if foot_lunge else 0.0
+                l_mat = p_root @ mat4_translate(side * 0.11, 0.04, 0) @ mat4_rot_z(l_roll) @ mat4_rot_x(l_ang)
+                draw(leg_mesh, l_mat)
+                draw(boot_mesh, l_mat)
+
+            if show_slash:
+                sw_world = (
+                    p_root
+                    @ mat4_translate(0.24, 0.64, 0)
+                    @ mat4_rot_y(sword_yaw_ang)
+                    @ mat4_rot_x(-0.85 + sword_swing_ang)
+                    @ mat4_rot_z(-0.25 + sword_roll_ang)
+                    @ mat4_translate(0.0, -0.34, 0.14)
+                    @ mat4_rot_x(1.35)
+                )
+                base_w = (sw_world @ np.array([0.0, 0.28, 0.0, 1.0], dtype=np.float32))[:3]
+                tip_w = (sw_world @ np.array([0.0, 1.52, 0.0, 1.0], dtype=np.float32))[:3]
+                trail_history.append([base_w, tip_w, 0.0])
+
+        # OoT Motion-Blur Black & Pink Action Trail Ribbon
+        trail_life = 0.22
+        new_trail = []
+        for tr in trail_history:
+            tr[2] += dt_p
+            if tr[2] < trail_life:
+                new_trail.append(tr)
+        trail_history = new_trail
+        if len(trail_history) >= 2:
+            t_verts = []
+            for k_t in range(len(trail_history) - 1):
+                b0, tp0, a0 = trail_history[k_t]
+                b1, tp1, a1 = trail_history[k_t + 1]
+                if abs(a0 - a1) > 0.08:
+                    continue
+                u0 = max(0.0, 1.0 - a0 / trail_life)
+                u1 = max(0.0, 1.0 - a1 / trail_life)
+                for pt, uu, vv in (
+                    (b0, u0, 0.0), (tp0, u0, 1.0), (tp1, u1, 1.0),
+                    (b0, u0, 0.0), (tp1, u1, 1.0), (b1, u1, 0.0),
+                    (b0, u0, 0.0), (tp1, u1, 1.0), (tp0, u0, 1.0),
+                    (b0, u0, 0.0), (b1, u1, 0.0), (tp1, u1, 1.0),
+                ):
+                    t_verts.extend([pt[0], pt[1], pt[2], 0.0, 1.0, 0.0, uu, vv, 1.0, 1.0, 1.0])
+            if t_verts:
+                t_vao = upload_mesh(np.array(t_verts, dtype=np.float32))
+                ctx.depth_mask = False
+                draw(t_vao, mat4_identity(), is_trail=1)
+                ctx.depth_mask = True
+                t_vao.release()
+
+        # Blood puffs
+        new_blood = []
+        for bl in blood_puffs:
+            bl["age"] += dt_p
+            if bl["age"] < bl["life"]:
+                bl["vel"][1] -= 4.2 * dt_p
+                bl["pos"] += bl["vel"] * dt_p
+                sc = max(0.05, 1.0 - (bl["age"] / bl["life"]) * 0.85)
+                gh_b = terrain_h(bl["pos"][0], bl["pos"][2])
+                draw(blood_puff, mat4_translate(bl["pos"][0], max(gh_b + 0.05, bl["pos"][1]), bl["pos"][2]) @ mat4_scale(sc, sc, sc))
+                new_blood.append(bl)
+        blood_puffs = new_blood
+
+        # Navi Fairy (Glowing Pink Orb + Halo + 4 Translucent Wings)
+        n_mat = mat4_translate(navi_pos[0], navi_pos[1], navi_pos[2])
+        flap = np.sin(t * 28.0) * 0.45
+        draw(navi_core, n_mat, emissive=1.35)
+        ctx.depth_mask = False
+        draw(navi_wing_top, n_mat @ mat4_translate(-0.11, 0.09, -0.02) @ mat4_rot_z(0.55 + flap), emissive=0.80, alpha=0.68)
+        draw(navi_wing_top, n_mat @ mat4_translate(0.11, 0.09, -0.02) @ mat4_rot_z(-0.55 - flap), emissive=0.80, alpha=0.68)
+        draw(navi_wing_bot, n_mat @ mat4_translate(-0.08, -0.07, -0.02) @ mat4_rot_z(-0.45 - flap * 0.6), emissive=0.75, alpha=0.58)
+        draw(navi_wing_bot, n_mat @ mat4_translate(0.08, -0.07, -0.02) @ mat4_rot_z(0.45 + flap * 0.6), emissive=0.75, alpha=0.58)
+        pulse_h = 1.0 + 0.08 * np.sin(t * 9.0)
+        draw(navi_halo_inner, n_mat @ mat4_scale(pulse_h, pulse_h, pulse_h), emissive=1.25, alpha=0.34)
+        draw(navi_halo_outer, n_mat @ mat4_scale(pulse_h, pulse_h, pulse_h), emissive=1.10, alpha=0.14)
+        ctx.depth_mask = True
+
+        raw = fbo.read(components=3)
+        proc.stdin.write(raw)
+
+    proc.stdin.close()
+    ret = proc.wait()
+    ffmpeg_log.close()
+    if ret != 0:
+        err = open("/tmp/ffmpeg_stage17o.log", "r").read()
+        raise RuntimeError(f"FFmpeg failed:\n{err}")
+    print(f"Done in {time.time() - t0:.1f}s! Saved {OUT_MP4}", flush=True)
+
+
+if __name__ == "__main__":
+    main()
