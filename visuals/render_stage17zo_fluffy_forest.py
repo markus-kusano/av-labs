@@ -426,7 +426,7 @@ def make_lowpoly_moon_sphere(radius=1.0, lat_segs=8, lon_segs=12):
     return np.array(verts, dtype=np.float32)
 
 
-def make_fluffy_puff(radius=1.0, color=(0.98, 0.72, 0.85), seed=42, lat_segs=6, lon_segs=9):
+def make_fluffy_puff(radius=1.0, color=(0.98, 0.72, 0.85), seed=42, lat_segs=4, lon_segs=6):
     """Organic lumpy low-poly N64 foliage cloud with spherical UVs for procedural leaf textures."""
     rng_f = np.random.default_rng(seed)
     grid = []
@@ -1894,36 +1894,13 @@ def main():
                 strafe_timer = 0.0
                 strafe_sign = -strafe_sign
 
-            # Register respawning forest hearts next to nearby cherry bushes!
-            b_cx_h = int(np.floor(ai_px / BUSH_CELL))
-            b_cz_h = int(np.floor(ai_pz / BUSH_CELL))
-            for dbx in range(-3, 4):
-                for dbz in range(-3, 4):
-                    cell_k = (b_cx_h + dbx, b_cz_h + dbz)
-                    if cell_k in registered_heart_cells:
-                        continue
-                    registered_heart_cells.add(cell_k)
-                    b_info = get_bush_in_cell(cell_k[0], cell_k[1])
-                    if b_info is not None and b_info[4]:
-                        heart_drops.append({
-                            "x": float(b_info[0] + 0.85),
-                            "z": float(b_info[1] + 0.65),
-                            "t0": t,
-                            "respawn_at": 0.0,
-                            "respawnable": True,
-                        })
-
-            # Pick up active hearts (and respawn them after 9.0s!)
+            # Pick up nearby heart drops; despawn uncollected hearts after 8.5s so they don't litter the woods!
+            HEART_LIFETIME = 8.5
             kept_hearts = []
             for hd in heart_drops:
-                active_h = (t >= hd.get("respawn_at", 0.0))
-                if active_h and np.hypot(hd["x"] - ai_px, hd["z"] - ai_pz) < 1.20:
+                if np.hypot(hd["x"] - ai_px, hd["z"] - ai_pz) < 1.20:
                     player_hp = min(max_hp, player_hp + 2)
-                    # Respawn this heart after 9.0 seconds!
-                    hd["respawn_at"] = t + 9.0
-                    hd["t0"] = t + 9.0
-                    kept_hearts.append(hd)
-                elif hd.get("respawnable", True) or (t - hd["t0"] < 24.0):
+                elif t - hd["t0"] < HEART_LIFETIME:
                     kept_hearts.append(hd)
             heart_drops = kept_hearts
 
@@ -2845,6 +2822,8 @@ def main():
                 if tr is None:
                     continue
                 tx, tz, sc_t, rot_t = tr
+                if ((tx - eye[0]) * cam_fwd[0] + (tz - eye[2]) * cam_fwd[2]) < -4.5:
+                    continue
                 ty = terrain_h(tx, tz) - 0.15
                 lean_x = (cell_hash(gx, gz, 207) - 0.5) * 0.14
                 lean_z = (cell_hash(gx, gz, 208) - 0.5) * 0.14
@@ -2879,6 +2858,8 @@ def main():
                 if b_info is None:
                     continue
                 bx, bz, sc_b, rot_b, _ = b_info
+                if ((bx - eye[0]) * cam_fwd[0] + (bz - eye[2]) * cam_fwd[2]) < -3.0:
+                    continue
                 by = terrain_h(bx, bz) + 0.14 * sc_b
                 b_wind = np.sin(t * 2.2 + bx * 0.35 + bz * 0.30) * 0.05
                 b_root = mat4_translate(bx, by, bz) @ mat4_rot_y(rot_b) @ mat4_rot_z(b_wind) @ mat4_scale(sc_b, sc_b, sc_b)
@@ -3252,12 +3233,13 @@ def main():
                 new_blood.append(bl)
         blood_puffs = new_blood
 
-        # Floating Pastel-Pink Recovery Hearts (with pop-in respawn animation!)
+        # Floating Pastel-Pink Recovery Heart Drops (classic Zelda blink-out in final 2.0s before despawning!)
         for hd in heart_drops:
-            if t < hd.get("respawn_at", 0.0):
+            age_h = t - hd["t0"]
+            if age_h > 6.5 and int(t * 16.0) % 2 == 0:
                 continue
             hx, hz = hd["x"], hd["z"]
-            pop = min(1.0, max(0.05, (t - hd["t0"]) / 0.45))
+            pop = min(1.0, max(0.05, age_h / 0.30))
             hy = terrain_h(hx, hz) + 0.46 + np.sin(t * 4.5 + hx) * 0.10
             draw(heart_drop_mesh, mat4_translate(hx, hy, hz) @ mat4_rot_y(t * 3.0) @ mat4_scale(pop, pop, pop), emissive=0.58)
 
