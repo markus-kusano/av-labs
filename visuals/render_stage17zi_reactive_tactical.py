@@ -1,0 +1,2682 @@
+#!/usr/bin/env python3
+"""
+Stage 17M: Endless Procedural Shadow Forest + Disappearing Tunnel + AI Combat Loop!
+- Infinite chunked rolling hills with procedural N64 grass & dirt textures
+- Small procedural ponds with shimmering pastel-pink water
+- Infinite deterministic gnarled Shadow Forest trees with puffy pink leaves (pillars removed)
+- Surreal disappearing hallway/tunnel that sinks & vanishes into the fog as Mr. Teehee leaves it
+- Explosive low-vertical sideways lunge-jump dodges (L/R), backflip, roll, vertical/horizontal slash, roll-to-slash
+- Spawning pastel-purple unicorn waves & Mr. Teehee's autonomous AI combat loop
+"""
+import subprocess
+import time
+import numpy as np
+import moderngl
+from PIL import Image, ImageDraw
+
+WAV_PATH = "/home/antigravity/av-labs/out/stage15_b_bukem_dnb_extended.wav"
+OUT_MP4 = "/home/antigravity/av-labs/out/stage17zi_reactive_tactical.mp4"
+
+W, H = 960, 720
+FPS = 30
+DURATION = 30.0
+SKIP_INTRO = True  # Set False to include the 7.6s fairy hallway + sky-fall intro
+
+
+# --- Math Helpers (Column-major 4x4 matrices for OpenGL) ---
+def mat4_identity():
+    return np.eye(4, dtype=np.float32)
+
+
+def mat4_translate(x, y, z):
+    m = np.eye(4, dtype=np.float32)
+    m[0, 3], m[1, 3], m[2, 3] = x, y, z
+    return m
+
+
+def mat4_scale(sx, sy, sz):
+    m = np.eye(4, dtype=np.float32)
+    m[0, 0], m[1, 1], m[2, 2] = sx, sy, sz
+    return m
+
+
+def mat4_rot_x(a):
+    c, s = np.cos(a), np.sin(a)
+    m = np.eye(4, dtype=np.float32)
+    m[1, 1], m[1, 2], m[2, 1], m[2, 2] = c, -s, s, c
+    return m
+
+
+def mat4_rot_y(a):
+    c, s = np.cos(a), np.sin(a)
+    m = np.eye(4, dtype=np.float32)
+    m[0, 0], m[0, 2], m[2, 0], m[2, 2] = c, s, -s, c
+    return m
+
+
+def mat4_rot_z(a):
+    c, s = np.cos(a), np.sin(a)
+    m = np.eye(4, dtype=np.float32)
+    m[0, 0], m[0, 1], m[1, 0], m[1, 1] = c, -s, s, c
+    return m
+
+
+def mat4_perspective(fov_deg, aspect, near, far):
+    f = 1.0 / np.tan(np.radians(fov_deg) * 0.5)
+    m = np.zeros((4, 4), dtype=np.float32)
+    m[0, 0] = f / aspect
+    m[1, 1] = f
+    m[2, 2] = (far + near) / (near - far)
+    m[2, 3] = (2.0 * far * near) / (near - far)
+    m[3, 2] = -1.0
+    return m
+
+
+def mat4_look_at(eye, target, up=(0.0, 1.0, 0.0)):
+    eye = np.asarray(eye, dtype=np.float32)
+    target = np.asarray(target, dtype=np.float32)
+    up = np.asarray(up, dtype=np.float32)
+    f = target - eye
+    f /= np.linalg.norm(f) + 1e-8
+    s = np.cross(f, up)
+    s /= np.linalg.norm(s) + 1e-8
+    u = np.cross(s, f)
+    m = np.eye(4, dtype=np.float32)
+    m[0, :3] = s
+    m[1, :3] = u
+    m[2, :3] = -f
+    m[0, 3] = -np.dot(s, eye)
+    m[1, 3] = -np.dot(u, eye)
+    m[2, 3] = np.dot(f, eye)
+    return m
+
+
+
+
+def make_limb_mat(p0, p1, seg_len):
+    dv = np.asarray(p1, dtype=np.float32) - np.asarray(p0, dtype=np.float32)
+    dlen = float(np.linalg.norm(dv)) + 1e-6
+    neg_y = dv / dlen
+    up_ref = np.array([0.0, 0.0, 1.0], dtype=np.float32)
+    if abs(float(np.dot(neg_y, up_ref))) > 0.92:
+        up_ref = np.array([1.0, 0.0, 0.0], dtype=np.float32)
+    ax_x = np.cross(-neg_y, up_ref)
+    ax_x /= float(np.linalg.norm(ax_x)) + 1e-6
+    ax_z = np.cross(ax_x, -neg_y)
+    m = np.eye(4, dtype=np.float32)
+    m[:3, 0] = ax_x
+    m[:3, 1] = -neg_y
+    m[:3, 2] = ax_z
+    m[:3, 3] = p0
+    return m @ mat4_scale(1.0, min(1.35, dlen / seg_len), 1.0)
+
+
+def solve_2bone_ik(p_root_pt, p_target, L1, L2, pole_dir):
+    """Returns the elbow/knee joint position in local space for a 2-bone limb."""
+    p0 = np.asarray(p_root_pt, dtype=np.float32)
+    p2 = np.asarray(p_target, dtype=np.float32)
+    d_vec = p2 - p0
+    d = float(np.linalg.norm(d_vec))
+    max_d = L1 + L2 - 1e-4
+    min_d = abs(L1 - L2) + 1e-4
+    d_clamped = float(np.clip(d, min_d, max_d))
+    dir_v = d_vec / (d + 1e-6)
+    cos_a = float(np.clip((L1 * L1 + d_clamped * d_clamped - L2 * L2) / (2.0 * L1 * d_clamped), -1.0, 1.0))
+    sin_a = float(np.sqrt(max(0.0, 1.0 - cos_a * cos_a)))
+    pole = np.asarray(pole_dir, dtype=np.float32)
+    perp = pole - dir_v * float(np.dot(pole, dir_v))
+    pn = float(np.linalg.norm(perp))
+    if pn < 1e-5:
+        perp = np.array([-1.0, 0.0, 0.0], dtype=np.float32)
+    else:
+        perp /= pn
+    return p0 + dir_v * (L1 * cos_a) + perp * (L1 * sin_a)
+
+
+def smoothstep(edge0, edge1, x):
+    t = np.clip((x - edge0) / (edge1 - edge0), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+# --- Infinite Procedural World Functions ---
+def cell_hash(ix, iz, seed=0):
+    n = (ix * 374761393 + iz * 668265263 + seed * 1442695041) & 0xFFFFFFFF
+    n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
+    n = n ^ (n >> 16)
+    return (n & 0xFFFFFF) / float(0x1000000)
+
+
+POND_CELL = 22.0
+
+
+def get_pond_in_cell(cx, cz):
+    """Returns (px, pz, radius, water_y) if this 22x22 cell has a pink-water pond, else None."""
+    if cell_hash(cx, cz, 101) > 0.52:
+        return None
+    px = (cx + 0.25 + 0.50 * cell_hash(cx, cz, 102)) * POND_CELL
+    pz = (cz + 0.25 + 0.50 * cell_hash(cx, cz, 103)) * POND_CELL
+    # Keep clear of the starting hallway & initial duel spot
+    if pz > -18.5 and abs(px) < 11.0:
+        return None
+    if np.hypot(px - 0.5, pz - (-21.0)) < 7.5:
+        return None
+    rad = 2.6 + 1.5 * cell_hash(cx, cz, 104)
+    base_h = base_hill_h(px, pz)
+    water_y = base_h - 0.18
+    return (px, pz, rad, water_y)
+
+
+def base_hill_h(x, z):
+    out_blend = smoothstep(-15.0, -21.5, -z)  # wait: z goes negative! Use -z from 15.0 to 21.5
+    out_blend = smoothstep(15.0, 22.0, -z)
+    h = (
+        np.sin(x * 0.12) * np.cos(z * 0.10) * 1.25
+        + np.sin(x * 0.055 + z * 0.075) * 1.05
+        + np.cos(x * 0.21 - z * 0.18) * 0.38
+    )
+    return float(h * out_blend)
+
+
+def terrain_h(x, z):
+    """Infinite rolling hills with carved basins for small pink-water ponds."""
+    h = base_hill_h(x, z)
+    cx = int(np.floor(x / POND_CELL))
+    cz = int(np.floor(z / POND_CELL))
+    for dx in (-1, 0, 1):
+        for dz in (-1, 0, 1):
+            pond = get_pond_in_cell(cx + dx, cz + dz)
+            if pond is not None:
+                px, pz, rad, water_y = pond
+                d = np.hypot(x - px, z - pz)
+                if d < rad + 2.4:
+                    dip = 1.0 - smoothstep(rad * 0.45, rad + 2.2, d)
+                    target_y = water_y - 0.90
+                    h = h * (1.0 - dip) + target_y * dip
+    return float(h)
+
+
+def terrain_normal(x, z):
+    eps = 0.25
+    hl = terrain_h(x - eps, z)
+    hr = terrain_h(x + eps, z)
+    hd = terrain_h(x, z - eps)
+    hu = terrain_h(x, z + eps)
+    n = np.array([hl - hr, 2.0 * eps, hd - hu], dtype=np.float32)
+    n /= np.linalg.norm(n) + 1e-8
+    return n
+
+
+
+TREE_CELL = 8.5
+
+
+def get_tree_in_cell(gx, gz):
+    if cell_hash(gx, gz, 201) > 0.62:
+        return None
+    tx = (gx + 0.15 + 0.70 * cell_hash(gx, gz, 202)) * TREE_CELL
+    tz = (gz + 0.15 + 0.70 * cell_hash(gx, gz, 203)) * TREE_CELL
+    if tz > -16.2 and abs(tx) < 5.5:
+        return None
+    if np.hypot(tx - 0.5, tz - (-21.0)) < 4.5:
+        return None
+    pcx, pcz = int(np.floor(tx / POND_CELL)), int(np.floor(tz / POND_CELL))
+    for pdx in (-1, 0, 1):
+        for pdz in (-1, 0, 1):
+            pnd = get_pond_in_cell(pcx + pdx, pcz + pdz)
+            if pnd is not None and np.hypot(tx - pnd[0], tz - pnd[1]) < pnd[2] + 1.2:
+                return None
+    sc_t = 0.78 + 0.58 * cell_hash(gx, gz, 204)
+    rot_t = cell_hash(gx, gz, 205) * 2.0 * np.pi
+    return (tx, tz, sc_t, rot_t)
+
+
+def push_out_of_trees(x, z, radius=0.55):
+    t_cx = int(np.floor(x / TREE_CELL))
+    t_cz = int(np.floor(z / TREE_CELL))
+    for dtx in (-1, 0, 1):
+        for dtz in (-1, 0, 1):
+            tr = get_tree_in_cell(t_cx + dtx, t_cz + dtz)
+            if tr is not None:
+                tx, tz, sc_t, _ = tr
+                min_d = radius + 0.42 * sc_t
+                dx, dz = x - tx, z - tz
+                d = float(np.hypot(dx, dz))
+                if 1e-5 < d < min_d:
+                    push = (min_d - d) / d
+                    x += dx * push
+                    z += dz * push
+    return x, z
+
+
+def build_terrain_chunk(cx, cz, chunk_size=16.0, divs=14):
+    """Builds a terrain mesh chunk + any pink-water pond disc meshes inside it."""
+    x0, z0 = cx * chunk_size, cz * chunk_size
+    step = chunk_size / divs
+    verts = []
+    for ix in range(divs):
+        for iz in range(divs):
+            wx0, wz0 = x0 + ix * step, z0 + iz * step
+            wx1, wz1 = wx0 + step, wz0 + step
+            pts = [(wx0, wz0), (wx1, wz0), (wx1, wz1), (wx0, wz1)]
+            p_data = []
+            for wx, wz in pts:
+                wy = terrain_h(wx, wz)
+                n = terrain_normal(wx, wz)
+                dirt_mix = 0.5 + 0.5 * np.sin(wx * 0.27 + wz * 0.19) * np.cos(wx * 0.11 - wz * 0.29)
+                slope = 1.0 - float(n[1])
+                dirt_f = float(np.clip(dirt_mix * 0.75 + slope * 1.8, 0.0, 1.0))
+                # Shadowy mossy grass vs earthy plum-dirt
+                g_col = np.array([0.74, 0.68, 0.86])
+                d_col = np.array([0.92, 0.72, 0.78])
+                c = g_col * (1.0 - dirt_f) + d_col * dirt_f
+                p_data.append((wx, wy, wz, n[0], n[1], n[2], wx * 0.35, wz * 0.35, c[0], c[1], c[2]))
+            for idx in (0, 2, 1, 0, 3, 2):
+                verts.extend(p_data[idx])
+    return np.array(verts, dtype=np.float32)
+
+
+def make_water_disc(px, pz, rad, water_y, segs=18):
+    verts = []
+    angs = np.linspace(0, 2 * np.pi, segs + 1)
+    for k in range(segs):
+        a0, a1 = angs[k], angs[k + 1]
+        x0, z0 = px + np.cos(a0) * rad, pz + np.sin(a0) * rad
+        x1, z1 = px + np.cos(a1) * rad, pz + np.sin(a1) * rad
+        c = (1.0, 0.72, 0.90)
+        verts.extend([px, water_y, pz, 0, 1, 0, 0.5, 0.5, *c])
+        verts.extend([x1, water_y, z1, 0, 1, 0, 0.5 + 0.5 * np.cos(a1), 0.5 + 0.5 * np.sin(a1), *c])
+        verts.extend([x0, water_y, z0, 0, 1, 0, 0.5 + 0.5 * np.cos(a0), 0.5 + 0.5 * np.sin(a0), *c])
+    return np.array(verts, dtype=np.float32)
+
+
+# --- Low-Poly Mesh Builders (pos3 + normal3 + uv2 + color3 = 11 floats/vert) ---
+def make_box(w=1.0, h=1.0, d=1.0, color=(1, 1, 1), uv_scale=(1.0, 1.0)):
+    hw, hh, hd = w * 0.5, h * 0.5, d * 0.5
+    faces = [
+        ((0, 0, 1),  [(-hw, -hh, hd, 0, 0), (hw, -hh, hd, 1, 0), (hw, hh, hd, 1, 1), (-hw, hh, hd, 0, 1)]),
+        ((0, 0, -1), [(hw, -hh, -hd, 0, 0), (-hw, -hh, -hd, 1, 0), (-hw, hh, -hd, 1, 1), (hw, hh, -hd, 0, 1)]),
+        ((1, 0, 0),  [(hw, -hh, hd, 0, 0), (hw, -hh, -hd, 1, 0), (hw, hh, -hd, 1, 1), (hw, hh, hd, 0, 1)]),
+        ((-1, 0, 0), [(-hw, -hh, -hd, 0, 0), (-hw, -hh, hd, 1, 0), (-hw, hh, hd, 1, 1), (-hw, hh, -hd, 0, 1)]),
+        ((0, 1, 0),  [(-hw, hh, hd, 0, 0), (hw, hh, hd, 1, 0), (hw, hh, -hd, 1, 1), (-hw, hh, -hd, 0, 1)]),
+        ((0, -1, 0), [(-hw, -hh, -hd, 0, 0), (hw, -hh, -hd, 1, 0), (hw, -hh, hd, 1, 1), (-hw, -hh, hd, 0, 1)]),
+    ]
+    verts = []
+    for n, quad in faces:
+        for idx in (0, 1, 2, 0, 2, 3):
+            x, y, z, u, v = quad[idx]
+            verts.extend([x, y, z, n[0], n[1], n[2], u * uv_scale[0], v * uv_scale[1], color[0], color[1], color[2]])
+    return np.array(verts, dtype=np.float32)
+
+
+def make_lathe(profile, segs=10, color=(1, 1, 1), rx_scale=1.0, rz_scale=1.0, uv_u_repeat=1.0):
+    verts = []
+    angs = np.linspace(0, 2 * np.pi, segs + 1)
+    n_prof = len(profile)
+    for i in range(n_prof - 1):
+        r0, y0 = profile[i]
+        r1, y1 = profile[i + 1]
+        v0 = i / max(1, n_prof - 1)
+        v1 = (i + 1) / max(1, n_prof - 1)
+        for j in range(segs):
+            a0, a1 = angs[j], angs[j + 1]
+            u0 = (j / segs) * uv_u_repeat
+            u1 = ((j + 1) / segs) * uv_u_repeat
+            p00 = (np.cos(a0) * r0 * rx_scale, y0, np.sin(a0) * r0 * rz_scale)
+            p10 = (np.cos(a1) * r0 * rx_scale, y0, np.sin(a1) * r0 * rz_scale)
+            p11 = (np.cos(a1) * r1 * rx_scale, y1, np.sin(a1) * r1 * rz_scale)
+            p01 = (np.cos(a0) * r1 * rx_scale, y1, np.sin(a0) * r1 * rz_scale)
+            for tri, uvs in [((p00, p10, p11), (u0, v0, u1, v0, u1, v1)), ((p00, p11, p01), (u0, v0, u1, v1, u0, v1))]:
+                e1 = np.subtract(tri[1], tri[0])
+                e2 = np.subtract(tri[2], tri[0])
+                n = np.cross(e2, e1)
+                nl = np.linalg.norm(n)
+                n = n / nl if nl > 1e-6 else np.array([0, 1, 0])
+                for k, pt in enumerate(tri):
+                    verts.extend([pt[0], pt[1], pt[2], n[0], n[1], n[2], uvs[k * 2], uvs[k * 2 + 1], color[0], color[1], color[2]])
+    return np.array(verts, dtype=np.float32)
+
+
+def make_octa_puff(radius=1.0, color=(1, 1, 1)):
+    pts = [(0, radius, 0), (0, -radius, 0), (radius, 0, 0), (-radius, 0, 0), (0, 0, radius), (0, 0, -radius)]
+    faces = [
+        (0, 4, 2), (0, 2, 5), (0, 5, 3), (0, 3, 4),
+        (1, 2, 4), (1, 5, 2), (1, 3, 5), (1, 4, 3),
+    ]
+    verts = []
+    for a, b, c in faces:
+        pa, pb, pc = pts[a], pts[b], pts[c]
+        n = np.cross(np.subtract(pb, pa), np.subtract(pc, pa))
+        n = n / (np.linalg.norm(n) + 1e-6)
+        for pt in (pa, pb, pc):
+            verts.extend([pt[0], pt[1], pt[2], n[0], n[1], n[2], 0.5, 0.5, color[0], color[1], color[2]])
+    return np.array(verts, dtype=np.float32)
+
+
+def make_black_knight_greatsword():
+    """Shorter sculpted all-black Black Knight Greatsword with curved notched cutouts."""
+    slices = [
+        (0.00, 0.130, 0.040, 0.0,  (0.08, 0.06, 0.09)),
+        (0.18, 0.145, 0.042, 0.02, (0.09, 0.07, 0.10)),
+        (0.32, 0.095, 0.036, 0.01, (0.07, 0.05, 0.08)),
+        (0.50, 0.132, 0.040, 0.03, (0.10, 0.08, 0.11)),
+        (0.68, 0.082, 0.034, 0.01, (0.07, 0.05, 0.08)),
+        (0.86, 0.118, 0.036, 0.04, (0.11, 0.09, 0.12)),
+        (1.06, 0.072, 0.028, 0.02, (0.12, 0.10, 0.13)),
+        (1.28, 0.006, 0.008, 0.00, (0.15, 0.13, 0.16)),
+    ]
+    verts = []
+    def ring_pts(y, w, t, off):
+        return [
+            (w + off, y, 0.0),
+            (off * 0.3, y, t),
+            (-w + off * 0.6, y, 0.0),
+            (off * 0.3, y, -t),
+        ]
+    for i in range(len(slices) - 1):
+        y0, w0, t0, o0, c0 = slices[i]
+        y1, w1, t1, o1, c1 = slices[i + 1]
+        r0 = ring_pts(y0, w0, t0, o0)
+        r1 = ring_pts(y1, w1, t1, o1)
+        for j in range(4):
+            jn = (j + 1) % 4
+            p00, p10 = r0[j], r0[jn]
+            p11, p01 = r1[jn], r1[j]
+            for tri, cols in [((p00, p10, p11), (c0, c0, c1)), ((p00, p11, p01), (c0, c1, c1))]:
+                e1 = np.subtract(tri[1], tri[0])
+                e2 = np.subtract(tri[2], tri[0])
+                n = np.cross(e2, e1)
+                nl = np.linalg.norm(n)
+                n = n / nl if nl > 1e-6 else np.array([0, 0, 1])
+                for pt, col in zip(tri, cols):
+                    verts.extend([pt[0], pt[1], pt[2], n[0], n[1], n[2], 0.5, 0.5, col[0], col[1], col[2]])
+    return np.array(verts, dtype=np.float32)
+
+
+# --- Procedural N64 Textures ---
+def make_dirty_pink_brick_texture() -> Image.Image:
+    rng = np.random.default_rng(77)
+    im = Image.new("RGB", (64, 64), (72, 46, 62))
+    d = ImageDraw.Draw(im)
+    for row in range(4):
+        y0 = row * 16
+        offset = 16 if (row % 2 == 1) else 0
+        for col in range(-1, 3):
+            x0 = col * 32 + offset
+            tone = int(rng.integers(-12, 14))
+            r = int(np.clip(168 + tone, 120, 210))
+            g = int(np.clip(108 + tone // 2, 75, 145))
+            b = int(np.clip(134 + tone, 95, 170))
+            d.rectangle([x0 + 1, y0 + 1, x0 + 30, y0 + 14], fill=(r, g, b))
+            d.line([(x0 + 1, y0 + 1), (x0 + 30, y0 + 1)], fill=(min(255, r + 22), min(255, g + 18), min(255, b + 20)))
+            d.line([(x0 + 1, y0 + 14), (x0 + 30, y0 + 14)], fill=(r - 32, g - 26, b - 28))
+    arr = np.asarray(im).copy().astype(np.int32)
+    arr = np.clip(arr + rng.integers(-18, 15, size=(64, 64, 1)), 25, 235).astype(np.uint8)
+    return Image.fromarray(arr, "RGB")
+
+
+def make_forest_ground_texture() -> Image.Image:
+    """64x64 procedural N64 shadowy grass & dirt texture."""
+    rng = np.random.default_rng(4242)
+    arr = np.zeros((64, 64, 3), dtype=np.int32)
+    arr[:, :] = [86, 70, 96]
+    im = Image.fromarray(arr.astype(np.uint8), "RGB")
+    d = ImageDraw.Draw(im)
+    # Mottled grass tufts & dirt patches
+    for _ in range(95):
+        x, y = int(rng.integers(0, 64)), int(rng.integers(0, 64))
+        w, h = int(rng.integers(2, 7)), int(rng.integers(2, 6))
+        if rng.random() < 0.55:
+            # Shadowy moss-grass tuft
+            col = (int(rng.integers(72, 106)), int(rng.integers(82, 114)), int(rng.integers(76, 108)))
+        else:
+            # Earthy plum-dirt patch
+            col = (int(rng.integers(98, 134)), int(rng.integers(72, 98)), int(rng.integers(82, 110)))
+        d.ellipse([x, y, x + w, y + h], fill=col)
+    # Tiny grass blade strokes
+    for _ in range(70):
+        x, y = int(rng.integers(0, 64)), int(rng.integers(2, 63))
+        d.line([(x, y), (x + int(rng.integers(-1, 2)), y - 2)], fill=(116, 128, 110))
+    arr = np.asarray(im).astype(np.int32) + rng.integers(-10, 10, size=(64, 64, 1))
+    return Image.fromarray(np.clip(arr, 24, 220).astype(np.uint8), "RGB")
+
+
+def make_pink_water_texture() -> Image.Image:
+    """64x64 dreamy pastel-pink pond water with soft ripples."""
+    y_g, x_g = np.mgrid[0:64, 0:64]
+    wave = 0.5 + 0.5 * np.sin(x_g * 0.29 + np.sin(y_g * 0.20) * 1.4) * np.cos(y_g * 0.29)
+    r = np.clip(226 + wave * 28, 0, 255).astype(np.uint8)
+    g = np.clip(134 + wave * 54, 0, 255).astype(np.uint8)
+    b = np.clip(186 + wave * 42, 0, 255).astype(np.uint8)
+    return Image.fromarray(np.stack([r, g, b], axis=-1), "RGB")
+
+
+def make_crochet_hat_texture() -> Image.Image:
+    im = Image.new("RGB", (64, 64), (250, 175, 208))
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, 63, 16], fill=(248, 152, 194))
+    for x in range(0, 64, 8):
+        d.rectangle([x + 2, 2, x + 5, 12], fill=(255, 205, 226))
+    d.rectangle([6, 18, 57, 56], fill=(255, 244, 246), outline=(245, 160, 198), width=3)
+    d.line([(32, 26), (22, 42)], fill=(95, 175, 92), width=3)
+    d.line([(32, 26), (42, 42)], fill=(95, 175, 92), width=3)
+    d.polygon([(32, 24), (44, 20), (39, 29)], fill=(88, 165, 86))
+    d.ellipse([13, 37, 27, 51], fill=(235, 38, 72), outline=(165, 20, 48))
+    d.ellipse([36, 37, 50, 51], fill=(235, 38, 72), outline=(165, 20, 48))
+    d.point([(18, 41), (19, 41), (41, 41), (42, 41)], fill=(255, 210, 220))
+    return im
+
+
+def make_cherry_shield_texture() -> Image.Image:
+    rng = np.random.default_rng(314)
+    im = Image.new("RGB", (64, 64), (66, 44, 52))
+    d = ImageDraw.Draw(im)
+    for x in range(0, 64, 8):
+        shade = int(rng.integers(-8, 9))
+        d.rectangle([x, 0, x + 7, 63], fill=(66 + shade, 44 + shade // 2, 52 + shade))
+    d.rectangle([0, 0, 63, 63], outline=(42, 26, 36), width=4)
+    d.line([(32, 16), (23, 34)], fill=(118, 138, 108), width=2)
+    d.line([(32, 16), (41, 34)], fill=(118, 138, 108), width=2)
+    d.polygon([(32, 15), (42, 12), (38, 20)], fill=(112, 134, 104))
+    d.ellipse([16, 32, 29, 46], fill=(178, 86, 112), outline=(118, 52, 74))
+    d.ellipse([34, 32, 47, 46], fill=(178, 86, 112), outline=(118, 52, 74))
+    d.point([(20, 36), (21, 36), (38, 36), (39, 36)], fill=(224, 164, 178))
+    arr = np.asarray(im).astype(np.int32) + rng.integers(-8, 8, size=(64, 64, 1))
+    return Image.fromarray(np.clip(arr, 15, 240).astype(np.uint8), "RGB")
+
+
+
+def make_hud_hearts_image(hp: int, max_hp: int = 12, stamina: float = 100.0, max_stamina: float = 100.0) -> Image.Image:
+    """Borderless pastel-pink hearts + sleek Dark Souls stamina bar (180x54 RGBA)."""
+    im = Image.new("RGBA", (180, 54), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    num_hearts = max_hp // 2
+    for h_i in range(num_hearts):
+        cx = 18 + h_i * 28
+        cy = 17
+        h_val = max(0, min(2, hp - h_i * 2))
+        pts = [
+            (cx, cy + 10), (cx - 11, cy - 1), (cx - 11, cy - 7),
+            (cx - 5, cy - 11), (cx, cy - 6),
+            (cx + 5, cy - 11), (cx + 11, cy - 7), (cx + 11, cy - 1),
+        ]
+        d.polygon(pts, fill=(48, 26, 44, 175), outline=(235, 165, 205, 235))
+        if h_val == 2:
+            d.polygon(pts, fill=(250, 82, 150, 255), outline=(255, 218, 236, 255))
+            d.point([(cx - 5, cy - 6), (cx - 4, cy - 6), (cx - 5, cy - 5)], fill=(255, 244, 250, 255))
+        elif h_val == 1:
+            left_pts = [(cx, cy + 10), (cx - 11, cy - 1), (cx - 11, cy - 7), (cx - 5, cy - 11), (cx, cy - 6)]
+            d.polygon(left_pts, fill=(250, 82, 150, 255))
+            d.polygon(pts, outline=(255, 218, 236, 255))
+    # Dark Souls Stamina Bar underneath the hearts!
+    bx0, by0, bx1, by1 = 8, 35, 170, 47
+    d.rectangle([bx0, by0, bx1, by1], fill=(32, 20, 36, 215), outline=(140, 108, 138, 235), width=1)
+    frac = max(0.0, min(1.0, stamina / max(1.0, max_stamina)))
+    fill_w = int((bx1 - bx0 - 4) * frac)
+    if fill_w > 0:
+        d.rectangle([bx0 + 2, by0 + 2, bx0 + 2 + fill_w, by1 - 2], fill=(108, 214, 148, 248))
+        d.line([(bx0 + 2, by0 + 3), (bx0 + 2 + fill_w, by0 + 3)], fill=(182, 246, 204, 255))
+    return im
+
+
+def make_fairy_wing_mesh(length=0.28, width=0.11, col=(1.0, 0.88, 0.96)):
+    """Detailed sculpted teardrop dragonfly fairy wing with delicate inner vein ribs!"""
+    pts_top = []
+    pts_bot = []
+    segs = 7
+    for k in range(segs + 1):
+        u = k / segs
+        x = u * length
+        w = width * (np.sin(u * np.pi) ** 0.72) * (0.45 + 0.75 * u)
+        camber = 0.014 * np.sin(u * np.pi)
+        pts_top.append((x, w * 0.65, camber))
+        pts_bot.append((x, -w * 0.42, camber))
+    verts = []
+    for k in range(segs):
+        t0, t1 = pts_top[k], pts_top[k + 1]
+        b0, b1 = pts_bot[k], pts_bot[k + 1]
+        for tri in ((b0, t0, t1), (b0, t1, b1), (b0, t1, t0), (b0, b1, t1)):
+            for p in tri:
+                verts.extend([p[0], p[1], p[2], 0, 0, 1, 0.5, 0.5, col[0], col[1], col[2]])
+    vein_col = (1.0, 0.97, 1.0)
+    for k in range(segs):
+        x0, x1 = (k / segs) * length, ((k + 1) / segs) * length
+        y0, y1 = 0.008, 0.008
+        for tri in (
+            ((x0, -y0, 0.015), (x0, y0, 0.015), (x1, y1, 0.015)),
+            ((x0, -y0, 0.015), (x1, y1, 0.015), (x1, -y1, 0.015)),
+        ):
+            for p in tri:
+                verts.extend([p[0], p[1], p[2], 0, 0, 1, 0.5, 0.5, *vein_col])
+    return np.array(verts, dtype=np.float32)
+
+
+def make_heart_drop_mesh():
+    """3D low-poly floating pastel-pink Recovery Heart."""
+    verts = []
+    # Two overlapping octa/diamond lobes + bottom tip for a crisp N64 heart
+    for ox in (-0.09, 0.09):
+        sub = make_octa_puff(0.13, (0.98, 0.34, 0.62))
+        arr = sub.reshape(-1, 11).copy()
+        arr[:, 0] += ox
+        arr[:, 1] += 0.06
+        arr[:, 2] *= 0.65
+        verts.append(arr)
+    bot = make_octa_puff(0.15, (0.96, 0.28, 0.56)).reshape(-1, 11).copy()
+    bot[:, 1] -= 0.04
+    bot[:, 2] *= 0.65
+    verts.append(bot)
+    return np.concatenate(verts, axis=0).astype(np.float32).ravel()
+
+
+VERTEX_SHADER = """
+#version 330
+in vec3 in_pos;
+in vec3 in_norm;
+in vec2 in_uv;
+in vec3 in_col;
+
+uniform mat4 u_mvp;
+uniform mat4 u_model;
+
+out vec3 v_world_pos;
+out vec3 v_norm;
+out vec2 v_uv;
+out vec3 v_col;
+
+void main() {
+    vec4 wp = u_model * vec4(in_pos, 1.0);
+    v_world_pos = wp.xyz;
+    v_norm = normalize(mat3(u_model) * in_norm);
+    v_uv = in_uv;
+    v_col = in_col;
+    gl_Position = u_mvp * vec4(in_pos, 1.0);
+}
+"""
+
+FRAGMENT_SHADER = """
+#version 330
+in vec3 v_world_pos;
+in vec3 v_norm;
+in vec2 v_uv;
+in vec3 v_col;
+
+uniform sampler2D u_tex;
+uniform int u_use_tex;
+uniform vec3 u_cam_pos;
+uniform vec3 u_fog_col;
+uniform float u_fog_density;
+uniform float u_emissive;
+uniform float u_alpha;
+uniform int u_is_trail;
+uniform int u_is_glow;
+uniform int u_is_hud;
+
+uniform vec3 u_lights[8];
+uniform vec3 u_light_cols[8];
+uniform vec3 u_glow_col;
+
+out vec4 f_color;
+
+void main() {
+    if (u_is_hud == 1) {
+        vec4 hc = texture(u_tex, v_uv);
+        f_color = hc;
+        return;
+    }
+    if (u_is_glow == 1) {
+        float d = length(v_uv - vec2(0.5, 0.5)) * 2.0;
+        float falloff = pow(max(0.0, 1.0 - d), 2.6);
+        vec3 g_col = mix(u_glow_col, vec3(1.0, 0.94, 0.96), falloff * 0.65);
+        f_color = vec4(g_col, falloff * u_alpha);
+        return;
+    }
+    if (u_is_trail == 1) {
+        vec3 trail_dark = vec3(0.15, 0.08, 0.17);
+        vec3 trail_pink = vec3(0.95, 0.56, 0.76);
+        vec3 t_col = mix(trail_dark, trail_pink, smoothstep(0.0, 1.0, 0.35 * v_uv.x + 0.65 * v_uv.y));
+        float a = pow(clamp(v_uv.x, 0.0, 1.0), 1.30) * (0.28 + 0.44 * clamp(v_uv.y, 0.0, 1.0));
+        f_color = vec4(t_col, a);
+        return;
+    }
+    if (u_is_trail == 2) {
+        vec3 e_dark = vec3(0.46, 0.18, 0.72);
+        vec3 e_pink = vec3(1.00, 0.62, 0.92);
+        vec3 t_col = mix(e_dark, e_pink, smoothstep(0.0, 1.0, 0.35 * v_uv.x + 0.65 * v_uv.y));
+        float a = pow(clamp(v_uv.x, 0.0, 1.0), 1.25) * (0.24 + 0.44 * clamp(v_uv.y, 0.0, 1.0));
+        f_color = vec4(t_col, a);
+        return;
+    }
+    vec3 base = v_col;
+    if (u_use_tex == 1) {
+        base *= texture(u_tex, v_uv).rgb;
+    }
+
+    vec3 N = normalize(v_norm);
+    vec3 dir_light = normalize(vec3(0.3, 0.9, 0.4));
+    float diff = max(dot(N, dir_light), 0.0) * 0.46;
+    vec3 lit = base * (vec3(0.32, 0.25, 0.38) + vec3(0.75, 0.68, 0.85) * diff);
+
+    for (int i = 0; i < 8; i++) {
+        vec3 to_l = u_lights[i] - v_world_pos;
+        float dist = length(to_l);
+        float atten = 1.0 / (1.0 + 0.14 * dist + 0.07 * dist * dist);
+        float ndl = max(dot(N, normalize(to_l)), 0.15);
+        lit += base * u_light_cols[i] * ndl * atten;
+    }
+
+    lit += base * u_emissive;
+
+    float cam_dist = length(u_cam_pos - v_world_pos);
+    float fog_f = 1.0 - exp(-pow(cam_dist * u_fog_density, 2.0));
+    fog_f = clamp(fog_f, 0.0, 0.92);
+    vec3 final_col = mix(lit, u_fog_col, fog_f);
+
+    f_color = vec4(clamp(final_col, 0.0, 1.0), u_alpha);
+}
+"""
+
+
+def main():
+    t0 = time.time()
+    ctx = moderngl.create_standalone_context()
+    ctx.enable(moderngl.DEPTH_TEST)
+    ctx.enable(moderngl.BLEND)
+    ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
+    prog = ctx.program(vertex_shader=VERTEX_SHADER, fragment_shader=FRAGMENT_SHADER)
+
+    fbo = ctx.simple_framebuffer((W, H))
+    fbo.use()
+
+    def upload_mesh(verts: np.ndarray):
+        vbo = ctx.buffer(verts.tobytes())
+        return ctx.vertex_array(prog, [(vbo, "3f 3f 2f 3f", "in_pos", "in_norm", "in_uv", "in_col")])
+
+    # Textures
+    tex_brick = ctx.texture((64, 64), 3, make_dirty_pink_brick_texture().tobytes())
+    tex_brick.filter = (moderngl.LINEAR, moderngl.LINEAR)
+
+    tex_forest = ctx.texture((64, 64), 3, make_forest_ground_texture().tobytes())
+    tex_forest.filter = (moderngl.LINEAR, moderngl.LINEAR)
+
+    tex_water = ctx.texture((64, 64), 3, make_pink_water_texture().tobytes())
+    tex_water.filter = (moderngl.LINEAR, moderngl.LINEAR)
+
+    tex_shield = ctx.texture((64, 64), 3, make_cherry_shield_texture().transpose(Image.FLIP_TOP_BOTTOM).tobytes())
+    tex_shield.filter = (moderngl.LINEAR, moderngl.LINEAR)
+
+    tex_hat = ctx.texture((64, 64), 3, make_crochet_hat_texture().tobytes())
+    tex_hat.filter = (moderngl.LINEAR, moderngl.LINEAR)
+
+    # Disappearing Hallway Geometry (no pillars outside!)
+    hall_floor = upload_mesh(make_box(4.4, 0.2, 16.0, (1.0, 0.92, 0.95), (2.2, 8.0)))
+    hall_ceil = upload_mesh(make_box(4.4, 0.2, 16.0, (0.75, 0.65, 0.78), (2.2, 8.0)))
+    hall_wall_l = upload_mesh(make_box(0.3, 3.6, 16.0, (1.0, 0.95, 0.98), (8.0, 1.8)))
+    hall_wall_r = upload_mesh(make_box(0.3, 3.6, 16.0, (1.0, 0.95, 0.98), (8.0, 1.8)))
+    arch_top = upload_mesh(make_box(4.8, 0.9, 0.6, (0.85, 0.72, 0.80), (2.4, 0.5)))
+
+    sconce_mesh = upload_mesh(make_box(0.16, 0.45, 0.16, (0.18, 0.14, 0.20)))
+    flame_mesh = upload_mesh(make_octa_puff(0.18, (1.0, 0.58, 0.35)))
+
+    # Gnarled Shadow Forest Tree Meshes
+    trunk_mesh = upload_mesh(make_lathe([(0.48, 0.0), (0.32, 1.2), (0.26, 2.5), (0.18, 3.4)], segs=8, color=(0.30, 0.20, 0.26)))
+    leaf_puff_a = upload_mesh(make_octa_puff(1.15, (0.98, 0.66, 0.82)))
+    leaf_puff_b = upload_mesh(make_octa_puff(0.95, (1.00, 0.78, 0.88)))
+
+    # Curvey Pastel-Pink Link Mr. Teehee
+    lower_skirt = upload_mesh(make_lathe([
+        (0.32, 0.00), (0.24, 0.22), (0.14, 0.42),
+    ], segs=10, color=(0.98, 0.64, 0.82), rx_scale=1.12, rz_scale=0.88))
+    upper_torso = upload_mesh(make_lathe([
+        (0.14, 0.41), (0.22, 0.58), (0.16, 0.70), (0.08, 0.74),
+    ], segs=10, color=(0.98, 0.64, 0.82), rx_scale=1.12, rz_scale=0.88))
+    dark_belt = upload_mesh(make_lathe([(0.155, 0.39), (0.155, 0.46)], segs=10, color=(0.12, 0.09, 0.14), rx_scale=1.14, rz_scale=0.90))
+    gold_buckle = upload_mesh(make_box(0.10, 0.08, 0.06, (0.95, 0.82, 0.45)))
+    lantern_frame = upload_mesh(make_box(0.10, 0.16, 0.10, (0.14, 0.10, 0.15)))
+    lantern_core = upload_mesh(make_octa_puff(0.055, (1.0, 0.82, 0.42)))
+    chest_strap = upload_mesh(make_box(0.08, 0.44, 0.34, (0.10, 0.08, 0.12)))
+
+    skin_head = upload_mesh(make_octa_puff(0.20, (0.98, 0.84, 0.78)))
+    hair_back = upload_mesh(make_box(0.32, 0.28, 0.14, (0.20, 0.13, 0.16)))
+    link_cap = upload_mesh(make_lathe([
+        (0.32, -0.03), (0.24, 0.03), (0.23, 0.16), (0.18, 0.25), (0.01, 0.29)
+    ], segs=10, color=(1.0, 0.96, 0.98), uv_u_repeat=4.0))
+
+    # Articulated 2-bone Arms (Upper Sleeve + Elbow Joint + Forearm Gauntlet)
+    upper_arm_mesh = upload_mesh(make_lathe([(0.065, 0.0), (0.056, -0.20)], segs=7, color=(0.98, 0.64, 0.82)))
+    elbow_joint = upload_mesh(make_octa_puff(0.056, (0.98, 0.64, 0.82)))
+    forearm_mesh = upload_mesh(make_lathe([(0.064, 0.0), (0.056, -0.21)], segs=7, color=(0.14, 0.10, 0.16)))
+    # Articulated 2-bone Legs (Thigh + Knee Joint + Lower Shin Boot)
+    thigh_mesh = upload_mesh(make_lathe([(0.082, 0.0), (0.066, -0.31)], segs=7, color=(0.96, 0.82, 0.76)))
+    knee_joint = upload_mesh(make_octa_puff(0.068, (0.96, 0.82, 0.76)))
+    shin_boot_mesh = upload_mesh(make_lathe([(0.084, 0.0), (0.078, -0.33)], segs=7, color=(0.13, 0.10, 0.15)))
+
+    shield_body = upload_mesh(make_box(0.44, 0.52, 0.07, (1.0, 0.96, 0.98)))
+    hat_cherry = upload_mesh(make_octa_puff(0.055, (0.94, 0.22, 0.42)))
+    hat_stem = upload_mesh(make_box(0.02, 0.10, 0.02, (0.42, 0.78, 0.46)))
+    scabbard_mesh = upload_mesh(make_box(0.08, 0.68, 0.06, (0.15, 0.12, 0.20)))
+    sword_hilt = upload_mesh(make_box(0.18, 0.12, 0.07, (0.85, 0.75, 0.45)))
+
+    gs_blade = upload_mesh(make_black_knight_greatsword())
+    gs_guard = upload_mesh(make_box(0.40, 0.08, 0.10, (0.14, 0.12, 0.13)))
+    gs_grip = upload_mesh(make_box(0.06, 0.36, 0.06, (0.10, 0.08, 0.10)))
+    gs_pommel = upload_mesh(make_octa_puff(0.065, (0.13, 0.11, 0.14)))
+
+    blood_puff = upload_mesh(make_octa_puff(0.080, (0.68, 0.07, 0.16)))
+    roll_dust = upload_mesh(make_octa_puff(0.16, (0.88, 0.74, 0.86)))
+    soul_orb_p = upload_mesh(make_octa_puff(0.11, (0.82, 0.58, 0.98)))
+    soul_orb_b = upload_mesh(make_octa_puff(0.09, (0.62, 0.84, 1.00)))
+    spawn_ring = upload_mesh(make_lathe([(0.95, 0.05), (0.80, 0.22), (0.01, 0.05)], segs=12, color=(0.92, 0.42, 0.78)))
+
+    navi_core = upload_mesh(make_lathe([
+        (0.005, -0.095), (0.075, -0.06), (0.098, 0.0), (0.075, 0.06), (0.005, 0.095)
+    ], segs=12, color=(1.0, 0.90, 0.97)))
+    # Soft radial billboard glow quad (no hard sphere edge!)
+    glow_quad = upload_mesh(np.array([
+        -0.48, -0.48, 0.0,  0, 0, 1,  0, 0,  1, 1, 1,
+         0.48, -0.48, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
+         0.48,  0.48, 0.0,  0, 0, 1,  1, 1,  1, 1, 1,
+        -0.48, -0.48, 0.0,  0, 0, 1,  0, 0,  1, 1, 1,
+         0.48,  0.48, 0.0,  0, 0, 1,  1, 1,  1, 1, 1,
+        -0.48,  0.48, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
+    ], dtype=np.float32))
+    navi_wing_top = upload_mesh(make_fairy_wing_mesh(0.27, 0.11, (1.0, 0.88, 0.96)))
+    navi_wing_bot = upload_mesh(make_fairy_wing_mesh(0.18, 0.08, (1.0, 0.82, 0.94)))
+    heart_drop_mesh = upload_mesh(make_heart_drop_mesh())
+    hud_quad = upload_mesh(np.array([
+        -0.96, 0.79, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
+        -0.56, 0.79, 0.0,  0, 0, 1,  1, 1,  1, 1, 1,
+        -0.56, 0.95, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
+        -0.96, 0.79, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
+        -0.56, 0.95, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
+        -0.96, 0.95, 0.0,  0, 0, 1,  0, 0,  1, 1, 1,
+    ], dtype=np.float32))
+    tex_hud = ctx.texture((180, 54), 4, make_hud_hearts_image(12, 12, 100.0, 100.0).tobytes())
+    tex_hud.filter = (moderngl.LINEAR, moderngl.LINEAR)
+
+    # Rounder/Squarer Blob Unicorn Enemy Meshes (shorter neck, chubby round body!)
+    uni_upper_body = upload_mesh(make_lathe([
+        (0.50, 0.00), (0.49, 0.18), (0.42, 0.34), (0.26, 0.45), (0.01, 0.49)
+    ], segs=10, color=(0.74, 0.56, 0.90), rx_scale=1.02, rz_scale=1.02))
+    uni_blue_bottom = upload_mesh(make_lathe([
+        (0.01, -0.32), (0.32, -0.28), (0.47, -0.14), (0.50, 0.00)
+    ], segs=10, color=(0.58, 0.80, 0.98), rx_scale=1.02, rz_scale=1.02))
+    uni_neck = upload_mesh(make_lathe([(0.22, 0.0), (0.19, 0.16)], segs=8, color=(0.74, 0.56, 0.90)))
+    uni_head = upload_mesh(make_lathe([
+        (0.01, -0.18), (0.23, -0.08), (0.23, 0.10), (0.15, 0.20), (0.01, 0.24)
+    ], segs=8, color=(0.78, 0.60, 0.94), rx_scale=1.0, rz_scale=1.04))
+    uni_horn = upload_mesh(make_lathe([(0.06, 0.0), (0.01, 0.42)], segs=6, color=(0.95, 0.90, 1.0)))
+    uni_leg_blue = upload_mesh(make_box(0.14, 0.46, 0.14, (0.56, 0.78, 0.96)))
+    uni_eye_spooky = upload_mesh(make_box(0.06, 0.08, 0.04, (1.0, 0.22, 0.45)))
+    rainbow_cols = [
+        (0.98, 0.58, 0.66), (0.98, 0.76, 0.54), (0.98, 0.94, 0.60),
+        (0.62, 0.94, 0.78), (0.62, 0.80, 0.98), (0.80, 0.64, 0.98),
+    ]
+    mane_puffs = [upload_mesh(make_octa_puff(0.12, c)) for c in rainbow_cols]
+
+
+    # --- Build mr_stig (Articulated Large Cactus Tube with Beanie, Cords, & Cute Face!) ---
+    stig_seg = upload_mesh(make_lathe([
+        (0.24, -0.15), (0.26, 0.0), (0.24, 0.15)
+    ], segs=10, color=(0.60, 0.80, 0.54)))
+    stig_cap = upload_mesh(make_lathe([
+        (0.24, 0.0), (0.20, 0.10), (0.01, 0.15)
+    ], segs=10, color=(0.60, 0.80, 0.54)))
+    stig_pink_cord = upload_mesh(make_lathe([(0.275, -0.03), (0.275, 0.03)], segs=10, color=(0.96, 0.68, 0.78)))
+    stig_grey_cord = upload_mesh(make_lathe([(0.275, -0.03), (0.275, 0.03)], segs=10, color=(0.72, 0.72, 0.74)))
+    stig_beanie = upload_mesh(make_lathe([
+        (0.29, -0.06), (0.29, 0.08), (0.26, 0.22), (0.16, 0.32), (0.01, 0.35)
+    ], segs=10, color=(0.66, 0.54, 0.42)))
+    stig_eye = upload_mesh(make_box(0.04, 0.04, 0.03, (0.08, 0.08, 0.10)))
+    stig_blush = upload_mesh(make_box(0.045, 0.03, 0.03, (0.98, 0.62, 0.72)))
+    stig_mouth = upload_mesh(make_box(0.18, 0.032, 0.03, (0.96, 0.96, 0.96)))
+
+    shadow_mesh = upload_mesh(make_lathe([(0.36, 0.0), (0.01, 0.0)], segs=12, color=(0.05, 0.03, 0.07)))
+    z_target_tri = upload_mesh(make_lathe([(0.24, 0.18), (0.01, -0.18)], segs=3, color=(1.0, 0.85, 0.30)))
+
+    def draw(vao, model_mat, tex=None, emissive=0.0, alpha=1.0, is_trail=0, is_glow=0, is_hud=0, glow_col=(0.98, 0.42, 0.78)):
+        mvp = mat4_identity() if is_hud else (proj @ view @ model_mat)
+        prog["u_mvp"].write(mvp.T.tobytes())
+        prog["u_model"].write(model_mat.T.tobytes())
+        prog["u_emissive"].value = emissive
+        prog["u_alpha"].value = alpha
+        prog["u_is_trail"].value = is_trail
+        prog["u_is_glow"].value = is_glow
+        prog["u_is_hud"].value = is_hud
+        prog["u_glow_col"].write(np.array(glow_col, dtype=np.float32).tobytes())
+        if tex is not None:
+            tex.use(0)
+            prog["u_tex"].value = 0
+            prog["u_use_tex"].value = 1
+        else:
+            prog["u_use_tex"].value = 0
+        vao.render()
+
+    ffmpeg_log = open("/tmp/ffmpeg_stage17zi.log", "wb")
+    ffmpeg_cmd = [
+        "ffmpeg", "-y",
+        "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24",
+        "-s", f"{W}x{H}", "-r", str(FPS),
+        "-i", "-", "-stream_loop", "-1", "-i", WAV_PATH,
+        "-vf", "vflip",
+        "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "192k", "-shortest", OUT_MP4,
+    ]
+    proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stderr=ffmpeg_log)
+
+    num_frames = int(FPS * DURATION)
+    proj = mat4_perspective(52.0, W / H, 0.15, 75.0)
+    torch_positions = [
+        (-2.0, 2.2, -3.5), (2.0, 2.2, -3.5),
+        (-2.0, 2.2, -8.0), (2.0, 2.2, -8.0),
+        (-2.0, 2.2, -12.5), (2.0, 2.2, -12.5),
+    ]
+
+    terrain_chunks = {}
+    water_discs = {}
+
+    trail_history = []
+    WEAPONS = {
+        "black_knight_greatsword": {
+            "light_dmg": 1,
+            "heavy_dmg": 2,
+            "light_poise_dmg": 45.0,
+            "heavy_poise_dmg": 95.0,
+            "reach": 3.25,
+            "poke_reach": 3.95,
+        },
+    }
+    equipped_weapon = WEAPONS["black_knight_greatsword"]
+
+    blood_puffs = []
+    dust_puffs = []
+    soul_bursts = []
+    heart_drops = []
+    player_hp = 12
+    max_hp = 12
+    last_hud_hp = 12
+    player_stamina = 100.0
+    max_stamina = 100.0
+    stamina_delay = 0.0
+    last_hud_stam = 100
+    invuln_timer = 0.0
+    strafe_sign = 1.0
+    strafe_timer = 0.0
+    dodge_cd = 0.0
+    atk_cd = 0.0
+    cam_shake = 0.0
+    player_hit_flash = 0.0
+    just_dodged_side = False
+    just_dodged_back = False
+    rng = np.random.default_rng(777)
+
+    cam_eye_s = np.array([0.0, 2.0, 1.2], dtype=np.float32)
+    cam_tgt_s = np.array([0.0, 1.15, -6.5], dtype=np.float32)
+
+    # AI & Spawner State (takes over at t = 10.40s!)
+    ai_inited = False
+    ai_px, ai_pz = -0.6, -19.2
+    ai_yaw = np.arctan2(2.2 - (-0.6), -23.0 - (-19.2))
+    ai_state = "VERTICAL_SLASH"
+    ai_timer = 0.0
+    ai_dur = 0.82
+    ai_move_dir = np.array([0.0, 0.0], dtype=np.float32)
+    ai_start_pos = np.array([ai_px, ai_pz], dtype=np.float32)
+    ai_hit_done = False
+    move_idx = 0
+    scripted_opening = []  # Pure Pro AI from frame 1 — no blind hardcoded whiffs!
+    enemies = []
+    stigs = []
+    def spawn_stig(px_ref, pz_ref):
+        ang = float(rng.uniform(-np.pi, np.pi))
+        dist = float(rng.uniform(11.0, 13.8))
+        sx = px_ref + np.cos(ang) * dist
+        sz = pz_ref + np.sin(ang) * dist
+        stigs.append({
+            "x": float(sx), "z": float(sz),
+            "y": terrain_h(sx, sz),
+            "yaw": float(np.arctan2(px_ref - sx, pz_ref - sz)),
+            "hp": 3,
+            "poise": 75.0,
+            "max_poise": 75.0,
+            "stamina": 100.0,
+            "max_stamina": 100.0,
+            "state": "SLINKY",
+            "timer": 0.0,
+            "dur": 0.88,
+            "slinky_flip": 0,
+            "slinky_sx": float(sx), "slinky_sz": float(sz),
+            "roll_vx": 0.0, "roll_vz": 0.0,
+            "spin": 0.0,
+            "bend": 0.0,
+            "head_bob": 0.0,
+            "emissive": 0.0,
+            "death_roll": 0.0,
+            "trail": [],
+        })
+
+    def spawn_crumbin(px_ref, pz_ref, force_pos=None):
+        if force_pos is not None:
+            ex, ez = force_pos
+            sp_t = 0.0
+        else:
+            ang = float(rng.uniform(-np.pi, np.pi))
+            dist = float(rng.uniform(9.5, 13.5))
+            ex = px_ref + np.cos(ang) * dist
+            ez = pz_ref + np.sin(ang) * dist
+            sp_t = 0.65
+        enemies.append({
+            "x": float(ex), "z": float(ez),
+            "y": terrain_h(ex, ez) + 0.46,
+            "yaw": float(np.arctan2(px_ref - ex, pz_ref - ez)),
+            "hp": 2,
+            "state": "SPAWN" if sp_t > 0 else "CHASE",
+            "timer": 0.0,
+            "dur": sp_t,
+            "death_roll": 0.0,
+            "emissive": 0.0,
+            "lunge_vx": 0.0, "lunge_vz": 0.0,
+            "knock_vx": 0.0, "knock_vz": 0.0,
+            "flinch_pitch": 0.0, "flinch_roll": 0.0,
+            "head_pitch": 0.0, "attack_pitch": 0.0,
+            "dodge_vx": 0.0, "dodge_vz": 0.0,
+            "combo_left": 0,
+            "was_triple": False,
+            "atk_count": 0,
+            "dodge_cd": 1.5,
+            "poise": 40.0,
+            "max_poise": 40.0,
+            "stamina": 100.0,
+            "max_stamina": 100.0,
+            "trail": [],
+        })
+
+    spawn_crumbin(ai_px, ai_pz, force_pos=(2.2, -23.0))
+
+    print(f"Rendering {num_frames} frames (Stage 17ZI: Reactive Tactical AI (Crowd Danger Awareness + DISENGAGE Hit-and-Run + Multi-Enemy Repulsion Steering))...", flush=True)
+
+    dt_p = 1.0 / FPS
+    for i in range(num_frames):
+        t = (i / FPS) + (7.6 if SKIP_INTRO else 0.0)
+
+        rag_pitch = 0.0
+        rag_roll = 0.0
+        rag_flail = 0.0
+        show_player = True
+        sword_swing_ang = 0.0
+        sword_yaw_ang = 0.0
+        sword_roll_ang = 0.0
+        sword_thrust_z = 0.0
+        torso_lean = 0.0
+        torso_twist = 0.0
+        leg_l_ang = 0.0
+        leg_r_ang = 0.0
+        leg_l_roll = 0.0
+        leg_r_roll = 0.0
+        knee_l_ang = 0.22
+        knee_r_ang = 0.22
+        elbow_r_ang = 0.42
+        foot_lunge = False
+        sword_in_hand = False
+        sword_on_back = True
+        show_slash = False
+        is_rolling = False
+        ground_slam_dust = False
+
+        if t < 4.6:
+            show_player = False
+            u_f = t / 4.6
+            u_ease = 1.0 - (1.0 - u_f) ** 2.2
+            px, py, pz = 0.0, 0.62, -2.0 - u_ease * 13.2
+            walk_phase = 0.0
+            yaw = np.pi
+            navi_pos = (0.35 + np.sin(t * 2.4) * 0.35, 1.45 + np.sin(t * 4.2) * 0.18, pz)
+            cam_lock_b = smoothstep(0.65, 1.0, u_f)
+            base_eye = np.array([0.0, 2.0, pz + 3.2], dtype=np.float32)
+            base_tgt = np.array([0.0, 1.15, pz - 4.5], dtype=np.float32)
+            lock_eye = np.array([0.0, 2.25, -11.2], dtype=np.float32)
+            lock_tgt = np.array([0.0, 1.10, -16.8], dtype=np.float32)
+            des_eye = base_eye * (1.0 - cam_lock_b) + lock_eye * cam_lock_b
+            des_tgt = base_tgt * (1.0 - cam_lock_b) + lock_tgt * cam_lock_b
+        elif t < 6.6:
+            u = (t - 4.6) / 2.0
+            pz = -15.2
+            px = np.sin(u * 4.0) * 0.22
+            yaw = np.pi
+            walk_phase = 0.0
+            if u < 0.40:
+                v_u = u / 0.40
+                py = 6.4 * (1.0 - v_u * v_u) + 0.28
+                rag_pitch = 1.4 + u * 16.0
+                rag_roll = u * 11.0
+            elif u < 0.72:
+                b1 = (u - 0.40) / 0.32
+                py = 0.28 + 4.0 * b1 * (1.0 - b1) * 1.15
+                rag_pitch = 1.4 + u * 14.0
+                rag_roll = u * 9.0
+            else:
+                b2 = (u - 0.72) / 0.28
+                py = 0.28 + 4.0 * b2 * (1.0 - b2) * 0.42
+                rag_pitch = 1.57 * (1.0 - b2) + 1.2 * b2
+                rag_roll = 0.35 * (1.0 - b2)
+            rag_flail = np.sin(t * 26.0) * 1.35
+            navi_pos = (0.55 + np.sin(t * 3.0) * 0.12, 1.55 + np.sin(t * 4.2) * 0.14, -15.2)
+            des_eye = np.array([0.0, 2.25, -11.2], dtype=np.float32)
+            des_tgt = np.array([0.0, 1.10, -16.8], dtype=np.float32)
+        elif t < 7.6:
+            su = (t - 6.6) / 1.0
+            s_smooth = su * su * (3.0 - 2.0 * su)
+            px, pz = 0.0, -15.2
+            py = 0.28 + (0.62 - 0.28) * s_smooth
+            rag_pitch = 1.2 * (1.0 - s_smooth)
+            rag_roll = 0.2 * (1.0 - s_smooth)
+            walk_phase = 0.0
+            yaw = np.pi
+            navi_pos = (px + 0.62 + np.sin(t * 3.1) * 0.12, 1.55 + np.sin(t * 4.5) * 0.14, pz + 0.15)
+            des_eye = np.array([0.0, 2.25, -11.2], dtype=np.float32)
+            des_tgt = np.array([px, 1.15, pz], dtype=np.float32)
+        elif t < 8.25:
+            du = (t - 7.6) / 0.65
+            px, py, pz = 0.0, 0.62, -15.2
+            walk_phase = 0.0
+            yaw = np.pi - 0.25 * du
+            if du < 0.30:
+                # Stage 1: Hand reaches up to hilt on left shoulder
+                sword_on_back = True
+                sword_in_hand = False
+                rag_flail = -2.65 * (du / 0.30)
+            elif du < 0.66:
+                # Stage 2: Draws sword upward past her ear with blade pointing backward!
+                pu1 = (du - 0.30) / 0.36
+                sword_on_back = False
+                sword_in_hand = True
+                sword_swing_ang = -1.95 + pu1 * 0.85
+                sword_yaw_ang = 0.22 * (1.0 - pu1)
+                sword_roll_ang = 0.0
+            else:
+                # Stage 3: Brings blade cleanly forward and down into combat stance!
+                pu2 = (du - 0.66) / 0.34
+                sword_on_back = False
+                sword_in_hand = True
+                sword_swing_ang = -1.10 * (1.0 - pu2)
+                sword_roll_ang = 0.0
+            navi_pos = (px + 0.62 + np.sin(t * 3.1) * 0.12, 1.55 + np.sin(t * 4.5) * 0.14, pz + 0.15)
+            des_eye = np.array([px - 0.8, 2.25, pz + 4.0], dtype=np.float32)
+            des_tgt = np.array([px, 1.15, pz], dtype=np.float32)
+        elif t < 9.45:
+            cu = (t - 8.25) / 1.20
+            px = -0.6 * cu
+            pz = -15.2 + (-19.2 - (-15.2)) * cu
+            py = terrain_h(px, pz) + 0.62
+            walk_phase = (t - 8.25) * 7.5
+            yaw = np.arctan2(2.2 - px, -23.0 - pz)
+            sword_in_hand = True
+            sword_on_back = False
+            navi_pos = (px + 0.62 + np.sin(t * 3.1) * 0.12, py + 1.05 + np.sin(t * 4.5) * 0.14, pz + 0.15)
+            cam_ang = 0.25 + cu * 0.35
+            des_eye = np.array([px - np.sin(cam_ang) * 4.2, py + 1.85, pz + np.cos(cam_ang) * 4.2], dtype=np.float32)
+            des_tgt = np.array([px, py + 0.65, pz], dtype=np.float32)
+        else:
+            # --- AUTONOMOUS AI COMBAT LOOP + ENEMY SPAWNER ---
+            sword_in_hand = True
+            sword_on_back = False
+            walk_phase = 0.0
+
+            # Keep 2 living/spawning enemies active in the endless forest!
+            active_e = [e for e in enemies if e["state"] != "DYING" and e["state"] != "DEAD"]
+            if len(active_e) < 2 and (t > 12.2 or len(active_e) == 0):
+                spawn_crumbin(ai_px, ai_pz)
+
+            # Update Enemies
+            new_enemies = []
+            for e in enemies:
+                e["timer"] += dt_p
+                if e["dodge_cd"] > 0.0:
+                    e["dodge_cd"] = max(0.0, e["dodge_cd"] - dt_p)
+                dx_p, dz_p = ai_px - e["x"], ai_pz - e["z"]
+                dist_p = float(np.hypot(dx_p, dz_p)) + 1e-6
+                gh = terrain_h(e["x"], e["z"])
+                if e["state"] == "SPAWN":
+                    u_sp = min(1.0, e["timer"] / max(0.01, e["dur"]))
+                    e["y"] = gh - 0.6 * (1.0 - u_sp) + 0.46 * u_sp
+                    e["emissive"] = 0.6 * (1.0 - u_sp)
+                    if e["timer"] >= e["dur"]:
+                        e["state"] = "CHASE"
+                        e["timer"] = 0.0
+                elif e["state"] == "CHASE":
+                    e["head_pitch"] = 0.0
+                    e["attack_pitch"] = 0.0
+                    e["yaw"] = float(np.arctan2(dx_p, dz_p))
+                    # Clumsy "learning to walk" ramp: starts slow (0.45) & wobbles, accelerates up to 1.95!
+                    walk_ramp = min(1.0, (e["timer"] / 1.65) ** 1.4)
+                    spd = 0.45 + 1.50 * walk_ramp
+                    if dist_p > 1.9:
+                        e["x"] += (dx_p / dist_p) * spd * dt_p
+                        e["z"] += (dz_p / dist_p) * spd * dt_p
+                    wobble_f = 3.2 + 1.4 * walk_ramp
+                    e["flinch_roll"] = np.sin(t * wobble_f + e["x"] * 0.7) * (0.18 - 0.08 * walk_ramp)
+                    e["y"] = terrain_h(e["x"], e["z"]) + 0.46 + abs(np.sin(t * wobble_f + e["x"])) * (0.28 + 0.24 * walk_ramp)
+                    # Regenerate Crumbin stamina while chasing (prevents combo/dodge spam!)
+                    e["stamina"] = min(e["max_stamina"], e["stamina"] + 24.0 * dt_p)
+                    if ai_state in ("LIGHT_VERTICAL", "HEAVY_VERTICAL", "LIGHT_HORIZONTAL", "HEAVY_HORIZONTAL") and ai_timer < 0.08 and dist_p < 2.95 and e["timer"] > 0.35 and e["dodge_cd"] <= 0.0 and e["stamina"] >= 35.0:
+                        e["stamina"] -= 35.0
+                        e["state"] = "DODGE"
+                        e["timer"] = 0.0
+                        e["dur"] = 0.34
+                        e["dodge_cd"] = 4.5
+                        e["flinch_roll"] = 0.0
+                        sgn_d = 1.0 if rng.random() < 0.5 else -1.0
+                        e["dodge_vx"] = (-dz_p / dist_p) * sgn_d * 5.0 - (dx_p / dist_p) * 2.0
+                        e["dodge_vz"] = (dx_p / dist_p) * sgn_d * 5.0 - (dz_p / dist_p) * 2.0
+                    elif dist_p < 4.05 and e["timer"] > 0.70 and e["stamina"] >= 34.0:
+                        e["state"] = "WINDUP"
+                        e["timer"] = 0.0
+                        e["flinch_roll"] = 0.0
+                        e["atk_count"] += 1
+                        if e["atk_count"] % 2 == 0 and e["stamina"] >= 78.0:
+                            e["combo_left"] = 3
+                            e["was_triple"] = True
+                            e["dur"] = 0.50
+                            e["stamina"] -= 78.0
+                        else:
+                            e["combo_left"] = 1
+                            e["was_triple"] = False
+                            e["dur"] = 0.42
+                            e["stamina"] -= 34.0
+                elif e["state"] == "DODGE":
+                    du_e = min(1.0, e["timer"] / max(0.01, e["dur"]))
+                    e["x"] += e["dodge_vx"] * dt_p * (1.0 - 0.35 * du_e)
+                    e["z"] += e["dodge_vz"] * dt_p * (1.0 - 0.35 * du_e)
+                    e["y"] = terrain_h(e["x"], e["z"]) + 0.46 + np.sin(du_e * np.pi) * 0.68
+                    e["flinch_roll"] = np.sin(du_e * np.pi) * 0.35
+                    e["emissive"] = 0.45 * np.sin(du_e * np.pi)
+                    if e["timer"] >= e["dur"]:
+                        e["state"] = "WINDUP"
+                        e["timer"] = 0.0
+                        e["dur"] = 0.32
+                        e["combo_left"] = 3
+                        e["flinch_roll"] = 0.0
+                        e["emissive"] = 0.0
+                        e["poise"] = e["max_poise"]
+                elif e["state"] == "WINDUP":
+                    wu = min(1.0, e["timer"] / max(0.01, e["dur"]))
+                    e["yaw"] = float(np.arctan2(dx_p, dz_p))
+                    e["y"] = gh + 0.46
+                    # Rear head & body back like a coiled spring before the explosive lunge!
+                    e["head_pitch"] = -0.38 * wu
+                    e["attack_pitch"] = -0.22 * wu
+                    e["emissive"] = 0.45 + 0.35 * np.sin(t * 36.0)
+                    if e["timer"] >= e["dur"]:
+                        e["state"] = "LUNGE"
+                        e["timer"] = 0.0
+                        e["dur"] = 0.16
+                        e["combo_left"] = max(0, e["combo_left"] - 1)
+                        e["lunge_vx"] = (dx_p / dist_p) * 14.2
+                        e["lunge_vz"] = (dz_p / dist_p) * 14.2
+                elif e["state"] == "COMBO_PAUSE":
+                    # Crisp post-lunge skid & snap-pivot pause (keeps total combo timing ~same, makes burst explosive!)
+                    pu_c = min(1.0, e["timer"] / max(0.01, e["dur"]))
+                    e["yaw"] = float(np.arctan2(dx_p, dz_p))
+                    e["y"] = gh + 0.46
+                    e["head_pitch"] = 0.36 * (1.0 - pu_c * 0.5) - 0.20 * pu_c
+                    e["attack_pitch"] = 0.18 * (1.0 - pu_c)
+                    e["emissive"] = 0.55
+                    if e["timer"] >= e["dur"]:
+                        e["state"] = "LUNGE"
+                        e["timer"] = 0.0
+                        e["dur"] = 0.16
+                        e["combo_left"] = max(0, e["combo_left"] - 1)
+                        e["lunge_vx"] = (dx_p / dist_p) * 14.2
+                        e["lunge_vz"] = (dz_p / dist_p) * 14.2
+                elif e["state"] == "LUNGE":
+                    lu = min(1.0, e["timer"] / e["dur"])
+                    # Explosive front-loaded acceleration!
+                    burst_f = 1.35 * (1.0 - 0.55 * lu)
+                    if dist_p > 1.38:
+                        e["x"] += e["lunge_vx"] * dt_p * burst_f
+                        e["z"] += e["lunge_vz"] * dt_p * burst_f
+                    if dist_p < 1.90 and invuln_timer <= 0.0 and ai_state not in ("DODGE_LEFT", "DODGE_RIGHT", "DODGE_BACK", "ROLL", "FLINCH"):
+                        player_hp = max(1, player_hp - 3)
+                        invuln_timer = 0.45
+                        player_hit_flash = 0.36
+                        just_dodged_side = False
+                        just_dodged_back = False
+                        ai_state = "FLINCH"
+                        ai_timer = 0.0
+                        ai_dur = 0.34
+                        ai_start_pos = np.array([ai_px, ai_pz], dtype=np.float32)
+                        kx_p, kz_p = ai_px - e["x"], ai_pz - e["z"]
+                        kd_p = float(np.hypot(kx_p, kz_p)) + 1e-6
+                        ai_move_dir = np.array([kx_p / kd_p, kz_p / kd_p], dtype=np.float32)
+                        for _ in range(5):
+                            blood_puffs.append({
+                                "pos": np.array([ai_px + float(rng.uniform(-0.2, 0.2)), terrain_h(ai_px, ai_pz) + 0.8, ai_pz + float(rng.uniform(-0.2, 0.2))], dtype=np.float32),
+                                "vel": np.array([float(rng.uniform(-1.3, 1.3)), float(rng.uniform(0.7, 1.8)), float(rng.uniform(-1.3, 1.3))], dtype=np.float32),
+                                "age": 0.0, "life": 0.40,
+                            })
+                    # Drop & angle head forward sharply like a charging horn-spear!
+                    e["head_pitch"] = 0.54
+                    e["attack_pitch"] = 0.28
+                    e["y"] = terrain_h(e["x"], e["z"]) + 0.46 + np.sin(lu * np.pi) * 0.40
+                    e["emissive"] = 0.38
+                    if e["timer"] >= e["dur"]:
+                        if e["combo_left"] > 0:
+                            e["state"] = "COMBO_PAUSE"
+                            e["timer"] = 0.0
+                            e["dur"] = 0.22
+                        else:
+                            e["state"] = "RECOVER"
+                            e["timer"] = 0.0
+                            e["dur"] = 1.20 if e["was_triple"] else 0.48
+                            e["head_pitch"] = 0.0
+                            e["attack_pitch"] = 0.0
+                            e["emissive"] = 0.0
+                elif e["state"] == "RECOVER":
+                    e["stamina"] = min(e["max_stamina"], e["stamina"] + 26.0 * dt_p)
+                    # Exhausted post-combo recovery window — prime punish time!
+                    e["y"] = gh + 0.46
+                    e["flinch_pitch"] = 0.22 * np.sin((e["timer"] / max(0.01, e["dur"])) * np.pi)
+                    e["emissive"] = 0.0
+                    if e["timer"] >= e["dur"]:
+                        e["state"] = "CHASE"
+                        e["timer"] = 0.0
+                        e["flinch_pitch"] = 0.0
+                elif e["state"] == "FLINCH":
+                    fu = min(1.0, e["timer"] / max(0.01, e["dur"]))
+                    damp = (1.0 - fu) ** 1.6
+                    e["x"] += e["knock_vx"] * dt_p * damp
+                    e["z"] += e["knock_vz"] * dt_p * damp
+                    e["y"] = terrain_h(e["x"], e["z"]) + 0.46 + np.sin(fu * np.pi) * 0.18
+                    e["head_pitch"] = 0.0
+                    e["attack_pitch"] = 0.0
+                    e["flinch_pitch"] = -np.sin(fu * np.pi) * 0.58
+                    e["flinch_roll"] = np.sin(fu * np.pi) * 0.34
+                    e["emissive"] = 0.95 * (1.0 - fu)
+                    if e["timer"] >= e["dur"]:
+                        e["state"] = "CHASE"
+                        e["timer"] = 0.0
+                        e["flinch_pitch"] = 0.0
+                        e["flinch_roll"] = 0.0
+                        e["emissive"] = 0.0
+                        e["poise"] = e["max_poise"]
+                elif e["state"] == "DYING":
+                    du = min(1.0, e["timer"] / 1.55)
+                    e["y"] = max(gh + 0.26, gh + 0.46 - du * 0.22)
+                    e["death_roll"] = min(1.57, du * 2.5)
+                    e["emissive"] = 0.85 if int(t * 24) % 2 == 0 else 0.25
+                    if e["timer"] >= 1.55:
+                        e["state"] = "DEAD"
+                        soul_bursts.append({"x": e["x"], "y": e["y"], "z": e["z"], "t0": t})
+                        heart_drops.append({"x": e["x"], "z": e["z"], "t0": t})
+                if e["state"] != "DEAD":
+                    new_enemies.append(e)
+            enemies = new_enemies
+
+
+            active_s = [s for s in stigs if s["state"] not in ("DYING", "DEAD")]
+            if len(active_s) == 0 and t > 10.8:
+                spawn_stig(ai_px, ai_pz)
+
+            new_stigs = []
+            for s in stigs:
+                s["timer"] += dt_p
+                dx_s, dz_s = ai_px - s["x"], ai_pz - s["z"]
+                dist_s = float(np.hypot(dx_s, dz_s)) + 1e-6
+                gh_s = terrain_h(s["x"], s["z"])
+                if s["state"] == "SLINKY":
+                    su = min(1.0, s["timer"] / max(0.01, s["dur"]))
+                    if su < 0.55:
+                        u_a = su / 0.55
+                        s["bend"] = np.pi * u_a
+                    else:
+                        u_b = (su - 0.55) / 0.45
+                        s["bend"] = np.pi * (1.0 - u_b)
+                    s["x"] = s["slinky_sx"] + np.sin(s["yaw"]) * (1.55 * su)
+                    s["z"] = s["slinky_sz"] + np.cos(s["yaw"]) * (1.55 * su)
+                    s["y"] = terrain_h(s["x"], s["z"])
+                    if s["timer"] >= s["dur"]:
+                        s["slinky_flip"] = 1 - s["slinky_flip"]
+                        s["slinky_sx"], s["slinky_sz"] = s["x"], s["z"]
+                        s["yaw"] = float(np.arctan2(ai_px - s["x"], ai_pz - s["z"]))
+                        s["timer"] = 0.0
+                        s["bend"] = 0.0
+                        s["stamina"] = min(s["max_stamina"], s["stamina"] + 18.0)
+                        if 5.5 < dist_s < 14.5 and s["stamina"] >= 72.0:
+                            s["stamina"] -= 72.0
+                            s["state"] = "CHARGE"
+                            s["dur"] = 1.75
+                elif s["state"] == "CHARGE":
+                    s["yaw"] = float(np.arctan2(dx_s, dz_s))
+                    cu = min(1.0, s["timer"] / max(0.01, s["dur"]))
+                    s["y"] = gh_s
+                    if cu < 0.32:
+                        b1 = cu / 0.32
+                        s["head_bob"] = np.sin(b1 * np.pi) * 0.95
+                        s["bend"] = np.sin(b1 * np.pi) * 0.45
+                        s["emissive"] = 0.25 * np.sin(b1 * np.pi)
+                    elif cu < 0.64:
+                        b2 = (cu - 0.32) / 0.32
+                        s["head_bob"] = np.sin(b2 * np.pi) * 1.10
+                        s["bend"] = np.sin(b2 * np.pi) * 0.55
+                        s["emissive"] = 0.35 * np.sin(b2 * np.pi)
+                    else:
+                        b3 = (cu - 0.64) / 0.36
+                        s["head_bob"] = 0.0
+                        s["bend"] = (b3 ** 1.8) * (2.0 * np.pi)
+                        s["emissive"] = 0.45 + 0.45 * b3
+                    if s["timer"] >= s["dur"]:
+                        s["state"] = "ROLL"
+                        s["timer"] = 0.0
+                        s["dur"] = 1.35
+                        s["bend"] = 2.0 * np.pi
+                        s["roll_vx"] = (dx_s / dist_s) * 9.6
+                        s["roll_vz"] = (dz_s / dist_s) * 9.6
+                elif s["state"] == "ROLL":
+                    s["x"] += s["roll_vx"] * dt_p
+                    s["z"] += s["roll_vz"] * dt_p
+                    s["y"] = terrain_h(s["x"], s["z"])
+                    s["spin"] += 22.0 * dt_p
+                    s["emissive"] = 0.55
+                    if dist_s < 1.55 and ai_state not in ("DODGE_LEFT", "DODGE_RIGHT", "DODGE_BACK", "ROLL"):
+                        push_x = (s["roll_vx"] / 9.6) * 11.2 * dt_p
+                        push_z = (s["roll_vz"] / 9.6) * 11.2 * dt_p
+                        ai_px += push_x
+                        ai_pz += push_z
+                        ai_start_pos[0] += push_x
+                        ai_start_pos[1] += push_z
+                        if invuln_timer <= 0.0:
+                            player_hp = max(1, player_hp - 2)
+                            invuln_timer = 0.24
+                            player_hit_flash = 0.30
+                            just_dodged_side = False
+                            just_dodged_back = False
+                            ai_state = "FLINCH"
+                            ai_timer = 0.0
+                            ai_dur = 0.26
+                            ai_start_pos = np.array([ai_px, ai_pz], dtype=np.float32)
+                            ai_move_dir = np.array([s["roll_vx"] / 9.6, s["roll_vz"] / 9.6], dtype=np.float32)
+                            for _ in range(4):
+                                blood_puffs.append({
+                                    "pos": np.array([ai_px + float(rng.uniform(-0.2, 0.2)), terrain_h(ai_px, ai_pz) + 0.8, ai_pz + float(rng.uniform(-0.2, 0.2))], dtype=np.float32),
+                                    "vel": np.array([float(rng.uniform(-1.4, 1.4)), float(rng.uniform(0.8, 2.0)), float(rng.uniform(-1.4, 1.4))], dtype=np.float32),
+                                    "age": 0.0, "life": 0.38,
+                                })
+                    if s["timer"] >= s["dur"]:
+                        s["state"] = "UNCOIL"
+                        s["timer"] = 0.0
+                        s["dur"] = 1.05
+                        s["emissive"] = 0.0
+                elif s["state"] == "FLINCH":
+                    fu_s = min(1.0, s["timer"] / max(0.01, s["dur"]))
+                    s["y"] = gh_s
+                    s["head_bob"] = -np.sin(fu_s * np.pi) * 0.65
+                    s["bend"] = -np.sin(fu_s * np.pi) * 0.30
+                    s["emissive"] = 0.95 * (1.0 - fu_s)
+                    if s["timer"] >= s["dur"]:
+                        s["state"] = "SLINKY"
+                        s["timer"] = 0.0
+                        s["dur"] = 0.88
+                        s["head_bob"] = 0.0
+                        s["bend"] = 0.0
+                        s["poise"] = s["max_poise"]
+                        s["slinky_sx"], s["slinky_sz"] = s["x"], s["z"]
+                elif s["state"] == "UNCOIL":
+                    s["stamina"] = min(s["max_stamina"], s["stamina"] + 24.0 * dt_p)
+                    uu = min(1.0, s["timer"] / max(0.01, s["dur"]))
+                    s["bend"] = 2.0 * np.pi * (1.0 - uu)
+                    s["y"] = gh_s
+                    if s["timer"] >= s["dur"]:
+                        s["state"] = "SLINKY"
+                        s["timer"] = 0.0
+                        s["dur"] = 0.88
+                        s["slinky_sx"], s["slinky_sz"] = s["x"], s["z"]
+                        s["yaw"] = float(np.arctan2(ai_px - s["x"], ai_pz - s["z"]))
+                elif s["state"] == "DYING":
+                    du = min(1.0, s["timer"] / 1.45)
+                    s["y"] = gh_s
+                    s["death_roll"] = min(1.57, du * 2.4)
+                    s["emissive"] = 0.85 if int(t * 24) % 2 == 0 else 0.25
+                    if s["timer"] >= 1.45:
+                        s["state"] = "DEAD"
+                        soul_bursts.append({"x": s["x"], "y": s["y"] + 0.8, "z": s["z"], "t0": t})
+                        heart_drops.append({"x": s["x"], "z": s["z"], "t0": t})
+                if s["state"] != "DEAD":
+                    new_stigs.append(s)
+            stigs = new_stigs
+
+            # Find nearest living target for Teehee AI
+            living = [e for e in enemies if e["state"] in ("SPAWN", "CHASE", "DODGE", "WINDUP", "COMBO_PAUSE", "LUNGE", "RECOVER", "FLINCH")]
+            target_e = min(living, key=lambda e: np.hypot(e["x"] - ai_px, e["z"] - ai_pz)) if living else None
+
+            STAMINA_COSTS = {
+                "DODGE_LEFT": 24.0, "DODGE_RIGHT": 24.0, "DODGE_BACK": 24.0, "ROLL": 28.0,
+                "LIGHT_VERTICAL": 28.0, "LIGHT_HORIZONTAL": 28.0, "BACKSTEP_ATTACK": 28.0,
+                "HEAVY_VERTICAL": 42.0, "HEAVY_HORIZONTAL": 42.0, "ROLL_TO_SLASH": 42.0,
+            }
+            def start_ai_move(m_name):
+                nonlocal ai_state, ai_timer, ai_dur, ai_start_pos, ai_move_dir, ai_yaw, ai_hit_done, player_stamina, stamina_delay
+                cost = STAMINA_COSTS.get(m_name, 0.0)
+                player_stamina = max(0.0, player_stamina - cost)
+                if cost > 0.0:
+                    stamina_delay = 0.45
+                ai_state = m_name
+                ai_timer = 0.0
+                ai_hit_done = False
+                ai_start_pos = np.array([ai_px, ai_pz], dtype=np.float32)
+                if target_e is not None:
+                    ai_yaw = float(np.arctan2(target_e["x"] - ai_px, target_e["z"] - ai_pz))
+                fx, fz = np.sin(ai_yaw), np.cos(ai_yaw)
+                lx, lz = -fz, fx
+                rx, rz = fz, -fx
+                if m_name == "LIGHT_VERTICAL":
+                    ai_dur = 1.05
+                    ai_move_dir = np.array([fx, fz], dtype=np.float32)
+                elif m_name == "HEAVY_VERTICAL":
+                    ai_dur = 1.42
+                    ai_move_dir = np.array([fx, fz], dtype=np.float32)
+                elif m_name == "LIGHT_HORIZONTAL":
+                    ai_dur = 1.05
+                    ai_move_dir = np.array([fx, fz], dtype=np.float32)
+                elif m_name == "HEAVY_HORIZONTAL":
+                    ai_dur = 1.38
+                    ai_move_dir = np.array([fx, fz], dtype=np.float32)
+                elif m_name == "BACKSTEP_ATTACK":
+                    ai_dur = 1.08
+                    ai_move_dir = np.array([fx, fz], dtype=np.float32)
+                elif m_name == "DODGE_LEFT":
+                    ai_dur = 0.56
+                    ai_move_dir = np.array([lx, lz], dtype=np.float32)
+                elif m_name == "DODGE_RIGHT":
+                    ai_dur = 0.56
+                    ai_move_dir = np.array([rx, rz], dtype=np.float32)
+                elif m_name == "DODGE_BACK":
+                    ai_dur = 0.54
+                    ai_move_dir = np.array([-fx, -fz], dtype=np.float32)
+                elif m_name == "ROLL":
+                    ai_dur = 0.62
+                    ai_move_dir = np.array([fx, fz], dtype=np.float32)
+                elif m_name == "ROLL_TO_SLASH":
+                    ai_dur = 1.32
+                    ai_move_dir = np.array([fx, fz], dtype=np.float32)
+
+            if not ai_inited:
+                ai_inited = True
+                ai_state = "APPROACH"
+                ai_timer = 0.0
+
+            if invuln_timer > 0.0:
+                invuln_timer = max(0.0, invuln_timer - dt_p)
+            if dodge_cd > 0.0:
+                dodge_cd = max(0.0, dodge_cd - dt_p)
+            if atk_cd > 0.0:
+                atk_cd = max(0.0, atk_cd - dt_p)
+            if cam_shake > 0.0:
+                cam_shake = max(0.0, cam_shake - dt_p * 3.5)
+            if stamina_delay > 0.0:
+                stamina_delay = max(0.0, stamina_delay - dt_p)
+            elif ai_state in ("APPROACH", "DISENGAGE"):
+                player_stamina = min(max_stamina, player_stamina + 38.0 * dt_p)
+            if player_hit_flash > 0.0:
+                player_hit_flash = max(0.0, player_hit_flash - dt_p)
+            strafe_timer += dt_p
+            if strafe_timer > 2.2:
+                strafe_timer = 0.0
+                strafe_sign = -strafe_sign
+
+            # Pick up nearby heart drops!
+            kept_hearts = []
+            for hd in heart_drops:
+                if np.hypot(hd["x"] - ai_px, hd["z"] - ai_pz) < 1.15:
+                    player_hp = min(max_hp, player_hp + 2)
+                elif t - hd["t0"] < 18.0:
+                    kept_hearts.append(hd)
+            heart_drops = kept_hearts
+
+            ai_timer += dt_p
+
+            # --- Multi-Enemy Personal-Space Repulsion Steering (prevents walking into any bystander) ---
+            all_hostiles = living + [s for s in stigs if s["state"] not in ("DYING", "DEAD")]
+            def compute_repulsion(px, pz, radius=3.1):
+                rx, rz = 0.0, 0.0
+                for h in all_hostiles:
+                    dx_h, dz_h = px - h["x"], pz - h["z"]
+                    dh = float(np.hypot(dx_h, dz_h)) + 1e-6
+                    if dh < radius:
+                        w = ((radius - dh) / radius) ** 1.6
+                        if dh < 2.2:
+                            w *= 2.2
+                        rx += (dx_h / dh) * w
+                        rz += (dz_h / dh) * w
+                return rx, rz
+
+            # --- Situational Crowd & Danger Assessment ---
+            nearby_mob = [h for h in all_hostiles if np.hypot(h["x"] - ai_px, h["z"] - ai_pz) < 6.2]
+            active_stigs = [s for s in stigs if s["state"] in ("CHARGE", "ROLL", "SLINKY") and np.hypot(s["x"] - ai_px, s["z"] - ai_pz) < 9.5]
+            mob_pressure = (len(nearby_mob) >= 2) or (len(active_stigs) > 0)
+
+            def is_safe_to_commit(cand):
+                # Never commit to a slow greatsword swing if a Stig is rolling/charging nearby
+                for s in stigs:
+                    if s is not cand and s["state"] in ("CHARGE", "ROLL") and np.hypot(s["x"] - ai_px, s["z"] - ai_pz) < 7.2:
+                        return False
+                # Check if any OTHER non-recovering enemy is close enough to punish our swing
+                for h in all_hostiles:
+                    if h is cand:
+                        continue
+                    if h["state"] in ("RECOVER", "FLINCH", "DYING", "DEAD"):
+                        continue
+                    d_me = float(np.hypot(h["x"] - ai_px, h["z"] - ai_pz))
+                    d_cand = float(np.hypot(h["x"] - cand["x"], h["z"] - cand["z"]))
+                    if d_me < 3.45 or d_cand < 2.85:
+                        return False
+                return True
+
+            # Prefer targeting a vulnerable (RECOVER / FLINCH) enemy if one is in striking range & safe!
+            if living:
+                vuln_cands = [
+                    e for e in living
+                    if e["state"] in ("RECOVER", "FLINCH")
+                    and np.hypot(e["x"] - ai_px, e["z"] - ai_pz) < 4.5
+                    and is_safe_to_commit(e)
+                ]
+                if vuln_cands:
+                    target_e = min(vuln_cands, key=lambda e: np.hypot(e["x"] - ai_px, e["z"] - ai_pz))
+
+            if ai_state in ("APPROACH", "DISENGAGE"):
+                nearest_hd = min(heart_drops, key=lambda h: np.hypot(h["x"] - ai_px, h["z"] - ai_pz)) if heart_drops else None
+                heart_range = 24.0 if player_hp <= 6 else 10.5
+                seeking_heart = (nearest_hd is not None and player_hp <= max_hp - 1 and np.hypot(nearest_hd["x"] - ai_px, nearest_hd["z"] - ai_pz) < heart_range)
+                if target_e is not None:
+                    dx_e, dz_e = target_e["x"] - ai_px, target_e["z"] - ai_pz
+                    dist_e = float(np.hypot(dx_e, dz_e)) + 1e-6
+                    ai_yaw = float(np.arctan2(dx_e, dz_e))
+
+                    # 1) Precision Threat Evaluation (Walk out of the way first; only dodge when walking won't clear it!)
+                    urgent_threats = []
+                    for e in living:
+                        de_t = float(np.hypot(e["x"] - ai_px, e["z"] - ai_pz))
+                        if (e["state"] == "LUNGE" and de_t < 2.85) or (e["state"] == "WINDUP" and e["timer"] > 0.26 and de_t < 2.95):
+                            urgent_threats.append(e)
+                    for s in stigs:
+                        ds_t = float(np.hypot(s["x"] - ai_px, s["z"] - ai_pz))
+                        if s["state"] == "ROLL" and ds_t < 4.00:
+                            rv_l = float(np.hypot(s["roll_vx"], s["roll_vz"])) + 1e-6
+                            dot_toward = ((ai_px - s["x"]) * s["roll_vx"] + (ai_pz - s["z"]) * s["roll_vz"]) / (ds_t * rv_l + 1e-6)
+                            if dot_toward > 0.55:
+                                urgent_threats.append(s)
+
+                    early_threats = [
+                        e for e in living
+                        if e["state"] in ("WINDUP", "COMBO_PAUSE", "LUNGE") and np.hypot(e["x"] - ai_px, e["z"] - ai_pz) < 4.7
+                    ] + [
+                        s for s in stigs
+                        if s["state"] in ("CHARGE", "ROLL") and np.hypot(s["x"] - ai_px, s["z"] - ai_pz) < 6.8
+                    ]
+                    any_imminent = len(early_threats) > 0
+                    close_enemies = [e for e in living if np.hypot(e["x"] - ai_px, e["z"] - ai_pz) < 2.5]
+                    recovering_stamina = (player_stamina < 42.0)
+                    safe_commit = is_safe_to_commit(target_e)
+                    rep_x, rep_z = compute_repulsion(ai_px, ai_pz, radius=3.2)
+
+                    if urgent_threats and dodge_cd <= 0.0 and player_stamina >= 24.0:
+                        te = min(urgent_threats, key=lambda x: np.hypot(x["x"] - ai_px, x["z"] - ai_pz))
+                        d_te = float(np.hypot(te["x"] - ai_px, te["z"] - ai_pz))
+                        dodge_cd = 0.45
+                        if te in stigs:
+                            rvx, rvz = te.get("roll_vx", dx_e), te.get("roll_vz", dz_e)
+                            r_len = float(np.hypot(rvx, rvz)) + 1e-6
+                            perp_l = (-rvz / r_len, rvx / r_len)
+                            fx_t, fz_t = np.sin(ai_yaw), np.cos(ai_yaw)
+                            lx_t, lz_t = -fz_t, fx_t
+                            d_move = "DODGE_LEFT" if (perp_l[0] * lx_t + perp_l[1] * lz_t) >= 0 else "DODGE_RIGHT"
+                            just_dodged_side = True
+                            start_ai_move(d_move)
+                        elif len(close_enemies) >= 2 or d_te < 1.90:
+                            just_dodged_side = False
+                            just_dodged_back = True
+                            start_ai_move("DODGE_BACK")
+                        else:
+                            fx_t, fz_t = np.sin(ai_yaw), np.cos(ai_yaw)
+                            lx_t, lz_t = -fz_t, fx_t
+                            other_e = [e for e in living if e is not te]
+                            if other_e:
+                                oe = min(other_e, key=lambda o: np.hypot(o["x"] - ai_px, o["z"] - ai_pz))
+                                dot_l = (oe["x"] - ai_px) * lx_t + (oe["z"] - ai_pz) * lz_t
+                                d_move = "DODGE_RIGHT" if dot_l > 0 else "DODGE_LEFT"
+                            else:
+                                d_move = "DODGE_LEFT" if strafe_sign > 0 else "DODGE_RIGHT"
+                            just_dodged_side = True
+                            start_ai_move(d_move)
+                    elif ai_state == "DISENGAGE":
+                        # Hit-and-run: cleanly step/circle OUT of danger zone after a strike while stamina recovers!
+                        just_dodged_side = False
+                        just_dodged_back = False
+                        # Move away from the centroid of nearby enemies + circle wide
+                        if nearby_mob:
+                            cx = float(np.mean([h["x"] for h in nearby_mob]))
+                            cz = float(np.mean([h["z"] for h in nearby_mob]))
+                        else:
+                            cx, cz = target_e["x"], target_e["z"]
+                        ax, az = ai_px - cx, ai_pz - cz
+                        ad = float(np.hypot(ax, az)) + 1e-6
+                        anx, anz = ax / ad, az / ad
+                        sx_d, sz_d = -anz * strafe_sign, anx * strafe_sign
+                        mvx = anx * 0.78 + sx_d * 0.62 + rep_x * 1.25
+                        mvz = anz * 0.78 + sz_d * 0.62 + rep_z * 1.25
+                        mvl = float(np.hypot(mvx, mvz)) + 1e-6
+                        ai_px += (mvx / mvl) * 3.55 * dt_p
+                        ai_pz += (mvz / mvl) * 3.55 * dt_p
+                        walk_phase = t * 7.8
+                        if ai_timer >= ai_dur and dist_e >= (3.55 if mob_pressure else 3.05):
+                            ai_state = "APPROACH"
+                            ai_timer = 0.0
+                        elif ai_timer >= ai_dur + 0.45:
+                            ai_state = "APPROACH"
+                            ai_timer = 0.0
+                    elif early_threats and not urgent_threats:
+                        # Walk/strafe out of the attack line naturally + respect personal space of all enemies!
+                        just_dodged_side = False
+                        just_dodged_back = False
+                        et = min(early_threats, key=lambda x: np.hypot(x["x"] - ai_px, x["z"] - ai_pz))
+                        ex_t, ez_t = et["x"] - ai_px, et["z"] - ai_pz
+                        ed_t = float(np.hypot(ex_t, ez_t)) + 1e-6
+                        nx_t, nz_t = ex_t / ed_t, ez_t / ed_t
+                        sx_t, sz_t = -nz_t * strafe_sign, nx_t * strafe_sign
+                        mvx = -nx_t * 0.45 + sx_t * 0.89 + rep_x * 1.20
+                        mvz = -nz_t * 0.45 + sz_t * 0.89 + rep_z * 1.20
+                        mvl = float(np.hypot(mvx, mvz)) + 1e-6
+                        ai_px += (mvx / mvl) * 3.5 * dt_p
+                        ai_pz += (mvz / mvl) * 3.5 * dt_p
+                        walk_phase = t * 8.2
+                    elif just_dodged_back and safe_commit and 2.00 <= dist_e <= 3.70 and not any_imminent and atk_cd <= 0.0 and player_stamina >= 30.0:
+                        just_dodged_back = False
+                        start_ai_move("BACKSTEP_ATTACK")
+                    elif just_dodged_side and safe_commit and 1.75 <= dist_e <= 3.05 and not any_imminent and atk_cd <= 0.0 and player_stamina >= 30.0:
+                        just_dodged_side = False
+                        start_ai_move(str(rng.choice(["LIGHT_HORIZONTAL", "LIGHT_VERTICAL"])))
+                    elif seeking_heart and not urgent_threats:
+                        just_dodged_side = False
+                        just_dodged_back = False
+                        hx, hz = nearest_hd["x"] - ai_px, nearest_hd["z"] - ai_pz
+                        hd_d = float(np.hypot(hx, hz)) + 1e-6
+                        mvx = (hx / hd_d) + rep_x * 1.15
+                        mvz = (hz / hd_d) + rep_z * 1.15
+                        mvl = float(np.hypot(mvx, mvz)) + 1e-6
+                        ai_yaw = float(np.arctan2(mvx, mvz))
+                        ai_px += (mvx / mvl) * 4.3 * dt_p
+                        ai_pz += (mvz / mvl) * 4.3 * dt_p
+                        walk_phase = t * 8.4
+                    elif not recovering_stamina and safe_commit and target_e["state"] in ("FLINCH", "RECOVER") and 1.75 <= dist_e <= 3.15 and not any_imminent and atk_cd <= 0.0 and player_stamina >= (34.0 if mob_pressure else 44.0):
+                        # Punish open enemy! Use fast Light strike in a mob, Heavy strike when isolated!
+                        just_dodged_side = False
+                        just_dodged_back = False
+                        if mob_pressure:
+                            start_ai_move(str(rng.choice(["LIGHT_VERTICAL", "LIGHT_HORIZONTAL"])))
+                        else:
+                            start_ai_move(str(rng.choice(["HEAVY_VERTICAL", "HEAVY_HORIZONTAL"])))
+                    elif not recovering_stamina and safe_commit and target_e["state"] in ("RECOVER", "FLINCH") and 3.45 <= dist_e <= 4.30 and not any_imminent and atk_cd <= 0.0 and player_stamina >= 46.0:
+                        # Gap-close punish on a recovering enemy!
+                        just_dodged_side = False
+                        just_dodged_back = False
+                        start_ai_move("ROLL_TO_SLASH")
+                    elif not mob_pressure and not recovering_stamina and safe_commit and 2.00 <= dist_e <= 3.00 and target_e["state"] == "CHASE" and target_e["timer"] < 0.45 and not any_imminent and atk_cd <= 0.0 and player_stamina >= 36.0:
+                        # ONLY play proactively when the coast is clear (1v1 duel, no mob pressure)!
+                        just_dodged_side = False
+                        just_dodged_back = False
+                        start_ai_move(str(rng.choice(["LIGHT_VERTICAL", "LIGHT_HORIZONTAL"])))
+                    else:
+                        # Calculated Reactive Footsies + Multi-Enemy Repulsion (never walk into enemies!)
+                        just_dodged_side = False
+                        just_dodged_back = False
+                        nx_e, nz_e = dx_e / dist_e, dz_e / dist_e
+                        sx_e, sz_e = -nz_e * strafe_sign, nx_e * strafe_sign
+                        if mob_pressure:
+                            # Cautious outer perimeter around the mob, waiting to bait an attack & punish
+                            ideal_min = 3.75 if recovering_stamina else 3.25
+                            ideal_max = 4.75 if recovering_stamina else 4.25
+                        else:
+                            # Composed 1v1 spacing just outside Crumbin lunge range
+                            ideal_min = 3.55 if recovering_stamina else 2.85
+                            ideal_max = 4.45 if recovering_stamina else 3.55
+                        if dist_e > ideal_max:
+                            mvx = nx_e * 0.72 + sx_e * 0.58 + rep_x * 1.45
+                            mvz = nz_e * 0.72 + sz_e * 0.58 + rep_z * 1.45
+                            spd = 3.35
+                        elif dist_e < ideal_min:
+                            # Back out crisply (faster than chasing Crumbin) + curve away from any bystanders!
+                            mvx = -nx_e * 0.68 + sx_e * 0.73 + rep_x * 1.55
+                            mvz = -nz_e * 0.68 + sz_e * 0.73 + rep_z * 1.55
+                            spd = 3.35
+                        else:
+                            # Composed circling while reading the enemy and letting stamina regenerate
+                            mvx = sx_e * 0.96 + rep_x * 1.50
+                            mvz = sz_e * 0.96 + rep_z * 1.50
+                            spd = 2.65
+                        mvl = float(np.hypot(mvx, mvz)) + 1e-6
+                        ai_px += (mvx / mvl) * spd * dt_p
+                        ai_pz += (mvz / mvl) * spd * dt_p
+                        walk_phase = t * 7.4
+                py_off = 0.62
+            else:
+                u_m = min(1.0, ai_timer / max(0.01, ai_dur))
+                py_off = 0.62
+                # Dark Souls Lock-On Windup Tracking: smoothly track target during windup so strikes are surgical!
+                if target_e is not None and ai_state in ("LIGHT_VERTICAL", "HEAVY_VERTICAL", "LIGHT_HORIZONTAL", "HEAVY_HORIZONTAL", "BACKSTEP_ATTACK") and u_m < 0.30:
+                    des_y = float(np.arctan2(target_e["x"] - ai_px, target_e["z"] - ai_pz))
+                    diff_y = (des_y - ai_yaw + np.pi) % (2.0 * np.pi) - np.pi
+                    ai_yaw += diff_y * 0.25
+                    ai_move_dir = np.array([np.sin(ai_yaw), np.cos(ai_yaw)], dtype=np.float32)
+                if ai_state in ("LIGHT_VERTICAL", "HEAVY_VERTICAL"):
+                    is_heavy = (ai_state == "HEAVY_VERTICAL")
+                    w_end = 0.45 if is_heavy else 0.37
+                    s_end = 0.61 if is_heavy else 0.53
+                    foot_lunge = True
+                    if u_m < w_end:
+                        # Deep, grounded Dark Souls counter-weight coil (hips crouch, torso arches back & twists!)
+                        cu_n = (u_m / w_end) ** 0.80
+                        lunge_d = -0.22 * cu_n
+                        sword_swing_ang = -2.10 * cu_n
+                        torso_lean = -0.44 * cu_n
+                        torso_twist = 0.34 * cu_n
+                        rag_roll = -0.14 * cu_n
+                        leg_l_ang, leg_r_ang = 0.32 * cu_n, -0.38 * cu_n
+                        knee_l_ang, knee_r_ang = 0.22 + 0.45 * cu_n, 0.22 + 0.60 * cu_n
+                        elbow_r_ang = 0.42 + 0.48 * cu_n
+                        py_off = 0.62 - 0.10 * cu_n
+                    elif u_m < s_end:
+                        # Heavy start -> violent accelerating overhead slam into the dirt!
+                        sw_u = (u_m - w_end) / (s_end - w_end)
+                        accel = sw_u ** 4.5
+                        lunge_d = -0.22 + (1.0 - (1.0 - sw_u) ** 2.6) * (1.05 if is_heavy else 0.86)
+                        sword_swing_ang = -2.10 + accel * 4.32
+                        torso_lean = -0.44 + accel * 1.28   # deep forward slam (+0.84)!
+                        torso_twist = 0.34 - accel * 0.62
+                        rag_roll = -0.14 + accel * 0.24
+                        leg_l_ang, leg_r_ang = 0.32 + sw_u * 0.62, -0.38 - sw_u * 0.74
+                        knee_l_ang, knee_r_ang = 0.67 - sw_u * 0.28, 0.82 + sw_u * 0.48
+                        elbow_r_ang = 0.90 - accel * 0.80
+                        py_off = 0.52 - accel * 0.12
+                        show_slash = True
+                        if sw_u > 0.70:
+                            ground_slam_dust = True
+                            cam_shake = max(cam_shake, 0.18 if is_heavy else 0.11)
+                    else:
+                        # Heavy ground-impact hold, then heaving the massive blade back up!
+                        rec_u = (u_m - s_end) / (1.0 - s_end)
+                        lunge_d = (0.83 if is_heavy else 0.64) - rec_u * 0.24
+                        hold_g = max(0.0, 1.0 - max(0.0, rec_u - 0.22) / 0.78)
+                        sword_swing_ang = 2.22 * hold_g
+                        torso_lean = 0.84 * hold_g
+                        torso_twist = -0.28 * hold_g
+                        rag_roll = 0.10 * hold_g
+                        leg_l_ang, leg_r_ang = 0.94 * hold_g, -1.12 * hold_g
+                        knee_l_ang, knee_r_ang = 0.22 + 0.22 * hold_g, 0.22 + 1.08 * hold_g
+                        elbow_r_ang = 0.42 - 0.32 * hold_g
+                        py_off = 0.62 - 0.20 * hold_g
+                        if rec_u < 0.14:
+                            ground_slam_dust = True
+                    ai_px = float(ai_start_pos[0] + ai_move_dir[0] * lunge_d)
+                    ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * lunge_d)
+                elif ai_state in ("LIGHT_HORIZONTAL", "HEAVY_HORIZONTAL"):
+                    is_heavy = (ai_state == "HEAVY_HORIZONTAL")
+                    w_end = 0.43 if is_heavy else 0.35
+                    s_end = 0.61 if is_heavy else 0.53
+                    foot_lunge = True
+                    if u_m < w_end:
+                        # Full-body coil to the right, torso pitched & banked!
+                        cu_h = (u_m / w_end) ** 0.80
+                        step_d = -0.06 * cu_h
+                        sword_yaw_ang = (-2.25 if is_heavy else -1.95) * cu_h
+                        sword_swing_ang = 0.68
+                        sword_roll_ang = 1.48
+                        torso_twist = -1.02 * cu_h
+                        torso_lean = 0.36 * cu_h
+                        rag_roll = 0.24 * cu_h
+                        leg_l_ang, leg_r_ang = 0.50 * cu_h, -0.48 * cu_h
+                        knee_l_ang, knee_r_ang = 0.22 + 0.35 * cu_h, 0.22 + 0.62 * cu_h
+                        elbow_r_ang = 0.42 + 0.45 * cu_h
+                        py_off = 0.62 - 0.10 * cu_h
+                    elif u_m < s_end:
+                        # Full-body rotational whip sweeping the blade around her & dragging the tip in the dirt!
+                        sw_u = (u_m - w_end) / (s_end - w_end)
+                        accel = sw_u ** 4.4
+                        step_d = -0.06 + sw_u * (0.88 if is_heavy else 0.68)
+                        sword_yaw_ang = (-2.25 + accel * 4.65) if is_heavy else (-1.95 + accel * 4.05)
+                        sword_swing_ang = 0.68 + sw_u * 0.92
+                        sword_roll_ang = 1.48 - sw_u * 0.38
+                        torso_twist = -1.02 + accel * 2.24
+                        torso_lean = 0.36 + sw_u * 0.34
+                        rag_roll = 0.24 - sw_u * 0.52
+                        leg_l_ang, leg_r_ang = 0.50 + sw_u * 0.40, -0.48 - sw_u * 0.54
+                        knee_l_ang, knee_r_ang = 0.57 - sw_u * 0.20, 0.84 + sw_u * 0.42
+                        elbow_r_ang = 0.87 - accel * 0.75
+                        py_off = 0.52 - sw_u * 0.08
+                        show_slash = True
+                        if sw_u > 0.55:
+                            ground_slam_dust = True
+                            cam_shake = max(cam_shake, 0.14 if is_heavy else 0.09)
+                    else:
+                        rec_u = (u_m - s_end) / (1.0 - s_end)
+                        hold_g = max(0.0, 1.0 - max(0.0, rec_u - 0.20) / 0.80)
+                        step_d = (0.82 if is_heavy else 0.62) * (1.0 - rec_u * 0.20)
+                        sword_yaw_ang = (2.40 if is_heavy else 2.10) * hold_g
+                        sword_swing_ang = 1.60 * hold_g
+                        sword_roll_ang = 1.10 * hold_g
+                        torso_twist = 1.22 * hold_g
+                        torso_lean = 0.70 * hold_g
+                        rag_roll = -0.28 * hold_g
+                        leg_l_ang, leg_r_ang = 0.90 * hold_g, -1.02 * hold_g
+                        knee_l_ang, knee_r_ang = 0.22 + 0.18 * hold_g, 0.22 + 1.04 * hold_g
+                        elbow_r_ang = 0.42 - 0.30 * hold_g
+                        py_off = 0.62 - 0.18 * hold_g
+                        if rec_u < 0.12:
+                            ground_slam_dust = True
+                    ai_px = float(ai_start_pos[0] + ai_move_dir[0] * step_d)
+                    ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * step_d)
+                elif ai_state == "BACKSTEP_ATTACK":
+                    sword_roll_ang = 0.35
+                    foot_lunge = True
+                    if u_m < 0.32:
+                        cu_p = (u_m / 0.32) ** 0.85
+                        step_d = -0.18 * cu_p
+                        sword_swing_ang = 0.44
+                        sword_yaw_ang = -0.36 * cu_p
+                        sword_thrust_z = -0.14 * cu_p
+                        torso_lean = 0.16 * cu_p
+                        torso_twist = -0.58 * cu_p
+                        rag_roll = 0.14 * cu_p
+                        leg_l_ang, leg_r_ang = 0.34 * cu_p, -0.44 * cu_p
+                        knee_l_ang, knee_r_ang = 0.22 + 0.52 * cu_p, 0.22 + 0.65 * cu_p
+                        elbow_r_ang = 0.42 + 0.62 * cu_p
+                        py_off = 0.62 - 0.10 * cu_p
+                    elif u_m < 0.54:
+                        sw_u = (u_m - 0.32) / 0.22
+                        accel = sw_u ** 4.0
+                        step_d = -0.18 + accel * 1.38
+                        sword_swing_ang = 0.56
+                        sword_yaw_ang = -0.36 + accel * 0.36
+                        sword_thrust_z = -0.14 + accel * 0.52
+                        torso_lean = 0.16 + accel * 0.62
+                        torso_twist = -0.58 + accel * 0.94
+                        rag_roll = 0.14 - accel * 0.28
+                        leg_l_ang, leg_r_ang = 0.34 + sw_u * 0.62, -0.44 - sw_u * 0.70
+                        knee_l_ang, knee_r_ang = 0.74 - sw_u * 0.35, 0.87 + sw_u * 0.45
+                        elbow_r_ang = 1.04 - accel * 0.96
+                        py_off = 0.52 - accel * 0.10
+                        show_slash = True
+                    else:
+                        rec_u = (u_m - 0.54) / 0.46
+                        hold_g = max(0.0, 1.0 - max(0.0, rec_u - 0.14) / 0.86)
+                        step_d = 1.20 * (1.0 - rec_u * 0.26)
+                        sword_swing_ang = 0.56 * hold_g
+                        sword_thrust_z = 0.38 * hold_g
+                        torso_lean = 0.78 * hold_g
+                        torso_twist = 0.36 * hold_g
+                        rag_roll = -0.14 * hold_g
+                        leg_l_ang, leg_r_ang = 0.96 * hold_g, -1.14 * hold_g
+                        knee_l_ang, knee_r_ang = 0.22 + 0.20 * hold_g, 0.22 + 1.10 * hold_g
+                        elbow_r_ang = 0.42 - 0.34 * hold_g
+                        py_off = 0.62 - 0.20 * hold_g
+                    ai_px = float(ai_start_pos[0] + ai_move_dir[0] * step_d)
+                    ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * step_d)
+                elif ai_state in ("DODGE_LEFT", "DODGE_RIGHT"):
+                    # Athletic 3-Phase Side-Hop: Coil push-off knee -> Explode leg straight -> Land & absorb on lead knee!
+                    is_left = (ai_state == "DODGE_LEFT")
+                    sgn = 1.0 if is_left else -1.0  # +1 for left (+X_left), -1 for right
+                    foot_lunge = True
+                    elbow_r_ang = 0.58
+                    if u_m < 0.24:
+                        # Phase 1: Coil on push-off leg (right leg for dodge left, left leg for dodge right)
+                        cu_d = u_m / 0.24
+                        lat_d = -0.14 * cu_d
+                        py_off = 0.62 - 0.12 * cu_d
+                        torso_lean = 0.20 * cu_d
+                        rag_roll = -sgn * 0.08 * cu_d
+                        if is_left:
+                            # Load right leg (deep knee bend), left leg light & ready
+                            leg_r_ang, knee_r_ang, leg_r_roll = -0.52 * cu_d, 0.22 + 0.98 * cu_d, -0.18 * cu_d
+                            leg_l_ang, knee_l_ang, leg_l_roll = -0.18 * cu_d, 0.22 + 0.25 * cu_d, 0.14 * cu_d
+                        else:
+                            leg_l_ang, knee_l_ang, leg_l_roll = -0.52 * cu_d, 0.22 + 0.98 * cu_d, 0.18 * cu_d
+                            leg_r_ang, knee_r_ang, leg_r_roll = -0.18 * cu_d, 0.22 + 0.25 * cu_d, -0.14 * cu_d
+                    elif u_m < 0.72:
+                        # Phase 2: Push-off leg explodes STRAIGHT, launching her sideways; torso stays upright!
+                        hu_d = (u_m - 0.24) / 0.48
+                        burst = 1.0 - (1.0 - hu_d) ** 2.6
+                        lat_d = -0.14 + 2.18 * burst
+                        hop_arc = np.sin(hu_d * np.pi)
+                        py_off = 0.54 + hop_arc * 0.22
+                        torso_lean = 0.20 + 0.06 * hop_arc
+                        rag_roll = sgn * 0.12 * hop_arc  # subtle natural athletic counter-balance (NOT 45 deg!)
+                        torso_twist = -sgn * 0.16 * hop_arc
+                        if is_left:
+                            # Right leg explodes straight behind; left leg reaches out to land
+                            leg_r_ang, knee_r_ang, leg_r_roll = 0.10, 0.08, -0.34 * hop_arc
+                            leg_l_ang, knee_l_ang, leg_l_roll = -0.28 * hop_arc, 0.38, 0.24 * hop_arc
+                        else:
+                            leg_l_ang, knee_l_ang, leg_l_roll = 0.10, 0.08, 0.34 * hop_arc
+                            leg_r_ang, knee_r_ang, leg_r_roll = -0.28 * hop_arc, 0.38, -0.24 * hop_arc
+                    else:
+                        # Phase 3: Land & absorb momentum on lead knee!
+                        lu_d = (u_m - 0.72) / 0.28
+                        absorb = np.sin(lu_d * np.pi)
+                        lat_d = 2.04 + 0.21 * lu_d
+                        py_off = 0.62 - 0.11 * absorb
+                        torso_lean = 0.20 * (1.0 - lu_d) + 0.10 * absorb
+                        rag_roll = sgn * 0.08 * absorb
+                        if is_left:
+                            # Left knee bends to catch landing; right leg trails in cleanly
+                            leg_l_ang, knee_l_ang, leg_l_roll = -0.46 * absorb, 0.22 + 0.88 * absorb, 0.16 * (1.0 - lu_d)
+                            leg_r_ang, knee_r_ang, leg_r_roll = -0.15 * absorb, 0.22 + 0.30 * absorb, -0.10 * (1.0 - lu_d)
+                        else:
+                            leg_r_ang, knee_r_ang, leg_r_roll = -0.46 * absorb, 0.22 + 0.88 * absorb, -0.16 * (1.0 - lu_d)
+                            leg_l_ang, knee_l_ang, leg_l_roll = -0.15 * absorb, 0.22 + 0.30 * absorb, 0.10 * (1.0 - lu_d)
+                    ai_px = float(ai_start_pos[0] + ai_move_dir[0] * lat_d)
+                    ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * lat_d)
+                elif ai_state == "FLINCH":
+                    f_ease = 1.0 - (1.0 - u_m) ** 2.2
+                    ai_px = float(ai_start_pos[0] + ai_move_dir[0] * 1.15 * f_ease)
+                    ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * 1.15 * f_ease)
+                    py_off = 0.62 + np.sin(u_m * np.pi) * 0.12
+                    torso_lean = -np.sin(u_m * np.pi) * 0.52
+                    rag_roll = np.sin(u_m * np.pi) * 0.28
+                    rag_flail = -np.sin(u_m * np.pi) * 0.85
+                elif ai_state == "DODGE_BACK":
+                    # Classic OoT backward jump-hop (snappy low arc, no backflip!)
+                    b_ease = 1.0 - (1.0 - u_m) ** 2.6
+                    ai_px = float(ai_start_pos[0] + ai_move_dir[0] * 2.15 * b_ease)
+                    ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * 2.15 * b_ease)
+                    py_off = 0.50 + np.sin(u_m * np.pi) * 0.34
+                    torso_lean = 0.16 * np.sin(u_m * np.pi)
+                    foot_lunge = True
+                    hop_k = np.sin(u_m * np.pi)
+                    leg_l_ang = -0.55 * hop_k
+                    leg_r_ang = -0.35 * hop_k
+                    knee_l_ang = 0.22 + 1.05 * hop_k
+                    knee_r_ang = 0.22 + 0.95 * hop_k
+                    elbow_r_ang = 0.68
+                elif ai_state == "ROLL":
+                    is_rolling = True
+                    r_ease = 1.0 - (1.0 - u_m) ** 2.2
+                    ai_px = float(ai_start_pos[0] + ai_move_dir[0] * 2.35 * r_ease)
+                    ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * 2.35 * r_ease)
+                    py_off = 0.42 + np.sin(u_m * np.pi) * 0.34
+                    rag_pitch = u_m * 2.0 * np.pi
+                    rag_flail = 0.95
+                elif ai_state == "ROLL_TO_SLASH":
+                    if u_m < 0.42:
+                        is_rolling = True
+                        ru = u_m / 0.42
+                        r_ease = 1.0 - (1.0 - ru) ** 2.3
+                        ai_px = float(ai_start_pos[0] + ai_move_dir[0] * 2.15 * r_ease)
+                        ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * 2.15 * r_ease)
+                        py_off = 0.42 + np.sin(ru * np.pi) * 0.34
+                        rag_pitch = ru * 2.0 * np.pi
+                        rag_flail = 0.95
+                    else:
+                        hu = (u_m - 0.42) / 0.58
+                        sword_roll_ang = 1.45
+                        foot_lunge = True
+                        base_d = 2.15
+                        if hu < 0.15:
+                            cu_h = hu / 0.15
+                            step_d = base_d + 0.08 * cu_h
+                            sword_yaw_ang = -1.75 * cu_h
+                            sword_swing_ang = 0.55
+                            torso_twist = -0.48 * cu_h
+                            torso_lean = 0.22
+                            leg_l_ang, leg_r_ang = 0.42, -0.35
+                        elif hu < 0.34:
+                            sw_u = (hu - 0.15) / 0.19
+                            step_d = base_d + 0.08 + sw_u * 0.45
+                            sword_yaw_ang = -1.85 + (sw_u ** 3.4) * 3.75
+                            sword_swing_ang = 0.55
+                            torso_twist = -0.48 + sw_u * 1.18
+                            torso_lean = 0.28
+                            leg_l_ang, leg_r_ang = 0.42 + sw_u * 0.30, -0.35 - sw_u * 0.38
+                            show_slash = True
+                            if sw_u > 0.55:
+                                ground_slam_dust = True
+                        else:
+                            rec_u = (hu - 0.34) / 0.66
+                            step_d = base_d + 0.53 * (1.0 - rec_u * 0.3)
+                            sword_yaw_ang = 1.80 * (1.0 - rec_u * 0.5)
+                            sword_swing_ang = 0.55 * (1.0 - rec_u * 0.5)
+                            torso_twist = 0.70 * (1.0 - rec_u)
+                            torso_lean = 0.28 * (1.0 - rec_u)
+                            leg_l_ang, leg_r_ang = 0.72 * (1.0 - rec_u), -0.73 * (1.0 - rec_u)
+                        ai_px = float(ai_start_pos[0] + ai_move_dir[0] * step_d)
+                        ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * step_d)
+                        py_off = 0.45 + np.clip(hu * 2.5, 0.0, 1.0) * 0.07
+
+                # Hit detection during active slash (Weapon Damage + Poise System!)
+                if show_slash and not ai_hit_done:
+                    is_hvy_atk = ai_state in ("HEAVY_VERTICAL", "HEAVY_HORIZONTAL", "ROLL_TO_SLASH")
+                    atk_dmg = equipped_weapon["heavy_dmg"] if is_hvy_atk else equipped_weapon["light_dmg"]
+                    atk_poise = equipped_weapon["heavy_poise_dmg"] if is_hvy_atk else equipped_weapon["light_poise_dmg"]
+                    atk_reach = equipped_weapon["poke_reach"] if ai_state == "BACKSTEP_ATTACK" else equipped_weapon["reach"]
+                    for s in stigs:
+                        if s["state"] not in ("DYING", "DEAD") and np.hypot(s["x"] - ai_px, s["z"] - ai_pz) < (atk_reach + 0.15):
+                            s["hp"] -= atk_dmg
+                            s["poise"] -= atk_poise
+                            s["emissive"] = 0.95
+                            ai_hit_done = True
+                            cam_shake = max(cam_shake, 0.16 if is_hvy_atk else 0.09)
+                            for _ in range(7):
+                                blood_puffs.append({
+                                    "pos": np.array([s["x"] + float(rng.uniform(-0.25, 0.25)), s["y"] + 0.7, s["z"] + float(rng.uniform(-0.25, 0.25))], dtype=np.float32),
+                                    "vel": np.array([float(rng.uniform(-1.5, 1.5)), float(rng.uniform(0.8, 2.2)), float(rng.uniform(-1.5, 1.5))], dtype=np.float32),
+                                    "age": 0.0, "life": 0.48,
+                                })
+                            if s["hp"] <= 0:
+                                s["state"] = "DYING"
+                                s["timer"] = 0.0
+                            elif s["poise"] <= 0.0:
+                                s["state"] = "FLINCH"
+                                s["timer"] = 0.0
+                                s["dur"] = 0.50
+                            break
+                if show_slash and not ai_hit_done:
+                    is_hvy_atk = ai_state in ("HEAVY_VERTICAL", "HEAVY_HORIZONTAL", "ROLL_TO_SLASH")
+                    atk_dmg = equipped_weapon["heavy_dmg"] if is_hvy_atk else equipped_weapon["light_dmg"]
+                    atk_poise = equipped_weapon["heavy_poise_dmg"] if is_hvy_atk else equipped_weapon["light_poise_dmg"]
+                    atk_reach = equipped_weapon["poke_reach"] if ai_state == "BACKSTEP_ATTACK" else equipped_weapon["reach"]
+                    for e in living:
+                        if np.hypot(e["x"] - ai_px, e["z"] - ai_pz) < atk_reach:
+                            e["hp"] -= atk_dmg
+                            e["poise"] -= atk_poise
+                            e["emissive"] = 0.9
+                            ai_hit_done = True
+                            cam_shake = max(cam_shake, 0.16 if is_hvy_atk else 0.09)
+                            for _ in range(7):
+                                blood_puffs.append({
+                                    "pos": np.array([e["x"] + float(rng.uniform(-0.25, 0.25)), e["y"] + 0.2, e["z"] + float(rng.uniform(-0.25, 0.25))], dtype=np.float32),
+                                    "vel": np.array([float(rng.uniform(-1.5, 1.5)), float(rng.uniform(0.8, 2.2)), float(rng.uniform(-1.5, 1.5))], dtype=np.float32),
+                                    "age": 0.0, "life": 0.48,
+                                })
+                            if e["hp"] <= 0:
+                                e["state"] = "DYING"
+                                e["timer"] = 0.0
+                                e["flinch_pitch"] = 0.0
+                                e["flinch_roll"] = 0.0
+                            elif e["poise"] <= 0.0:
+                                e["state"] = "FLINCH"
+                                e["timer"] = 0.0
+                                e["dur"] = 0.44
+                                kx, kz = e["x"] - ai_px, e["z"] - ai_pz
+                                kd = float(np.hypot(kx, kz)) + 1e-6
+                                e["knock_vx"] = (kx / kd) * 5.2
+                                e["knock_vz"] = (kz / kd) * 5.2
+                            break
+
+                # Transition to next AI move when current move completes
+                if ai_timer >= ai_dur:
+                    was_atk = ai_state in ("LIGHT_VERTICAL", "HEAVY_VERTICAL", "LIGHT_HORIZONTAL", "HEAVY_HORIZONTAL", "BACKSTEP_ATTACK", "ROLL_TO_SLASH")
+                    if was_atk:
+                        atk_cd = 0.35
+                    if move_idx < len(scripted_opening):
+                        start_ai_move(scripted_opening[move_idx])
+                        move_idx += 1
+                    elif was_atk:
+                        # Hit-and-run: cleanly disengage back to perimeter after every strike!
+                        ai_state = "DISENGAGE"
+                        ai_timer = 0.0
+                        ai_dur = 0.72 if mob_pressure else 0.42
+                    else:
+                        ai_state = "APPROACH"
+                        ai_timer = 0.0
+
+            # --- Full Collision Detection & Resolution ---
+            # 1) Enemy <-> Enemy separation
+            for idx_a in range(len(enemies)):
+                ea = enemies[idx_a]
+                if ea["state"] in ("DYING", "DEAD"):
+                    continue
+                for idx_b in range(idx_a + 1, len(enemies)):
+                    eb = enemies[idx_b]
+                    if eb["state"] in ("DYING", "DEAD"):
+                        continue
+                    dx_ab, dz_ab = eb["x"] - ea["x"], eb["z"] - ea["z"]
+                    d_ab = float(np.hypot(dx_ab, dz_ab))
+                    min_ee = 1.42
+                    if 1e-5 < d_ab < min_ee:
+                        push = 0.5 * (min_ee - d_ab) / d_ab
+                        ea["x"] -= dx_ab * push
+                        ea["z"] -= dz_ab * push
+                        eb["x"] += dx_ab * push
+                        eb["z"] += dz_ab * push
+
+            # 2) Player <-> Living Enemy separation (prevents clipping during slashes/rolls/lunges!)
+            for e in enemies:
+                if e["state"] in ("DYING", "DEAD"):
+                    continue
+                dx_pe, dz_pe = ai_px - e["x"], ai_pz - e["z"]
+                d_pe = float(np.hypot(dx_pe, dz_pe))
+                min_pe = 1.36
+                if d_pe < min_pe:
+                    if d_pe < 1e-5:
+                        dx_pe, dz_pe, d_pe = 1.0, 0.0, 1.0
+                    overlap = min_pe - d_pe
+                    nx_pe, nz_pe = dx_pe / d_pe, dz_pe / d_pe
+                    # Push 60% player, 40% enemy & keep ai_start_pos synced so ease curves dont snap back!
+                    cx_p, cz_p = nx_pe * overlap * 0.60, nz_pe * overlap * 0.60
+                    ai_px += cx_p
+                    ai_pz += cz_p
+                    ai_start_pos[0] += cx_p
+                    ai_start_pos[1] += cz_p
+                    e["x"] -= nx_pe * overlap * 0.40
+                    e["z"] -= nz_pe * overlap * 0.40
+
+            # 3) Tree trunk collision for Player & Enemies
+            old_px_t, old_pz_t = ai_px, ai_pz
+            ai_px, ai_pz = push_out_of_trees(ai_px, ai_pz, radius=0.52)
+            ai_start_pos[0] += (ai_px - old_px_t)
+            ai_start_pos[1] += (ai_pz - old_pz_t)
+            for e in enemies:
+                if e["state"] not in ("DYING", "DEAD"):
+                    e["x"], e["z"] = push_out_of_trees(e["x"], e["z"], radius=0.68)
+
+            px, pz, yaw = ai_px, ai_pz, ai_yaw
+            py = terrain_h(px, pz) + py_off
+            navi_pos = (px + 0.62 + np.sin(t * 3.1) * 0.12, py + 1.08 + np.sin(t * 4.5) * 0.14, pz + 0.15)
+            cam_ang = 0.62 + 0.22 * np.sin((t - 10.4) * 0.28)
+            des_eye = np.array([px - np.sin(cam_ang) * 4.6, py + 1.95, pz + np.cos(cam_ang) * 4.6], dtype=np.float32)
+            des_tgt = np.array([px, py + 0.65, pz], dtype=np.float32)
+
+        # Smooth camera interpolation
+        if i == 0:
+            cam_eye_s[:] = des_eye
+            cam_tgt_s[:] = des_tgt
+        else:
+            cam_eye_s += (des_eye - cam_eye_s) * 0.10
+            cam_tgt_s += (des_tgt - cam_tgt_s) * 0.12
+        sh_x = np.sin(t * 75.0) * cam_shake * 0.16 if cam_shake > 0.0 else 0.0
+        sh_y = np.cos(t * 92.0) * cam_shake * 0.14 if cam_shake > 0.0 else 0.0
+        eye = (float(cam_eye_s[0] + sh_x), float(cam_eye_s[1] + sh_y), float(cam_eye_s[2]))
+        target = (float(cam_tgt_s[0] + sh_x * 0.5), float(cam_tgt_s[1] + sh_y * 0.5), float(cam_tgt_s[2]))
+        view = mat4_look_at(eye, target)
+
+        fog_col = (0.14, 0.09, 0.18) if pz > -14.0 else (0.24, 0.17, 0.28)
+        fbo.clear(fog_col[0], fog_col[1], fog_col[2], 1.0)
+        prog["u_cam_pos"].write(np.array(eye, dtype=np.float32).tobytes())
+        prog["u_fog_col"].write(np.array(fog_col, dtype=np.float32).tobytes())
+        prog["u_fog_density"].value = 0.055 if pz > -14.0 else 0.036
+
+        # Surreal disappearing hallway fade (vanishes between t=9.0 and t=11.2!)
+        hall_fade = 0.0 if SKIP_INTRO else (1.0 if t < 10.65 else 0.0)
+
+        lantern_wpos = (px - np.cos(yaw) * 0.20, py + 0.34, pz + np.sin(yaw) * 0.20)
+        lights = list(torch_positions) + [navi_pos, lantern_wpos]
+        light_cols = []
+        for idx_l in range(6):
+            flick = (0.85 + 0.25 * np.sin(t * 17.0 + idx_l * 2.3)) * hall_fade
+            light_cols.append((1.45 * flick, 0.72 * flick, 0.55 * flick))
+        light_cols.append((1.35, 0.52, 0.95))
+        l_flick = 0.90 + 0.12 * np.sin(t * 14.0)
+        light_cols.append((1.45 * l_flick, 0.92 * l_flick, 0.45 * l_flick) if show_player else (0.0, 0.0, 0.0))
+        prog["u_lights"].write(np.array(lights, dtype=np.float32).tobytes())
+        prog["u_light_cols"].write(np.array(light_cols, dtype=np.float32).tobytes())
+
+        # 1. Infinite Chunked Rolling Hills + Pink-Water Ponds
+        cur_cx = int(np.floor(px / 16.0))
+        cur_cz = int(np.floor(pz / 16.0))
+        for dcx in range(-3, 4):
+            for dcz in range(-3, 4):
+                key = (cur_cx + dcx, cur_cz + dcz)
+                if key not in terrain_chunks:
+                    terrain_chunks[key] = upload_mesh(build_terrain_chunk(key[0], key[1]))
+                draw(terrain_chunks[key], mat4_identity(), tex_forest)
+
+        # Draw small pink-water ponds in nearby pond cells
+        p_cx = int(np.floor(px / POND_CELL))
+        p_cz = int(np.floor(pz / POND_CELL))
+        for dcx in range(-2, 3):
+            for dcz in range(-2, 3):
+                pkey = (p_cx + dcx, p_cz + dcz)
+                pond = get_pond_in_cell(pkey[0], pkey[1])
+                if pond is not None:
+                    if pkey not in water_discs:
+                        water_discs[pkey] = upload_mesh(make_water_disc(pond[0], pond[1], pond[2] + 0.45, pond[3]))
+                    w_bob = np.sin(t * 2.4 + pkey[0]) * 0.025
+                    draw(water_discs[pkey], mat4_translate(0, w_bob, 0), tex_water, emissive=0.32, alpha=0.82)
+
+        # 2. Surreal Disappearing Hallway (sinks & shrinks into nothing as Teehee walks away!)
+        if hall_fade > 0.01:
+            sink_y = -(1.0 - hall_fade) * 4.0
+            h_xf = mat4_translate(0, sink_y, 0) @ mat4_scale(1.0, hall_fade, hall_fade)
+            draw(hall_floor, h_xf @ mat4_translate(0, -0.09, -6.0), tex_brick, alpha=hall_fade)
+            draw(hall_ceil, h_xf @ mat4_translate(0, 3.7, -6.0), tex_brick, alpha=hall_fade)
+            draw(hall_wall_l, h_xf @ mat4_translate(-2.35, 1.8, -6.0), tex_brick, alpha=hall_fade)
+            draw(hall_wall_r, h_xf @ mat4_translate(2.35, 1.8, -6.0), tex_brick, alpha=hall_fade)
+            draw(arch_top, h_xf @ mat4_translate(0, 3.25, -14.0), tex_brick, alpha=hall_fade)
+            for idx_t, (tx, ty, tz) in enumerate(torch_positions):
+                sign = 1.0 if tx < 0 else -1.0
+                draw(sconce_mesh, h_xf @ mat4_translate(tx + sign * 0.1, ty - 0.2, tz), alpha=hall_fade)
+                sc = (0.85 + 0.25 * np.sin(t * 19.0 + idx_t * 1.7)) * hall_fade
+                draw(flame_mesh, h_xf @ mat4_translate(tx + sign * 0.1, ty + 0.12, tz) @ mat4_scale(sc, sc * 1.3, sc), emissive=0.95, alpha=hall_fade)
+
+        # 3. Infinite Procedural Shadow Forest Trees (no pillars!)
+        t_cx = int(np.floor(px / TREE_CELL))
+        t_cz = int(np.floor(pz / TREE_CELL))
+        for dtx in range(-5, 6):
+            for dtz in range(-5, 6):
+                gx, gz = t_cx + dtx, t_cz + dtz
+                tr = get_tree_in_cell(gx, gz)
+                if tr is None:
+                    continue
+                tx, tz, sc_t, rot_t = tr
+                ty = terrain_h(tx, tz) - 0.15
+                tr_mat = mat4_translate(tx, ty, tz) @ mat4_rot_y(rot_t) @ mat4_scale(sc_t, sc_t, sc_t)
+                draw(trunk_mesh, tr_mat)
+                for ox, oy, oz, is_b in [
+                    (0.0, 3.8, 0.0, False), (-0.9, 3.3, 0.4, True), (0.9, 3.4, -0.3, True),
+                    (0.2, 3.3, 0.9, False), (-0.3, 3.4, -0.9, True), (0.0, 4.4, 0.1, True),
+                ]:
+                    draw(leaf_puff_b if is_b else leaf_puff_a, tr_mat @ mat4_translate(ox, oy, oz))
+
+        # 4. Enemies (Spawning & Attacking Pastel-Purple Unicorns!)
+        for e in enemies:
+            ex, ey, ez = e["x"], e["y"], e["z"]
+            gh_e = terrain_h(ex, ez)
+            if e["state"] == "SPAWN":
+                draw(spawn_ring, mat4_translate(ex, gh_e + 0.05, ez) @ mat4_rot_y(t * 5.0), emissive=0.85, alpha=0.8)
+            else:
+                draw(shadow_mesh, mat4_translate(ex, gh_e + 0.03, ez) @ mat4_scale(1.6, 1.0, 2.0))
+            u_root = (
+                mat4_translate(ex, ey, ez)
+                @ mat4_rot_y(e["yaw"])
+                @ mat4_rot_z(e["death_roll"] + e.get("flinch_roll", 0.0))
+                @ mat4_rot_x((np.cos(t * 3.8) * 0.12 if e["state"] != "DYING" else 0.0) + e.get("flinch_pitch", 0.0) + e.get("attack_pitch", 0.0))
+            )
+            em = e["emissive"]
+            draw(uni_upper_body, u_root, emissive=em)
+            draw(uni_blue_bottom, u_root, emissive=em)
+            draw(uni_neck, u_root @ mat4_translate(0, 0.24, 0.24) @ mat4_rot_x(0.22 + e.get("head_pitch", 0.0) * 0.5), emissive=em)
+            h_u_root = u_root @ mat4_translate(0, 0.45, 0.34) @ mat4_rot_x(0.12 + e.get("head_pitch", 0.0))
+            draw(uni_head, h_u_root, emissive=em)
+            draw(uni_horn, h_u_root @ mat4_translate(0, 0.18, 0.10) @ mat4_rot_x(0.35), emissive=0.45 + em)
+            draw(uni_eye_spooky, h_u_root @ mat4_translate(-0.13, 0.04, 0.21), emissive=0.95)
+            draw(uni_eye_spooky, h_u_root @ mat4_translate(0.13, 0.04, 0.21), emissive=0.95)
+            for m_idx, m_puff in enumerate(mane_puffs):
+                draw(m_puff, u_root @ mat4_translate(0, 0.48 - m_idx * 0.08, 0.24 - m_idx * 0.06), emissive=em)
+                draw(m_puff, u_root @ mat4_translate(0, 0.16 - m_idx * 0.04, -0.54 - m_idx * 0.05), emissive=em)
+            leg_kick = np.sin(t * 7.6) * 0.35 if e["state"] != "DYING" else 0.4
+            for lx, lz, lk in [(-0.20, 0.34, leg_kick), (0.20, 0.34, leg_kick), (-0.20, -0.34, -leg_kick), (0.20, -0.34, -leg_kick)]:
+                draw(uni_leg_blue, u_root @ mat4_translate(lx, -0.28, lz) @ mat4_rot_x(lk), emissive=em)
+            if t >= 10.0 and e["state"] in ("CHASE", "WINDUP", "COMBO_PAUSE", "LUNGE", "RECOVER"):
+                zt_y = ey + 1.25 + np.sin(t * 6.0) * 0.08
+                draw(z_target_tri, mat4_translate(ex, zt_y, ez) @ mat4_rot_y(t * 4.0), emissive=0.90)
+            # Subtle attack windup horn glint + lunge motion-blur ribbon trail!
+            if e["state"] == "WINDUP":
+                bb_rot_e = np.eye(4, dtype=np.float32)
+                bb_rot_e[:3, :3] = view[:3, :3].T
+                horn_w = (u_root @ np.array([0.0, 0.78, 0.55, 1.0], dtype=np.float32))[:3]
+                gl_sc = 0.55 + 0.25 * np.sin(t * 36.0)
+                ctx.depth_mask = False
+                draw(glow_quad, mat4_translate(horn_w[0], horn_w[1], horn_w[2]) @ bb_rot_e @ mat4_scale(gl_sc, gl_sc, 1.0), alpha=0.65, is_glow=1, glow_col=(1.0, 0.25, 0.52))
+                ctx.depth_mask = True
+            if e["state"] == "LUNGE" or (e["state"] == "WINDUP" and e["timer"] >= e["dur"] - dt_p):
+                chest_w = (u_root @ np.array([0.0, -0.18, -0.10, 1.0], dtype=np.float32))[:3]
+                horn_w = (h_u_root @ np.array([0.0, 0.44, 0.22, 1.0], dtype=np.float32))[:3]
+                e["trail"].append([chest_w, horn_w, 0.0])
+            e_trail_life = 0.26
+            new_et = []
+            for tr in e["trail"]:
+                tr[2] += dt_p
+                if tr[2] < e_trail_life:
+                    new_et.append(tr)
+            e["trail"] = new_et
+            if len(e["trail"]) >= 2:
+                et_verts = []
+                for k_t in range(len(e["trail"]) - 1):
+                    b0, tp0, a0 = e["trail"][k_t]
+                    b1, tp1, a1 = e["trail"][k_t + 1]
+                    if abs(a0 - a1) > 0.08:
+                        continue
+                    u0 = max(0.0, 1.0 - a0 / e_trail_life)
+                    u1 = max(0.0, 1.0 - a1 / e_trail_life)
+                    for pt, uu, vv in (
+                        (b0, u0, 0.0), (tp0, u0, 1.0), (tp1, u1, 1.0),
+                        (b0, u0, 0.0), (tp1, u1, 1.0), (b1, u1, 0.0),
+                        (b0, u0, 0.0), (tp1, u1, 1.0), (tp0, u0, 1.0),
+                        (b0, u0, 0.0), (b1, u1, 0.0), (tp1, u1, 1.0),
+                    ):
+                        et_verts.extend([pt[0], pt[1], pt[2], 0.0, 1.0, 0.0, uu, vv, 1.0, 1.0, 1.0])
+                if et_verts:
+                    et_vao = upload_mesh(np.array(et_verts, dtype=np.float32))
+                    ctx.depth_mask = False
+                    draw(et_vao, mat4_identity(), is_trail=2)
+                    ctx.depth_mask = True
+                    et_vao.release()
+
+
+        # 4b. Draw mr_stig (Articulated Cactus Tube: Slinky U-bend + 2-Bob Charge + Donut Wheel Roll!)
+        for s in stigs:
+            sx, sy, sz = s["x"], s["y"], s["z"]
+            gh_s = terrain_h(sx, sz)
+            draw(shadow_mesh, mat4_translate(sx, gh_s + 0.03, sz) @ mat4_scale(1.4, 1.0, 1.4))
+            s_root = mat4_translate(sx, sy, sz) @ mat4_rot_y(s["yaw"]) @ mat4_rot_z(s["death_roll"])
+            em_s = s["emissive"]
+            bend = s["bend"]
+            if s["state"] == "ROLL":
+                w_root = s_root @ mat4_translate(0, 0.50, 0) @ mat4_rot_x(s["spin"])
+                n_segs = 10
+                rad_w = 0.42
+                for k_s in range(n_segs):
+                    ang_k = (k_s / n_segs) * 2.0 * np.pi
+                    seg_m = w_root @ mat4_rot_x(ang_k) @ mat4_translate(0, 0, rad_w) @ mat4_scale(0.85, 0.95, 0.85)
+                    draw(stig_seg, seg_m, emissive=em_s)
+                    if k_s == 7:
+                        draw(stig_pink_cord, seg_m, emissive=em_s)
+                    if k_s == 2:
+                        draw(stig_grey_cord, seg_m, emissive=em_s)
+                    if k_s == 8:
+                        draw(stig_eye, seg_m @ mat4_translate(-0.08, 0.04, 0.25))
+                        draw(stig_eye, seg_m @ mat4_translate(0.08, 0.04, 0.25))
+                        draw(stig_mouth, seg_m @ mat4_translate(0.0, -0.04, 0.25))
+                    if k_s == 9:
+                        draw(stig_beanie, seg_m @ mat4_translate(0, 0.10, 0), emissive=em_s)
+                b_w = (s_root @ np.array([0.0, 0.12, 0.0, 1.0], dtype=np.float32))[:3]
+                t_w = (s_root @ np.array([0.0, 0.92, 0.0, 1.0], dtype=np.float32))[:3]
+                s["trail"].append([b_w, t_w, 0.0])
+            else:
+                n_segs = 10
+                seg_h = 0.26
+                cur_m = s_root
+                if s["slinky_flip"] == 1 and s["state"] == "SLINKY":
+                    cur_m = cur_m @ mat4_rot_y(np.pi)
+                per_bend = bend / max(1, n_segs - 1)
+                for k_s in range(n_segs):
+                    extra_bob = s["head_bob"] if k_s >= 7 else 0.0
+                    cur_m = cur_m @ mat4_translate(0, seg_h * 0.5, 0) @ mat4_rot_x(per_bend + extra_bob * 0.35) @ mat4_translate(0, seg_h * 0.5, 0)
+                    draw(stig_seg, cur_m, emissive=em_s)
+                    if k_s == 2:
+                        draw(stig_grey_cord, cur_m, emissive=em_s)
+                    if k_s == 7:
+                        draw(stig_pink_cord, cur_m, emissive=em_s)
+                    if k_s == 8:
+                        draw(stig_eye, cur_m @ mat4_translate(-0.08, 0.04, 0.25))
+                        draw(stig_eye, cur_m @ mat4_translate(0.08, 0.04, 0.25))
+                        draw(stig_blush, cur_m @ mat4_translate(-0.13, -0.01, 0.24))
+                        draw(stig_blush, cur_m @ mat4_translate(0.13, -0.01, 0.24))
+                        draw(stig_mouth, cur_m @ mat4_translate(0.0, -0.04, 0.25))
+                    if k_s == 9:
+                        draw(stig_cap, cur_m @ mat4_translate(0, 0.12, 0), emissive=em_s)
+                        draw(stig_beanie, cur_m @ mat4_translate(0, 0.16, 0), emissive=em_s)
+            st_life = 0.26
+            new_st = []
+            for tr in s["trail"]:
+                tr[2] += dt_p
+                if tr[2] < st_life:
+                    new_st.append(tr)
+            s["trail"] = new_st
+            if len(s["trail"]) >= 2:
+                st_verts = []
+                for k_t in range(len(s["trail"]) - 1):
+                    b0, tp0, a0 = s["trail"][k_t]
+                    b1, tp1, a1 = s["trail"][k_t + 1]
+                    if abs(a0 - a1) > 0.08:
+                        continue
+                    u0 = max(0.0, 1.0 - a0 / st_life)
+                    u1 = max(0.0, 1.0 - a1 / st_life)
+                    for pt, uu, vv in (
+                        (b0, u0, 0.0), (tp0, u0, 1.0), (tp1, u1, 1.0),
+                        (b0, u0, 0.0), (tp1, u1, 1.0), (b1, u1, 0.0),
+                        (b0, u0, 0.0), (tp1, u1, 1.0), (tp0, u0, 1.0),
+                        (b0, u0, 0.0), (b1, u1, 0.0), (tp1, u1, 1.0),
+                    ):
+                        st_verts.extend([pt[0], pt[1], pt[2], 0.0, 1.0, 0.0, uu, vv, 1.0, 1.0, 1.0])
+                if st_verts:
+                    st_vao = upload_mesh(np.array(st_verts, dtype=np.float32))
+                    ctx.depth_mask = False
+                    draw(st_vao, mat4_identity(), is_trail=2)
+                    ctx.depth_mask = True
+                    st_vao.release()
+
+        # Soul Orb Bursts from felled unicorns
+        new_bursts = []
+        for sb in soul_bursts:
+            dt_d = t - sb["t0"]
+            if dt_d < 3.6:
+                for s_idx in range(14):
+                    ang_s = s_idx * 0.85 + dt_d * 2.2
+                    rad_s = 0.35 + dt_d * 0.55 + (s_idx % 3) * 0.25
+                    sy_orb = sb["y"] + dt_d * (0.9 + (s_idx % 4) * 0.25)
+                    sc_orb = max(0.05, 1.0 - dt_d * 0.26)
+                    orb_m = soul_orb_p if (s_idx % 2 == 0) else soul_orb_b
+                    draw(orb_m, mat4_translate(sb["x"] + np.cos(ang_s) * rad_s, sy_orb, sb["z"] + np.sin(ang_s) * rad_s) @ mat4_scale(sc_orb, sc_orb, sc_orb), emissive=0.95)
+                new_bursts.append(sb)
+        soul_bursts = new_bursts
+
+        # 5. Curvey Pastel-Pink Link Mr. Teehee
+        bob = abs(np.sin(walk_phase)) * 0.06 if walk_phase > 0 else 0.0
+        if show_player:
+            h_above = max(0.0, py - terrain_h(px, pz) - 0.30)
+            sh_sc = max(0.12, 1.0 - h_above * 0.135)
+            draw(shadow_mesh, mat4_translate(px, terrain_h(px, pz) + 0.03, pz) @ mat4_scale(sh_sc, 1.0, sh_sc))
+        # Pelvis / Hips root (stays grounded with legs, only subtle hip follow on twists/leans!)
+        is_rag = (rag_pitch != 0.0)
+        p_root = (
+            mat4_translate(px, py + bob, pz)
+            @ mat4_rot_y(yaw + (0.0 if is_rag else torso_twist * 0.28))
+            @ mat4_rot_x(rag_pitch + (0.0 if is_rag else torso_lean * 0.22))
+            @ mat4_rot_z(rag_roll if is_rag else rag_roll * 0.25)
+        )
+        # Articulated Waist Pivot at y = 0.42 (upper torso, head, & arms bend/twist fluidly at the waist!)
+        w_walk_twist = np.sin(walk_phase) * 0.10 if walk_phase > 0 else 0.0
+        u_torso_mat = (
+            p_root
+            @ mat4_translate(0.0, 0.42, 0.0)
+            @ mat4_rot_y((0.0 if is_rag else torso_twist * 0.72) + w_walk_twist)
+            @ mat4_rot_x(0.0 if is_rag else torso_lean * 0.78)
+            @ mat4_rot_z(0.0 if is_rag else rag_roll * 0.75)
+            @ mat4_translate(0.0, -0.42, 0.0)
+        )
+        if show_player:
+            t_em = 0.75 if player_hit_flash > 0.0 else 0.0
+            draw(lower_skirt, p_root, emissive=t_em)
+            draw(upper_torso, u_torso_mat, emissive=t_em)
+            draw(dark_belt, p_root)
+            draw(gold_buckle, p_root @ mat4_translate(0, 0.42, 0.15))
+            draw(chest_strap, u_torso_mat @ mat4_translate(0, 0.54, 0) @ mat4_rot_z(0.55))
+
+            h_root = u_torso_mat @ mat4_translate(0, 0.88, 0)
+            draw(skin_head, h_root)
+            draw(hair_back, h_root @ mat4_translate(0, 0.02, -0.14))
+            draw(link_cap, h_root @ mat4_translate(0, 0.08, -0.01) @ mat4_rot_x(-0.10), tex_hat)
+            draw(hat_stem, h_root @ mat4_translate(-0.04, 0.24, -0.25) @ mat4_rot_z(0.28))
+            draw(hat_stem, h_root @ mat4_translate(0.04, 0.24, -0.25) @ mat4_rot_z(-0.28))
+            draw(hat_cherry, h_root @ mat4_translate(-0.06, 0.18, -0.26), emissive=0.20)
+            draw(hat_cherry, h_root @ mat4_translate(0.06, 0.18, -0.26), emissive=0.20)
+
+            draw(scabbard_mesh, u_torso_mat @ mat4_translate(0.05, 0.55, -0.19) @ mat4_rot_z(-0.55))
+            draw(sword_hilt, u_torso_mat @ mat4_translate(-0.14, 0.86, -0.19) @ mat4_rot_z(-0.55))
+            if sword_on_back:
+                bs_mat = u_torso_mat @ mat4_translate(0.16, 0.90, -0.22) @ mat4_rot_z(np.pi - 0.52)
+                draw(gs_pommel, bs_mat @ mat4_translate(0, -0.18, 0))
+                draw(gs_grip, bs_mat)
+                draw(gs_guard, bs_mat @ mat4_translate(0, 0.19, 0))
+                draw(gs_blade, bs_mat @ mat4_translate(0, 0.22, 0))
+            # Glowing belt lantern on her left hip (shield removed for a lighter outfit!)
+            l_sway = np.sin(t * 7.0) * 0.14 if walk_phase > 0 else np.sin(t * 2.5) * 0.04
+            lan_mat = p_root @ mat4_translate(-0.19, 0.34, 0.07) @ mat4_rot_x(l_sway)
+            draw(lantern_frame, lan_mat @ mat4_translate(0, 0.08, 0) @ mat4_scale(1.0, 0.22, 1.0))
+            draw(lantern_frame, lan_mat @ mat4_translate(0, -0.08, 0) @ mat4_scale(1.0, 0.22, 1.0))
+            draw(lantern_core, lan_mat, emissive=1.35)
+            bb_rot_l = np.eye(4, dtype=np.float32)
+            bb_rot_l[:3, :3] = view[:3, :3].T
+            lan_w = (lan_mat @ np.array([0.0, 0.0, 0.0, 1.0], dtype=np.float32))[:3]
+            ctx.depth_mask = False
+            draw(glow_quad, mat4_translate(lan_w[0], lan_w[1], lan_w[2]) @ bb_rot_l @ mat4_scale(0.62, 0.62, 1.0), alpha=0.45, is_glow=1, glow_col=(1.0, 0.72, 0.28))
+            ctx.depth_mask = True
+
+        swing = rag_flail if rag_flail != 0.0 else (np.sin(walk_phase) * 0.55 if walk_phase > 0 else 0.0)
+        if show_player:
+            if is_rolling:
+                draw(roll_dust, mat4_translate(px + np.sin(t * 15) * 0.3, terrain_h(px, pz) + 0.18, pz + np.cos(t * 15) * 0.3))
+            r_elbow_local = (
+                mat4_translate(0.24, 0.64, sword_thrust_z)
+                @ mat4_rot_y(sword_yaw_ang)
+                @ mat4_rot_x(-0.85 + sword_swing_ang)
+                @ mat4_rot_z(-0.25 + sword_roll_ang)
+                @ mat4_translate(0.0, -0.20, 0.0)
+                @ mat4_rot_x(-elbow_r_ang)
+            )
+            for side, sw in [(-1, swing), (1, -swing)]:
+                if side == 1 and sword_in_hand:
+                    ua_mat = u_torso_mat @ mat4_translate(0.24, 0.64, sword_thrust_z) @ mat4_rot_y(sword_yaw_ang) @ mat4_rot_x(-0.85 + sword_swing_ang) @ mat4_rot_z(-0.25 + sword_roll_ang)
+                    draw(upper_arm_mesh, ua_mat)
+                    fa_mat = u_torso_mat @ r_elbow_local
+                    draw(elbow_joint, fa_mat)
+                    draw(forearm_mesh, fa_mat)
+                    sw_mat = fa_mat @ mat4_translate(0.0, -0.19, 0.08) @ mat4_rot_x(1.35)
+                    draw(gs_pommel, sw_mat @ mat4_translate(0, -0.18, 0))
+                    draw(gs_grip, sw_mat)
+                    draw(gs_guard, sw_mat @ mat4_translate(0, 0.19, 0))
+                    draw(gs_blade, sw_mat @ mat4_translate(0, 0.22, 0))
+                elif side == -1 and sword_in_hand and t >= 8.05:
+                    # True 2-Bone Analytical IK for Left Arm (shoulder -> bent elbow -> greatsword hilt!)
+                    grip_p = (r_elbow_local @ np.array([0.0, -0.21, 0.06, 1.0], dtype=np.float32))[:3]
+                    sh_l = np.array([-0.24, 0.64, 0.0], dtype=np.float32)
+                    elb_l = solve_2bone_ik(sh_l, grip_p, 0.22, 0.23, (-0.75, -0.35, -0.55))
+                    draw(upper_arm_mesh, u_torso_mat @ make_limb_mat(sh_l, elb_l, 0.20))
+                    draw(elbow_joint, u_torso_mat @ mat4_translate(elb_l[0], elb_l[1], elb_l[2]))
+                    draw(forearm_mesh, u_torso_mat @ make_limb_mat(elb_l, grip_p, 0.21))
+                else:
+                    arm_x_rot = rag_flail if (side == 1 and 7.6 <= t < 8.2) else (sw * 0.7)
+                    ua_mat = u_torso_mat @ mat4_translate(side * 0.24, 0.64, 0) @ mat4_rot_x(arm_x_rot)
+                    draw(upper_arm_mesh, ua_mat)
+                    fa_mat = ua_mat @ mat4_translate(0.0, -0.20, 0.0) @ mat4_rot_x(-0.35)
+                    draw(elbow_joint, fa_mat)
+                    draw(forearm_mesh, fa_mat)
+
+                # Articulated 2-bone Leg (Thigh + Knee Joint + Lower Shin Boot!)
+                l_ang = (leg_l_ang if side == -1 else leg_r_ang) if foot_lunge else (-sw)
+                l_roll = (leg_l_roll if side == -1 else leg_r_roll) if foot_lunge else 0.0
+                if foot_lunge:
+                    k_ang = knee_l_ang if side == -1 else knee_r_ang
+                elif walk_phase > 0:
+                    k_ang = 0.20 + max(0.0, sw) * 0.78
+                else:
+                    k_ang = 0.22
+                th_mat = p_root @ mat4_translate(side * 0.11, 0.04, 0) @ mat4_rot_z(l_roll) @ mat4_rot_x(l_ang)
+                draw(thigh_mesh, th_mat)
+                sh_mat = th_mat @ mat4_translate(0.0, -0.30, 0.0) @ mat4_rot_x(k_ang)
+                draw(knee_joint, sh_mat)
+                draw(shin_boot_mesh, sh_mat)
+
+            if show_slash:
+                sw_world = u_torso_mat @ r_elbow_local @ mat4_translate(0.0, -0.19, 0.08) @ mat4_rot_x(1.35)
+                base_w = (sw_world @ np.array([0.0, 0.28, 0.0, 1.0], dtype=np.float32))[:3]
+                tip_w = (sw_world @ np.array([0.0, 1.52, 0.0, 1.0], dtype=np.float32))[:3]
+                trail_history.append([base_w, tip_w, 0.0])
+                if ground_slam_dust:
+                    for _ in range(3):
+                        dust_puffs.append({
+                            "pos": np.array([tip_w[0] + float(rng.uniform(-0.22, 0.22)), terrain_h(tip_w[0], tip_w[2]) + 0.14, tip_w[2] + float(rng.uniform(-0.22, 0.22))], dtype=np.float32),
+                            "vel": np.array([float(rng.uniform(-1.6, 1.6)), float(rng.uniform(0.5, 1.4)), float(rng.uniform(-1.6, 1.6))], dtype=np.float32),
+                            "age": 0.0, "life": 0.55,
+                        })
+
+        # OoT Motion-Blur Black & Pink Action Trail Ribbon
+        trail_life = 0.22
+        new_trail = []
+        for tr in trail_history:
+            tr[2] += dt_p
+            if tr[2] < trail_life:
+                new_trail.append(tr)
+        trail_history = new_trail
+        if len(trail_history) >= 2:
+            t_verts = []
+            for k_t in range(len(trail_history) - 1):
+                b0, tp0, a0 = trail_history[k_t]
+                b1, tp1, a1 = trail_history[k_t + 1]
+                if abs(a0 - a1) > 0.08:
+                    continue
+                u0 = max(0.0, 1.0 - a0 / trail_life)
+                u1 = max(0.0, 1.0 - a1 / trail_life)
+                for pt, uu, vv in (
+                    (b0, u0, 0.0), (tp0, u0, 1.0), (tp1, u1, 1.0),
+                    (b0, u0, 0.0), (tp1, u1, 1.0), (b1, u1, 0.0),
+                    (b0, u0, 0.0), (tp1, u1, 1.0), (tp0, u0, 1.0),
+                    (b0, u0, 0.0), (b1, u1, 0.0), (tp1, u1, 1.0),
+                ):
+                    t_verts.extend([pt[0], pt[1], pt[2], 0.0, 1.0, 0.0, uu, vv, 1.0, 1.0, 1.0])
+            if t_verts:
+                t_vao = upload_mesh(np.array(t_verts, dtype=np.float32))
+                ctx.depth_mask = False
+                draw(t_vao, mat4_identity(), is_trail=1)
+                ctx.depth_mask = True
+                t_vao.release()
+
+        # Ground-slam / ground-scrape dust puffs!
+        new_dust = []
+        for dp in dust_puffs:
+            dp["age"] += dt_p
+            if dp["age"] < dp["life"]:
+                dp["pos"] += dp["vel"] * dt_p
+                dp["vel"] *= 0.92
+                sc_d = 0.65 + (dp["age"] / dp["life"]) * 0.95
+                al_d = max(0.0, 0.72 * (1.0 - dp["age"] / dp["life"]))
+                draw(roll_dust, mat4_translate(dp["pos"][0], dp["pos"][1], dp["pos"][2]) @ mat4_scale(sc_d, sc_d * 0.7, sc_d), alpha=al_d)
+                new_dust.append(dp)
+        dust_puffs = new_dust
+
+        # Blood puffs
+        new_blood = []
+        for bl in blood_puffs:
+            bl["age"] += dt_p
+            if bl["age"] < bl["life"]:
+                bl["vel"][1] -= 4.2 * dt_p
+                bl["pos"] += bl["vel"] * dt_p
+                sc = max(0.05, 1.0 - (bl["age"] / bl["life"]) * 0.85)
+                gh_b = terrain_h(bl["pos"][0], bl["pos"][2])
+                draw(blood_puff, mat4_translate(bl["pos"][0], max(gh_b + 0.05, bl["pos"][1]), bl["pos"][2]) @ mat4_scale(sc, sc, sc))
+                new_blood.append(bl)
+        blood_puffs = new_blood
+
+        # Floating Pastel-Pink Recovery Heart Drops
+        for hd in heart_drops:
+            hx, hz = hd["x"], hd["z"]
+            hy = terrain_h(hx, hz) + 0.45 + np.sin(t * 4.5 + hx) * 0.10
+            draw(heart_drop_mesh, mat4_translate(hx, hy, hz) @ mat4_rot_y(t * 3.0), emissive=0.55)
+
+        # Navi Fairy (Bright Orb + 4 Translucent Wings + Soft Radial Billboard Glow!)
+        n_mat = mat4_translate(navi_pos[0], navi_pos[1], navi_pos[2])
+        flap = np.sin(t * 28.0) * 0.45
+        draw(navi_core, n_mat, emissive=1.35)
+        ctx.depth_mask = False
+        draw(navi_wing_top, n_mat @ mat4_translate(0.03, 0.04, -0.02) @ mat4_rot_z(0.65 + flap), emissive=0.85, alpha=0.72)
+        draw(navi_wing_top, n_mat @ mat4_translate(-0.03, 0.04, -0.02) @ mat4_rot_y(np.pi) @ mat4_rot_z(0.65 + flap), emissive=0.85, alpha=0.72)
+        draw(navi_wing_bot, n_mat @ mat4_translate(0.02, -0.03, -0.02) @ mat4_rot_z(-0.55 - flap * 0.6), emissive=0.78, alpha=0.62)
+        draw(navi_wing_bot, n_mat @ mat4_translate(-0.02, -0.03, -0.02) @ mat4_rot_y(np.pi) @ mat4_rot_z(-0.55 - flap * 0.6), emissive=0.78, alpha=0.62)
+        # Camera-facing billboard matrix for soft radial glow (no sphere edge!)
+        bb_rot = np.eye(4, dtype=np.float32)
+        bb_rot[:3, :3] = view[:3, :3].T
+        pulse_h = 1.0 + 0.08 * np.sin(t * 8.0)
+        draw(glow_quad, n_mat @ bb_rot @ mat4_scale(pulse_h, pulse_h, 1.0), alpha=0.58, is_glow=1)
+        ctx.depth_mask = True
+
+        # Top-Left Health Hearts HUD (only shown once combat starts or always!)
+        cur_stam_i = int(round(player_stamina))
+        if player_hp != last_hud_hp or cur_stam_i != last_hud_stam:
+            tex_hud.write(make_hud_hearts_image(player_hp, max_hp, player_stamina, max_stamina).tobytes())
+            last_hud_hp = player_hp
+            last_hud_stam = cur_stam_i
+        ctx.disable(moderngl.DEPTH_TEST)
+        draw(hud_quad, mat4_identity(), tex=tex_hud, is_hud=1)
+        ctx.enable(moderngl.DEPTH_TEST)
+
+        raw = fbo.read(components=3)
+        proc.stdin.write(raw)
+
+    proc.stdin.close()
+    ret = proc.wait()
+    ffmpeg_log.close()
+    if ret != 0:
+        err = open("/tmp/ffmpeg_stage17zi.log", "r").read()
+        raise RuntimeError(f"FFmpeg failed:\n{err}")
+    print(f"Done in {time.time() - t0:.1f}s! Saved {OUT_MP4}", flush=True)
+
+
+if __name__ == "__main__":
+    main()
