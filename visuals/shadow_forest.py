@@ -9,17 +9,23 @@ Stage 17M: Endless Procedural Shadow Forest + Disappearing Tunnel + AI Combat Lo
 - Spawning pastel-purple unicorn waves & Mr. Teehee's autonomous AI combat loop
 """
 import subprocess
+import sys
 import time
 import numpy as np
 import moderngl
 from PIL import Image, ImageDraw
 
+MOVESET_DEMO = ("--demo" in sys.argv)
 WAV_PATH = "/home/antigravity/av-labs/out/stage15_b_bukem_dnb_extended.wav"
-OUT_MP4 = "/home/antigravity/av-labs/out/stage17zx_heavy_ending_cam.mp4"
+OUT_MP4 = "/home/antigravity/av-labs/out/moveset_demo.mp4" if MOVESET_DEMO else "/home/antigravity/av-labs/out/stage17zx_heavy_ending_cam.mp4"
+if "--out" in sys.argv:
+    _oi = sys.argv.index("--out")
+    if _oi + 1 < len(sys.argv):
+        OUT_MP4 = sys.argv[_oi + 1]
 
 W, H = 960, 720
 FPS = 30
-DURATION = 30.0
+DURATION = 20.5 if MOVESET_DEMO else 30.0
 SKIP_INTRO = True  # Set False to include the 7.6s fairy hallway + sky-fall intro
 
 
@@ -734,10 +740,15 @@ def make_cherry_shield_texture() -> Image.Image:
 
 
 
-def make_hud_hearts_image(hp: int, max_hp: int = 12, stamina: float = 100.0, max_stamina: float = 100.0) -> Image.Image:
-    """Borderless pastel-pink hearts + sleek Dark Souls stamina bar (180x54 RGBA)."""
+def make_hud_hearts_image(hp: int, max_hp: int = 12, stamina: float = 100.0, max_stamina: float = 100.0, demo_label: str = "") -> Image.Image:
+    """Borderless pastel-pink hearts + sleek Dark Souls stamina bar (or clean move label in --demo mode)."""
     im = Image.new("RGBA", (180, 54), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
+    if demo_label:
+        d.rectangle([4, 8, 176, 46], fill=(26, 14, 34, 225), outline=(242, 152, 206, 245), width=2)
+        d.text((12, 13), "MOVESET DEMO", fill=(246, 164, 212, 255))
+        d.text((12, 28), demo_label[:22], fill=(255, 246, 252, 255))
+        return im
     num_hearts = max_hp // 2
     for h_i in range(num_hearts):
         cx = 18 + h_i * 28
@@ -1380,7 +1391,23 @@ def main():
     ai_start_pos = np.array([ai_px, ai_pz], dtype=np.float32)
     ai_hit_done = False
     move_idx = 0
-    scripted_opening = []  # Pure Pro AI from frame 1 — no blind hardcoded whiffs!
+    scripted_opening = []
+    DEMO_MOVES = [
+        ("LIGHT_HORIZONTAL", "2H LIGHT HORIZONTAL"),
+        ("LIGHT_VERTICAL",   "2H LIGHT VERTICAL"),
+        ("HEAVY_VERTICAL",   "2H HEAVY UPPERCUT"),
+        ("RUNNING_ATTACK",   "2H RUNNING CLEAVE"),
+        ("BACKSTEP_ATTACK",  "2H BACKSTEP CRUSH"),
+        ("ROLL_TO_SLASH",    "2H ROLLING POKE"),
+        ("DODGE_LEFT",       "SIDE-HOP LEFT"),
+        ("DODGE_RIGHT",      "SIDE-HOP RIGHT"),
+        ("DODGE_BACK",       "BACK-HOP"),
+        ("ROLL",             "FORWARD ROLL"),
+    ]
+    demo_idx = 0
+    demo_pause = 0.70
+    demo_label = "2H SHOULDER REST"
+    last_demo_label = ""  # Pure Pro AI from frame 1 — no blind hardcoded whiffs!
     enemies = []
     stigs = []
     beard_papas = []
@@ -1567,7 +1594,8 @@ def main():
             next_camp_id += 1
             next_camp_z -= float(rng.uniform(14.5, 19.5))
 
-    populate_forest_camps(ai_px, ai_pz)
+    if not MOVESET_DEMO:
+        populate_forest_camps(ai_px, ai_pz)
 
     print(f"Rendering {num_frames} frames (Stage 17ZX: DS1 Heavy Attack Momentum-Brake Ending (Sword Behind Back + Deep Lunge Hold) + Higher Angled-Down Spacing Camera)...", flush=True)
 
@@ -1711,7 +1739,8 @@ def main():
             walk_phase = 0.0
 
             # Populate standing enemy camps ahead as Mr. Teehee explores the endless forest!
-            populate_forest_camps(ai_px, ai_pz)
+            if not MOVESET_DEMO:
+                populate_forest_camps(ai_px, ai_pz)
             aggro_camps = set(e["camp_id"] for e in enemies if e["state"] not in ("IDLE", "DYING", "DEAD"))
             aggro_camps.update(s["camp_id"] for s in stigs if s["state"] not in ("IDLE", "DYING", "DEAD"))
             aggro_camps.update(bp["camp_id"] for bp in beard_papas if bp["state"] not in ("HIDE", "DYING", "DEAD"))
@@ -2789,6 +2818,23 @@ def main():
                         ai_px += (mvx / mvl) * spd * dt_p
                         ai_pz += (mvz / mvl) * spd * dt_p
                         walk_phase = t * 7.4
+                elif MOVESET_DEMO:
+                    # Moveset Demo Mode: clean open-clearing showcase cycling through every move with a 0.60s shoulder-rest pause!
+                    ai_yaw = float(np.pi)
+                    player_stamina = max_stamina
+                    demo_pause -= dt_p
+                    if demo_pause <= 0.0:
+                        m_name, m_lbl = DEMO_MOVES[demo_idx % len(DEMO_MOVES)]
+                        demo_idx += 1
+                        demo_label = m_lbl
+                        # Keep Mr. Teehee in a clean open clearing (avoid drifting into distant trees!)
+                        if np.hypot(ai_px - 0.0, ai_pz - (-20.5)) > 6.5:
+                            ai_px, ai_pz = 0.0, -20.5
+                        start_ai_move(m_name)
+                        demo_pause = 0.60
+                    else:
+                        demo_label = "2H SHOULDER REST"
+                    walk_phase = 0.0
                 else:
                     # Coast is clear! Explore deeper into the starry forest toward the next standing camp!
                     if seeking_heart:
@@ -3444,7 +3490,7 @@ def main():
                     if move_idx < len(scripted_opening):
                         start_ai_move(scripted_opening[move_idx])
                         move_idx += 1
-                    elif was_atk:
+                    elif was_atk and not MOVESET_DEMO:
                         # Hit-and-run: cleanly disengage back to perimeter after every strike!
                         ai_state = "DISENGAGE"
                         ai_timer = 0.0
@@ -3584,6 +3630,11 @@ def main():
                 py + 0.36 + (iy - (py + 0.65)) * 0.20,
                 pz + (lz_vec / ld_vec) * look_mag
             ], dtype=np.float32)
+            if MOVESET_DEMO:
+                # Crisp 3/4 side-profile showcase camera so full body, feet, shoulder-rest, and sword arcs read 100% clearly!
+                d_ang = 1.12 + 0.22 * np.sin(t * 0.38)
+                des_eye = np.array([px + np.sin(d_ang) * 5.2, py + 2.10, pz + np.cos(d_ang) * 5.2], dtype=np.float32)
+                des_tgt = np.array([px, py + 0.62, pz - 0.35], dtype=np.float32)
 
         # Smooth camera interpolation
         if i == 0:
@@ -4348,7 +4399,11 @@ def main():
 
         # Top-Left Health Hearts HUD (only shown once combat starts or always!)
         cur_stam_i = int(round(player_stamina))
-        if player_hp != last_hud_hp or cur_stam_i != last_hud_stam:
+        if MOVESET_DEMO:
+            if demo_label != last_demo_label:
+                tex_hud.write(make_hud_hearts_image(player_hp, max_hp, player_stamina, max_stamina, demo_label=demo_label).tobytes())
+                last_demo_label = demo_label
+        elif player_hp != last_hud_hp or cur_stam_i != last_hud_stam:
             tex_hud.write(make_hud_hearts_image(player_hp, max_hp, player_stamina, max_stamina).tobytes())
             last_hud_hp = player_hp
             last_hud_stam = cur_stam_i
