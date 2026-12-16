@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 MOVESET_DEMO = ("--demo" in sys.argv)
 WAV_PATH = "/home/antigravity/av-labs/out/stage15_b_bukem_dnb_extended.wav"
-OUT_MP4 = "/home/antigravity/av-labs/out/moveset_demo.mp4" if MOVESET_DEMO else "/home/antigravity/av-labs/out/stage17zy_spooky_spindly_trees.mp4"
+OUT_MP4 = "/home/antigravity/av-labs/out/moveset_demo.mp4" if MOVESET_DEMO else "/home/antigravity/av-labs/out/stage17zz_full_articulated_combat.mp4"
 if "--out" in sys.argv:
     _oi = sys.argv.index("--out")
     if _oi + 1 < len(sys.argv):
