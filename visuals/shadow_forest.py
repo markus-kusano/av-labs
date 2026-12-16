@@ -2598,7 +2598,7 @@ def main():
                     ai_dur = 0.56
                     ai_move_dir = np.array([rx, rz], dtype=np.float32)
                 elif m_name == "DODGE_BACK":
-                    ai_dur = 0.54
+                    ai_dur = 0.58
                     ai_move_dir = np.array([-fx, -fz], dtype=np.float32)
                 elif m_name == "ROLL":
                     ai_dur = 0.62
@@ -3219,46 +3219,79 @@ def main():
                     ai_px = float(ai_start_pos[0] + ai_move_dir[0] * step_d)
                     ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * step_d)
                 elif ai_state == "BACKSTEP_ATTACK":
-                    # True DS1 Backstep Crush: 1) Crisp Backward Dodge-Hop (-1.85u) -> 2) Forward Surge + Overhead Raise -> 3) Snappy Flat Ground-Crush Slam -> 4) Dead-Stop Hold -> 5) Shoulder Heave!
-                    bs_end, w_end, s_end, h_end = 0.24, 0.44, 0.57, 0.80
+                    # Authentic Split-Stride Backstep Crush (from jump.mov ref!):
+                    # 1) One-Foot-First Split-Stride Backstep (-1.95u) landing in a coiled split-lunge stance
+                    # 2) Drive explosively forward STRAIGHT OUT of that lunged stance + raise blade overhead
+                    # 3) Snappy Flat Ground-Crush Slam -> 4) Dead-Stop Hold -> 5) Shoulder Heave!
+                    bs_end, w_end, s_end, h_end = 0.28, 0.46, 0.59, 0.81
                     foot_lunge = True
                     if u_m < bs_end:
-                        # Phase 1: Crisp backward dodge-hop (-1.85u) with tucked knees & blade resting on right shoulder!
+                        # Phase 1: Natural one-foot-first split-stride backstep landing in a coiled split-lunge!
                         bu = u_m / bs_end
-                        b_ease = 1.0 - (1.0 - bu) ** 2.4
-                        hop_k = np.sin(bu * np.pi)
-                        step_d = -1.85 * b_ease
                         sword_swing_ang, sword_yaw_ang, sword_roll_ang = REST_SWING, REST_YAW, REST_ROLL
-                        torso_lean = 0.16 * hop_k
-                        torso_twist = REST_TWIST
-                        leg_l_ang, leg_r_ang = -0.55 * hop_k, -0.35 * hop_k
-                        knee_l_ang, knee_r_ang = 0.22 + 1.05 * hop_k, 0.22 + 0.95 * hop_k
                         elbow_r_ang = REST_ELBOW
-                        py_off = 0.50 + hop_k * 0.32
+                        if bu < 0.26:
+                            # 1a: Drop hips slightly, front right leg loads push-off while rear left leg reaches back first!
+                            cu = bu / 0.26
+                            step_d = -0.22 * (cu ** 1.4)
+                            py_off = 0.62 - 0.09 * cu
+                            torso_lean = 0.22 * cu
+                            torso_twist = REST_TWIST - 0.14 * cu
+                            leg_l_ang, knee_l_ang = 0.58 * cu, 0.22 + 0.48 * cu
+                            leg_r_ang, knee_r_ang = -0.32 * cu, 0.22 + 0.68 * cu
+                        elif bu < 0.72:
+                            # 1b: Low skimming split-stride backward launch (rear left leg shoots back, front right drives straight!)
+                            su = (bu - 0.26) / 0.46
+                            s_ease = 1.0 - (1.0 - su) ** 1.75
+                            step_d = -0.22 - 1.48 * s_ease
+                            py_off = 0.53 + 0.14 * np.sin(su * np.pi)
+                            torso_lean = 0.22 - 0.04 * su
+                            torso_twist = REST_TWIST - 0.14 - 0.08 * su
+                            leg_l_ang = 0.58 + 0.44 * su         # +1.02 wide rear reach
+                            knee_l_ang = 0.70 - 0.46 * su        # 0.24 reaching straight back for ground
+                            leg_r_ang = -0.32 - 0.50 * su        # -0.82 trailing front push-off leg
+                            knee_r_ang = 0.90 - 0.72 * su        # 0.18 straight push-off extension
+                        else:
+                            # 1c: Rear foot plants & HOLDS the coiled split-lunge stance (ready to unleash forward!)
+                            lu = (bu - 0.72) / 0.28
+                            l_ease = 1.0 - (1.0 - lu) ** 1.8
+                            step_d = -1.70 - 0.25 * l_ease       # lands at -1.95u
+                            py_off = 0.53 - 0.05 * l_ease        # coils low at 0.48
+                            torso_lean = 0.18 + 0.08 * l_ease    # 0.26 forward athletic lean
+                            torso_twist = REST_TWIST - 0.22 * (1.0 - 0.3 * l_ease)
+                            leg_l_ang = 1.02 - 0.18 * l_ease     # +0.84 rear foot planted back
+                            knee_l_ang = 0.24 + 0.64 * l_ease    # 0.88 rear knee coiled like a spring!
+                            leg_r_ang = -0.82 + 0.14 * l_ease    # -0.68 front leg stays lunged forward!
+                            knee_r_ang = 0.18 + 0.58 * l_ease    # 0.76 front knee braced & ready!
                     elif u_m < w_end:
-                        # Phase 2: Plant & surge explosively forward (-1.85 -> -0.25) while raising massive blade overhead!
-                        cu_b = ((u_m - bs_end) / (w_end - bs_end)) ** 1.30
-                        step_d = -1.85 + 1.60 * cu_b
+                        # Phase 2: Keep the lunged stance & drive explosively forward (-1.95 -> -0.20) while raising blade overhead!
+                        cu_b = ((u_m - bs_end) / (w_end - bs_end)) ** 1.25
+                        step_d = -1.95 + 1.75 * cu_b
                         sword_swing_ang = REST_SWING + (-0.22 - REST_SWING) * cu_b
                         sword_yaw_ang = REST_YAW * (1.0 - cu_b)
                         sword_roll_ang = REST_ROLL * (1.0 - cu_b)
-                        torso_lean = -0.28 * cu_b
-                        torso_twist = REST_TWIST * (1.0 - cu_b)
-                        leg_l_ang, leg_r_ang = -0.35 * cu_b, 0.45 * cu_b
-                        knee_l_ang, knee_r_ang = 0.22 + 0.55 * cu_b, 0.22 + 0.45 * cu_b
+                        torso_lean = 0.26 + (-0.22 - 0.26) * cu_b
+                        torso_twist = (REST_TWIST - 0.154) * (1.0 - cu_b)
+                        # Rear left leg drives straight to catapult her forward while front right leg stays lunged forward!
+                        leg_l_ang = 0.84 + 0.11 * cu_b           # +0.84 -> +0.95 rear power drive
+                        knee_l_ang = 0.88 - 0.56 * cu_b          # 0.88 -> 0.32 snapping straight to launch!
+                        leg_r_ang = -0.68 - 0.24 * cu_b          # -0.68 -> -0.92 staying in forward lunge!
+                        knee_r_ang = 0.76 + 0.19 * cu_b          # 0.76 -> 0.95 driving forward!
                         elbow_r_ang = REST_ELBOW + (0.60 - REST_ELBOW) * cu_b
-                        py_off = 0.62 + np.sin(cu_b * np.pi) * 0.18
+                        py_off = 0.48 + 0.14 * cu_b + np.sin(cu_b * np.pi) * 0.10
                     elif u_m < s_end:
-                        # Phase 3: SNAPPY PUNISHING GROUND-CRUSH SLAM! (-0.25 -> +1.15)
+                        # Phase 3: SNAPPY PUNISHING GROUND-CRUSH SLAM! (-0.20 -> +1.15)
                         sw_u = (u_m - w_end) / (s_end - w_end)
                         accel = sw_u ** 2.65
-                        step_d = -0.25 + (1.0 - (1.0 - sw_u) ** 2.6) * 1.40
-                        sword_swing_ang = -0.22 + accel * 1.32  # +1.10 flat ground crush!
+                        step_d = -0.20 + (1.0 - (1.0 - sw_u) ** 2.6) * 1.35
+                        sword_swing_ang = -0.22 + accel * 1.32   # +1.10 flat ground crush!
                         sword_yaw_ang, sword_roll_ang = 0.0, 0.0
-                        torso_lean = -0.28 + accel * 1.23       # +0.95 ultra-low crush!
+                        torso_lean = -0.22 + accel * 1.17        # +0.95 ultra-low crush!
                         torso_twist = -0.22 * accel
-                        leg_l_ang, leg_r_ang = -0.35 + sw_u * 1.40, 0.45 - sw_u * 1.65
-                        knee_l_ang, knee_r_ang = 0.77 - sw_u * 0.35, 0.67 + sw_u * 0.75
+                        leg_l_ang = 0.95 + sw_u * 0.10           # +1.05 trailing brace
+                        knee_l_ang = 0.32 + sw_u * 0.10          # 0.42
+                        leg_r_ang = -0.92 - sw_u * 0.28          # -1.20 deep front lunge!
+                        knee_r_ang = 0.95 + sw_u * 0.47          # 1.42 deep front knee bend!
                         elbow_r_ang = 0.60 - accel * 0.52
                         py_off = 0.62 - accel * 0.26
                         show_slash = True
@@ -3367,19 +3400,53 @@ def main():
                     elbow_r_ang = REST_ELBOW - 0.14 * flinch_jolt
                 elif ai_state == "DODGE_BACK":
                     sword_swing_ang, sword_yaw_ang, sword_roll_ang = REST_SWING, REST_YAW, REST_ROLL
-                    # Classic OoT backward jump-hop (snappy low arc, no backflip!)
-                    b_ease = 1.0 - (1.0 - u_m) ** 2.6
-                    ai_px = float(ai_start_pos[0] + ai_move_dir[0] * 2.15 * b_ease)
-                    ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * 2.15 * b_ease)
-                    py_off = 0.50 + np.sin(u_m * np.pi) * 0.34
-                    torso_lean = 0.16 * np.sin(u_m * np.pi)
+                    elbow_r_ang = REST_ELBOW
                     foot_lunge = True
-                    hop_k = np.sin(u_m * np.pi)
-                    leg_l_ang = -0.55 * hop_k
-                    leg_r_ang = -0.35 * hop_k
-                    knee_l_ang = 0.22 + 1.05 * hop_k
-                    knee_r_ang = 0.22 + 0.95 * hop_k
-                    elbow_r_ang = 0.68
+                    # Natural 4-Phase One-Foot-First Split-Stride Backstep (matching jump.mov reference!):
+                    # 1) Rear-foot reach & front-foot load -> 2) Low skimming split-stride launch -> 3) Rear-foot catch -> 4) Front-foot pull-in & settle!
+                    if u_m < 0.22:
+                        cu = u_m / 0.22
+                        b_dist = 0.22 * (cu ** 1.4)
+                        py_off = 0.62 - 0.09 * cu
+                        torso_lean = 0.22 * cu
+                        torso_twist = REST_TWIST - 0.14 * cu
+                        leg_l_ang, knee_l_ang = 0.58 * cu, 0.22 + 0.48 * cu
+                        leg_r_ang, knee_r_ang = -0.32 * cu, 0.22 + 0.68 * cu
+                    elif u_m < 0.56:
+                        su = (u_m - 0.22) / 0.34
+                        s_ease = 1.0 - (1.0 - su) ** 1.75
+                        b_dist = 0.22 + 1.56 * s_ease
+                        py_off = 0.53 + 0.15 * np.sin(su * np.pi)  # Low, skimming ground-hugging stride!
+                        torso_lean = 0.22 - 0.04 * su
+                        torso_twist = REST_TWIST - 0.14 - 0.08 * su
+                        leg_l_ang = 0.58 + 0.44 * su         # +1.02 rear leg reaching far back
+                        knee_l_ang = 0.70 - 0.46 * su        # 0.24 extended back for landing
+                        leg_r_ang = -0.32 - 0.50 * su        # -0.82 front push-off leg trailing forward
+                        knee_r_ang = 0.90 - 0.72 * su        # 0.18 straight push-off
+                    elif u_m < 0.78:
+                        lu = (u_m - 0.56) / 0.22
+                        l_ease = 1.0 - (1.0 - lu) ** 1.8
+                        b_dist = 1.78 + 0.34 * l_ease
+                        py_off = 0.53 - 0.08 * np.sin(lu * np.pi)
+                        torso_lean = 0.18 + 0.06 * np.sin(lu * np.pi)
+                        torso_twist = REST_TWIST - 0.22 * (1.0 - 0.5 * l_ease)
+                        leg_l_ang = 1.02 - 0.42 * l_ease     # +0.60 rear foot plants first & absorbs
+                        knee_l_ang = 0.24 + 0.64 * l_ease    # 0.88 rear knee bends to catch momentum
+                        leg_r_ang = -0.82 + 0.38 * l_ease    # -0.44 front leg starts sweeping back
+                        knee_r_ang = 0.18 + 0.58 * l_ease    # 0.76
+                    else:
+                        ru = (u_m - 0.78) / 0.22
+                        rs = ru * ru * (3.0 - 2.0 * ru)
+                        b_dist = 2.12 + 0.03 * rs
+                        py_off = 0.53 + 0.09 * rs
+                        torso_lean = 0.18 * (1.0 - rs)
+                        torso_twist = REST_TWIST - 0.11 * (1.0 - rs)
+                        leg_l_ang = 0.60 * (1.0 - rs)
+                        knee_l_ang = 0.88 * (1.0 - rs) + 0.22 * rs
+                        leg_r_ang = -0.44 * (1.0 - rs)
+                        knee_r_ang = 0.76 * (1.0 - rs) + 0.22 * rs
+                    ai_px = float(ai_start_pos[0] + ai_move_dir[0] * b_dist)
+                    ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * b_dist)
                 elif ai_state == "ROLL":
                     is_rolling = True
                     foot_lunge = True
