@@ -4016,15 +4016,15 @@ def main():
                     waist_z_off     = 0.11 * tuck
                     head_pitch      = 0.62 * tuck
                     inv_c           = max(0.0, -np.cos(rag_pitch)) * max(0.0, 1.0 - u_m * 1.45)
-                    py_off          = _heval(u_m, [(0.00, 0.62, 0.0), (0.35, 0.44, 0.0), (0.70, 0.36, 0.0), (1.00, 0.62, 0.0)]) + 0.16 * inv_c
+                    py_off          = _heval(u_m, [(0.00, 0.62, 0.0), (0.35, 0.42, 0.0), (0.70, 0.28, 0.0), (1.00, 0.62, 0.0)]) + 0.16 * inv_c
                     rag_roll        = 0.24 * tuck
                     sh_l_z, sh_r_z  = 0.08 * tuck, 0.08 * tuck
                     sh_l_y, sh_r_y  = 0.04 * tuck, 0.04 * tuck
-                    # Tight spherical ball tuck: thighs pulled up into chest, shins folded tight against thighs!
-                    leg_l_ang       = -2.15 * tuck
-                    leg_r_ang       = -2.05 * tuck
-                    knee_l_ang      = 0.22 + 2.13 * tuck
-                    knee_r_ang      = 0.22 + 2.06 * tuck
+                    # Instant athletic spherical ball tuck by u=0.18 (no stiff forward dive!)
+                    leg_l_ang       = _heval(u_m, [(0.00, 0.00, 0.0), (0.18,-1.75, 0.0), (0.48,-2.15, 0.0), (1.00, 0.00, 0.0)])
+                    leg_r_ang       = _heval(u_m, [(0.00, 0.00, 0.0), (0.18,-1.68, 0.0), (0.48,-2.05, 0.0), (1.00, 0.00, 0.0)])
+                    knee_l_ang      = _heval(u_m, [(0.00, 0.22, 0.0), (0.18, 1.95, 0.0), (0.48, 2.35, 0.0), (1.00, 0.22, 0.0)])
+                    knee_r_ang      = _heval(u_m, [(0.00, 0.22, 0.0), (0.18, 1.88, 0.0), (0.48, 2.28, 0.0), (1.00, 0.22, 0.0)])
                     # Sword stays cleanly on LEFT (+X) side pointing forward & snapped parallel to ground during roll!
                     tot_p           = rag_pitch + torso_lean + pelvis_pitch
                     sw_par          = 1.45 - tot_p
@@ -4035,10 +4035,12 @@ def main():
                     elbow_r_ang     = REST_ELBOW * (1.0 - 0.60 * tuck) + 0.45 * (0.60 * tuck)
                     left_hand_release = _heval(u_m, [(0.00, 0.00, 0.0), (0.28, 1.00, 0.0), (0.72, 1.00, 0.0), (1.00, 0.00, 0.0)])
                 elif ai_state == "ROLL_TO_SLASH":
-                    # DS2 2H Greatsword Rolling Poke (from ds2 great sword two hand rolling.mov):
-                    # 1) Grounded spherical forward roll (back stays ON dirt through exit, zero floating!) with ground-clamped blade on LEFT side
-                    # 2) Exits LOW in crouched split stance, rotating feet & body RIGHT (spin_yaw=-0.82) to coil tightly on RIGHT side
-                    # 3) Planted-feet lance poke (foot_y=0.00) with BOTH ARMS EXTENDED STRAIGHT OUT at shoulder height (sw=-0.72, wp=+1.58)!
+                    # DS2 2H Greatsword Rolling Poke (matched to ds2 rolling.mov + IMG_4195.jpeg side stance):
+                    # 1) Instant-tuck spherical forward roll grounded cleanly on dirt (zero dive, zero exit air gap!)
+                    # 2) Exits into WIDE SIDEWAYS INLINE STANCE facing right (spin_yaw=-1.35, head_yaw=+1.15 on target!),
+                    #    upright centered torso, weight shifted BACK onto rear leg, both hands coiled on right hip!
+                    # 3) Weight shifts FORWARD onto bent front leg -> upright centered poke FORWARD & SLIGHTLY UP (both arms 100% visible!)
+                    # 4) Slow, controlled turn back & rest onto shoulder!
                     if u_m < 0.34:
                         is_rolling = True
                         foot_lunge = True
@@ -4048,22 +4050,22 @@ def main():
                         ai_px = float(ai_start_pos[0] + ai_move_dir[0] * 2.05 * r_prog)
                         ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * 2.05 * r_prog)
                         rag_pitch       = r_prog * 2.0 * np.pi
-                        torso_lean      = _heval(ru, [(0.00, 0.00, 0.0), (0.35, 1.55, 0.0), (0.70, 1.10, 0.0), (1.00, 0.36, 0.0)])
-                        pelvis_pitch    = _heval(ru, [(0.00, 0.00, 0.0), (0.40,-0.32, 0.0), (1.00,-0.12, 0.0)])
-                        torso_twist     = _heval(ru, [(0.00, REST_TWIST, 0.0), (1.00, 0.12, 0.0)])
-                        waist_z_off     = _heval(ru, [(0.00, 0.00, 0.0), (0.45, 0.11, 0.0), (1.00, 0.03, 0.0)])
+                        torso_lean      = _heval(ru, [(0.00, 0.00, 0.0), (0.30, 1.55, 0.0), (0.70, 1.05, 0.0), (1.00, 0.16, 0.0)])
+                        pelvis_pitch    = _heval(ru, [(0.00, 0.00, 0.0), (0.35,-0.32, 0.0), (1.00,-0.04, 0.0)])
+                        torso_twist     = _heval(ru, [(0.00, REST_TWIST, 0.0), (1.00, 0.00, 0.0)])
+                        waist_z_off     = _heval(ru, [(0.00, 0.00, 0.0), (0.45, 0.11, 0.0), (1.00, 0.01, 0.0)])
                         head_pitch      = 0.62 * tuck
                         inv_c           = max(0.0, -np.cos(rag_pitch)) * max(0.0, 1.0 - ru * 1.45)
-                        py_off          = _heval(ru, [(0.00, 0.62, 0.0), (0.35, 0.44, 0.0), (0.70, 0.34, 0.0), (1.00, 0.48, 0.0)]) + 0.16 * inv_c
-                        rag_roll        = _heval(ru, [(0.00, 0.00, 0.0), (0.45, 0.24, 0.0), (1.00, 0.00, 0.0)])
+                        py_off          = _heval(ru, [(0.00, 0.62, 0.0), (0.35, 0.42, 0.0), (0.70, 0.28, 0.0), (1.00, 0.54, 0.0)]) + 0.16 * inv_c
+                        rag_roll        = _heval(ru, [(0.00, 0.00, 0.0), (0.45, 0.24, 0.0), (1.00, 0.04, 0.0)])
                         sh_l_z, sh_r_z  = 0.08 * tuck, 0.08 * tuck
                         sh_l_y, sh_r_y  = 0.04 * tuck, 0.04 * tuck
-                        # Tight spherical ball tuck -> plants directly into a LOW SPLIT STANCE on exit!
-                        leg_l_ang       = _heval(ru, [(0.00, 0.00, 0.0), (0.45,-2.15, 0.0), (1.00, 0.32, 0.0)])
-                        leg_r_ang       = _heval(ru, [(0.00, 0.00, 0.0), (0.45,-2.05, 0.0), (1.00,-0.40, 0.0)])
-                        knee_l_ang      = _heval(ru, [(0.00, 0.22, 0.0), (0.45, 2.35, 0.0), (1.00, 0.78, 0.0)])
-                        knee_r_ang      = _heval(ru, [(0.00, 0.22, 0.0), (0.45, 2.28, 0.0), (1.00, 0.86, 0.0)])
-                        # Sword stays cleanly outside LEFT (+X) side pointing forward & ground-clamped (sword_thrust_z = 0.0!)
+                        # Instant athletic tuck by ru=0.18 -> plants directly into inline crouched stance on exit!
+                        leg_l_ang       = _heval(ru, [(0.00, 0.00, 0.0), (0.18,-1.75, 0.0), (0.45,-2.15, 0.0), (1.00,-0.15, 0.0)])
+                        leg_r_ang       = _heval(ru, [(0.00, 0.00, 0.0), (0.18,-1.68, 0.0), (0.45,-2.05, 0.0), (1.00,-0.10, 0.0)])
+                        knee_l_ang      = _heval(ru, [(0.00, 0.22, 0.0), (0.18, 1.95, 0.0), (0.45, 2.35, 0.0), (1.00, 0.55, 0.0)])
+                        knee_r_ang      = _heval(ru, [(0.00, 0.22, 0.0), (0.18, 1.88, 0.0), (0.45, 2.28, 0.0), (1.00, 0.48, 0.0)])
+                        # Sword stays cleanly outside LEFT (+X) side pointing forward & ground-clamped
                         tot_p           = rag_pitch + torso_lean + pelvis_pitch
                         sw_tgt          = 1.41 - tot_p
                         w_in            = min(1.0, ru / 0.20)
@@ -4077,36 +4079,39 @@ def main():
                         hu = (u_m - 0.34) / 0.66
                         foot_lunge = True
                         base_d = 2.05
-                        # Two-hand re-grip immediately out of the roll (0.45 -> 0.0 by hu=0.12) while staying CROUCHED LOW!
                         left_hand_release = _heval(hu, [(0.00, 0.45,-2.5), (0.12, 0.00, 0.0), (1.00, 0.00, 0.0)])
-                        # Tight RIGHT-side coil with BOTH FEET PLANTED FLAT ON GROUND (footL_y=+0.03, footR_y=+0.03),
-                        # then planted lunge poke with BOTH ARMS EXTENDED STRAIGHT OUT FORWARD AT SHOULDER HEIGHT (sw=-0.72, wp=+1.58)!
-                        step_d       = base_d + _heval(hu, [(0.00, 0.00, 1.6), (0.35, 0.14, 0.0), (0.51, 1.18, 0.5), (0.68, 1.24, 0.0), (1.00, 1.02, 0.0)])
-                        spin_yaw     = _heval(hu, [(0.00, 0.00, 0.0), (0.35,-0.82, 0.0), (0.51, 0.12, 0.0), (0.68, 0.10, 0.0), (1.00, 0.00, 0.0)])
-                        py_off       = _heval(hu, [(0.00, 0.48, 0.0), (0.35, 0.52, 0.0), (0.51, 0.50, 0.0), (0.68, 0.52, 0.0), (1.00, 0.62, 0.0)])
-                        pelvis_pitch = _heval(hu, [(0.00,-0.12, 0.0), (0.35,-0.06, 0.0), (0.51,-0.12, 0.0), (0.68,-0.10, 0.0), (1.00, 0.00, 0.0)])
-                        pelvis_roll  = _heval(hu, [(0.00, 0.00, 0.0), (0.35,-0.18, 0.0), (0.51, 0.10, 0.0), (0.68, 0.08, 0.0), (1.00, 0.00, 0.0)])
-                        waist_z_off  = _heval(hu, [(0.00, 0.03, 0.0), (0.35,-0.03, 0.0), (0.51, 0.05, 0.0), (0.68, 0.04, 0.0), (1.00, 0.00, 0.0)])
-                        head_pitch   = _heval(hu, [(0.00, 0.00, 0.0), (0.35, 0.04, 0.0), (0.51,-0.10, 0.0), (0.68,-0.08, 0.0), (1.00, 0.00, 0.0)])
-                        torso_lean   = _heval(hu, [(0.00, 0.36, 0.0), (0.35,-0.10, 0.0), (0.51, 0.26, 0.0), (0.68, 0.24, 0.0), (1.00, 0.00, 0.0)])
-                        torso_twist  = _heval(hu, [(0.00, 0.12, 0.0), (0.35,-0.68, 0.0), (0.51,-0.20, 0.0), (0.68,-0.16, 0.0), (1.00, REST_TWIST, 0.0)])
-                        rag_roll     = _heval(hu, [(0.00, 0.00, 0.0), (0.35,-0.22, 0.0), (0.51, 0.08, 0.0), (0.68, 0.06, 0.0), (1.00, 0.00, 0.0)])
-                        sh_l_z       = _heval(hu, [(0.00, 0.00, 0.0), (0.35,-0.08, 0.0), (0.51, 0.08, 0.0), (1.00, 0.00, 0.0)])
-                        sh_r_z       = _heval(hu, [(0.00, 0.00, 0.0), (0.35, 0.06, 0.0), (0.51, 0.10, 0.0), (1.00, 0.00, 0.0)])
-                        sh_l_y       = _heval(hu, [(0.00, 0.00, 0.0), (0.35, 0.04, 0.0), (0.51,-0.02, 0.0), (1.00, 0.00, 0.0)])
-                        sh_r_y       = _heval(hu, [(0.00, 0.00, 0.0), (0.35,-0.04, 0.0), (0.51,-0.02, 0.0), (1.00, 0.00, 0.0)])
-                        # Planted grounded split stance: rear foot NEVER kicks up (leg_l=+0.48, knee_l=0.28 -> footL_y=0.00!)
-                        leg_l_ang    = _heval(hu, [(0.00, 0.32, 0.0), (0.35,-0.46, 0.0), (0.51, 0.48, 0.0), (0.68, 0.44, 0.0), (1.00, 0.00, 0.0)])
-                        leg_r_ang    = _heval(hu, [(0.00,-0.40, 0.0), (0.35, 0.42, 0.0), (0.51,-0.62, 0.0), (0.68,-0.58, 0.0), (1.00, 0.00, 0.0)])
-                        knee_l_ang   = _heval(hu, [(0.00, 0.78, 0.0), (0.35, 0.88, 0.0), (0.51, 0.28, 0.0), (0.68, 0.28, 0.0), (1.00, 0.22, 0.0)])
-                        knee_r_ang   = _heval(hu, [(0.00, 0.86, 0.0), (0.35, 0.42, 0.0), (0.51, 0.96, 0.0), (0.68, 0.90, 0.0), (1.00, 0.22, 0.0)])
-                        # Outstretched horizontal arms at shoulder height (-0.85 + -0.72 = -1.57 = straight forward!) + blade dead-horizontal (wp=1.58)!
-                        sword_swing_ang = _heval(hu, [(0.00, 1.15, 0.0), (0.35, 0.55, 0.0), (0.51,-0.72, 0.0), (0.68,-0.66, 0.0), (1.00, REST_SWING, 0.0)])
-                        sword_yaw_ang   = _heval(hu, [(0.00, 0.08, 0.0), (0.35, 0.95, 0.0), (0.51, 0.06, 0.0), (0.68, 0.05, 0.0), (1.00, REST_YAW, 0.0)])
-                        sword_roll_ang  = _heval(hu, [(0.00, 0.25, 0.0), (0.35, 0.25, 0.0), (0.51, 0.25, 0.0), (0.68, 0.25, 0.0), (1.00, REST_ROLL, 0.0)])
+                        # Sideways inline stance facing RIGHT (spin_yaw=-1.35 at coil -> -0.95 at poke, head locked on target!):
+                        # Weight shifts BACK onto bent rear leg (hu=0.35), then FORWARD onto bent front leg (hu=0.52) with UPRIGHT torso!
+                        step_d       = base_d + _heval(hu, [(0.00, 0.00, 1.2), (0.35,-0.10, 0.0), (0.52, 0.88, 0.4), (0.68, 0.94, 0.0), (1.00, 0.82, 0.0)])
+                        spin_yaw     = _heval(hu, [(0.00, 0.00, 0.0), (0.35,-1.35, 0.0), (0.52,-0.95, 0.0), (0.68,-0.88, 0.0), (1.00, 0.00, 0.0)])
+                        head_yaw     = _heval(hu, [(0.00, 0.00, 0.0), (0.35, 1.15, 0.0), (0.52, 0.82, 0.0), (0.68, 0.76, 0.0), (1.00, 0.00, 0.0)])
+                        py_off       = _heval(hu, [(0.00, 0.54, 0.0), (0.35, 0.56, 0.0), (0.52, 0.55, 0.0), (0.68, 0.56, 0.0), (1.00, 0.62, 0.0)])
+                        pelvis_pitch = _heval(hu, [(0.00,-0.04, 0.0), (0.35, 0.00, 0.0), (0.52, 0.00, 0.0), (0.68, 0.00, 0.0), (1.00, 0.00, 0.0)])
+                        pelvis_roll  = _heval(hu, [(0.00, 0.00, 0.0), (0.35, 0.14, 0.0), (0.52,-0.14, 0.0), (0.68,-0.12, 0.0), (1.00, 0.00, 0.0)])
+                        waist_z_off  = _heval(hu, [(0.00, 0.01, 0.0), (0.35, 0.00, 0.0), (0.52, 0.02, 0.0), (0.68, 0.02, 0.0), (1.00, 0.00, 0.0)])
+                        head_pitch   = _heval(hu, [(0.00, 0.00, 0.0), (0.35, 0.02, 0.0), (0.52,-0.04, 0.0), (0.68,-0.04, 0.0), (1.00, 0.00, 0.0)])
+                        # Upright, centered torso (torso_lean ~ 0.00 -> +0.04!) — weight shifts BACK (+0.14 roll) -> FORWARD (-0.12 roll)!
+                        torso_lean   = _heval(hu, [(0.00, 0.16, 0.0), (0.35, 0.00, 0.0), (0.52, 0.04, 0.0), (0.68, 0.04, 0.0), (1.00, 0.00, 0.0)])
+                        torso_twist  = _heval(hu, [(0.00, 0.00, 0.0), (0.35,-0.25, 0.0), (0.52, 0.35, 0.0), (0.68, 0.30, 0.0), (1.00, REST_TWIST, 0.0)])
+                        rag_roll     = _heval(hu, [(0.00, 0.04, 0.0), (0.35, 0.14, 0.0), (0.52,-0.12, 0.0), (0.68,-0.10, 0.0), (1.00, 0.00, 0.0)])
+                        sh_l_z       = _heval(hu, [(0.00, 0.00, 0.0), (0.35,-0.04, 0.0), (0.52, 0.06, 0.0), (1.00, 0.00, 0.0)])
+                        sh_r_z       = _heval(hu, [(0.00, 0.00, 0.0), (0.35, 0.04, 0.0), (0.52, 0.08, 0.0), (1.00, 0.00, 0.0)])
+                        sh_l_y       = _heval(hu, [(0.00, 0.00, 0.0), (0.35, 0.02, 0.0), (0.52, 0.02, 0.0), (1.00, 0.00, 0.0)])
+                        sh_r_y       = _heval(hu, [(0.00, 0.00, 0.0), (0.35,-0.04, 0.0), (0.52, 0.04, 0.0), (1.00, 0.00, 0.0)])
+                        # Wide inline legs along attack line (leg_l_roll/leg_r_roll): weight BACK (knee_l=0.68) -> weight FWD (knee_r=0.72)!
+                        leg_l_ang    = _heval(hu, [(0.00,-0.15, 0.0), (0.35,-0.25, 0.0), (0.52, 0.10, 0.0), (0.68, 0.08, 0.0), (1.00, 0.00, 0.0)])
+                        leg_r_ang    = _heval(hu, [(0.00,-0.10, 0.0), (0.35,-0.10, 0.0), (0.52,-0.30, 0.0), (0.68,-0.26, 0.0), (1.00, 0.00, 0.0)])
+                        leg_l_roll   = _heval(hu, [(0.00, 0.00, 0.0), (0.35,-0.34, 0.0), (0.52,-0.36, 0.0), (0.68,-0.34, 0.0), (1.00, 0.00, 0.0)])
+                        leg_r_roll   = _heval(hu, [(0.00, 0.00, 0.0), (0.35, 0.36, 0.0), (0.52, 0.36, 0.0), (0.68, 0.34, 0.0), (1.00, 0.00, 0.0)])
+                        knee_l_ang   = _heval(hu, [(0.00, 0.55, 0.0), (0.35, 0.68, 0.0), (0.52, 0.24, 0.0), (0.68, 0.24, 0.0), (1.00, 0.22, 0.0)])
+                        knee_r_ang   = _heval(hu, [(0.00, 0.48, 0.0), (0.35, 0.24, 0.0), (0.52, 0.72, 0.0), (0.68, 0.68, 0.0), (1.00, 0.22, 0.0)])
+                        # Both hands coiled low on right hip -> drive FORWARD & SLIGHTLY UP (dy=+0.23, dz=+1.92) -> slow controlled shoulder rest!
+                        sword_swing_ang = _heval(hu, [(0.00, 1.15, 0.0), (0.35, 1.15, 0.0), (0.52, 0.15, 0.0), (0.68, 0.18, 0.0), (1.00, REST_SWING, 0.0)])
+                        sword_yaw_ang   = _heval(hu, [(0.00, 0.08, 0.0), (0.35, 1.35, 0.0), (0.52, 0.72, 0.0), (0.68, 0.66, 0.0), (1.00, REST_YAW, 0.0)])
+                        sword_roll_ang  = _heval(hu, [(0.00, 0.25, 0.0), (0.35, 0.25, 0.0), (0.52, 0.25, 0.0), (0.68, 0.25, 0.0), (1.00, REST_ROLL, 0.0)])
                         sword_thrust_z  = 0.0
-                        elbow_r_ang     = _heval(hu, [(0.00, 0.45, 0.0), (0.35, 0.55, 0.0), (0.51, 0.05, 0.0), (0.68, 0.06, 0.0), (1.00, REST_ELBOW, 0.0)])
-                        wrist_pitch     = _heval(hu, [(0.00, 0.00, 0.0), (0.35, 0.65, 0.0), (0.51, 1.58, 0.0), (0.68, 1.52, 0.0), (1.00, 0.00, 0.0)])
+                        elbow_r_ang     = _heval(hu, [(0.00, 0.45, 0.0), (0.35, 0.65, 0.0), (0.52, 0.05, 0.0), (0.68, 0.06, 0.0), (1.00, REST_ELBOW, 0.0)])
+                        wrist_pitch     = _heval(hu, [(0.00, 0.00, 0.0), (0.35, 0.85, 0.0), (0.52, 0.62, 0.0), (0.68, 0.58, 0.0), (1.00, 0.00, 0.0)])
                         if 0.35 < hu < 0.60:
                             show_slash = True
                         if 0.42 < hu < 0.56:
@@ -4301,7 +4306,7 @@ def main():
 
             px, pz, yaw = ai_px, ai_pz, ai_yaw
             py = terrain_h(px, pz) + py_off * 1.38
-            navi_pos = (px + 0.62 + np.sin(t * 3.1) * 0.12, py + 1.08 + np.sin(t * 4.5) * 0.14, pz + 0.15)
+            navi_pos = (px - 0.55 + np.sin(t * 3.1) * 0.12, py + 1.48 + np.sin(t * 4.5) * 0.14, pz - 0.25)
             # --- Stateless Weighted-Interest Lock-On Camera (Dark Souls / Zelda style, zero FSM!) ---
             w_sum = 0.0
             ix_sum, iy_sum, iz_sum = 0.0, 0.0, 0.0
