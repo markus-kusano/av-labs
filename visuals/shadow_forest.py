@@ -2530,7 +2530,7 @@ def main():
                 lx, lz = -fz, fx
                 rx, rz = fz, -fx
                 if m_name == "LIGHT_VERTICAL":
-                    ai_dur = 1.32
+                    ai_dur = 1.24
                     ai_move_dir = np.array([fx, fz], dtype=np.float32)
                 elif m_name == "HEAVY_VERTICAL":
                     ai_dur = 1.92  # Legendary DS1 BKGS Ground-Drag -> Uppercut Golf-Swing Launcher!
@@ -2542,7 +2542,7 @@ def main():
                     ai_dur = 1.92  # Legendary DS1 BKGS Uppercut Golf-Swing Launcher!
                     ai_move_dir = np.array([fx, fz], dtype=np.float32)
                 elif m_name == "BACKSTEP_ATTACK":
-                    ai_dur = 1.42  # Authentic DS1 Low Leaping Ground-Crush Slam!
+                    ai_dur = 1.68  # Authentic DS1 Low Leaping Ground-Crush Slam!
                     ai_move_dir = np.array([fx, fz], dtype=np.float32)
                 elif m_name == "RUNNING_ATTACK":
                     ai_dur = 1.54  # Authentic DS1 Sprinting Wide Ground-Drag Cleave!
@@ -2899,7 +2899,7 @@ def main():
                     # LEGENDARY DARK SOULS 1 2H BKGS HEAVY ATTACK:
                     # 1) Deep Crouch Ground-Drag Behind Right -> 2) Explosive Underhand Uppercut Carrying OVER Left Shoulder Behind Back
                     # -> 3) Lunged Momentum-Brake Dead-Stop Hold (sword stopped behind her left back, front leg lunged!) -> 4) Heave Back to Right Shoulder!
-                    w_end, s_end, h_end = 0.40, 0.62, 0.84
+                    w_end, s_end, h_end = 0.42, 0.58, 0.83
                     foot_lunge = True
                     if u_m < w_end:
                         # Phase 1: Ultra-low crouch & drag massive blade down-back into the dirt on her right side!
@@ -2921,7 +2921,7 @@ def main():
                         # Phase 2: DEVASTATING UNDERHAND GOLF-SWING UPPERCUT!
                         # Sweeps -2.75 -> -7.15 (== -0.8668 rad): scoops dirt -> launches skyward -> momentum carries blade OVER her left shoulder behind her!
                         sw_u = (u_m - w_end) / (s_end - w_end)
-                        accel = sw_u ** 2.05
+                        accel = sw_u ** 2.55
                         lunge_d = -0.32 + (1.0 - (1.0 - sw_u) ** 2.6) * 1.48
                         sword_swing_ang = -2.75 - accel * 4.40  # ends at -7.15 == -0.8668 rad (behind left shoulder!)
                         sword_yaw_ang = -0.65 + accel * 1.70    # swings across to +1.05 behind her left side!
@@ -2973,7 +2973,7 @@ def main():
                     ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * lunge_d)
                 elif ai_state == "LIGHT_VERTICAL":
                     # Clean Overhead Cleave (Exact world-pitch: shoulder -1.68 -> high overhead -0.18 -> dirt slam in front +1.22 -> shoulder -1.68!)
-                    w_end, s_end, h_end = 0.33, 0.52, 0.77
+                    w_end, s_end, h_end = 0.34, 0.48, 0.76
                     foot_lunge = True
                     if u_m < w_end:
                         cu = (u_m / w_end) ** 1.75
@@ -2990,7 +2990,7 @@ def main():
                         py_off = 0.62 - 0.14 * cu
                     elif u_m < s_end:
                         sw_u = (u_m - w_end) / (s_end - w_end)
-                        accel = sw_u ** 2.15
+                        accel = sw_u ** 2.65
                         lunge_d = -0.20 + (1.0 - (1.0 - sw_u) ** 2.8) * 0.90
                         sword_swing_ang = -0.18 + accel * 1.40  # slams cleanly down-forward into the dirt (+1.22)!
                         sword_yaw_ang, sword_roll_ang = 0.0, 0.0
@@ -3175,12 +3175,26 @@ def main():
                     ai_px = float(ai_start_pos[0] + ai_move_dir[0] * step_d)
                     ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * step_d)
                 elif ai_state == "BACKSTEP_ATTACK":
-                    # Authentic DS1 2H BKGS Backstep Ground-Crush Slam (Exact world-pitch: -1.68 -> -0.22 overhead -> +1.10 flat ground crush -> -1.68 shoulder!)
-                    w_end, s_end, h_end = 0.32, 0.52, 0.79
+                    # True DS1 Backstep Crush: 1) Crisp Backward Dodge-Hop (-1.85u) -> 2) Forward Surge + Overhead Raise -> 3) Snappy Flat Ground-Crush Slam -> 4) Dead-Stop Hold -> 5) Shoulder Heave!
+                    bs_end, w_end, s_end, h_end = 0.24, 0.44, 0.57, 0.80
                     foot_lunge = True
-                    if u_m < w_end:
-                        cu_b = (u_m / w_end) ** 1.35
-                        step_d = 0.85 * cu_b
+                    if u_m < bs_end:
+                        # Phase 1: Crisp backward dodge-hop (-1.85u) with tucked knees & blade resting on right shoulder!
+                        bu = u_m / bs_end
+                        b_ease = 1.0 - (1.0 - bu) ** 2.4
+                        hop_k = np.sin(bu * np.pi)
+                        step_d = -1.85 * b_ease
+                        sword_swing_ang, sword_yaw_ang, sword_roll_ang = REST_SWING, REST_YAW, REST_ROLL
+                        torso_lean = 0.16 * hop_k
+                        torso_twist = REST_TWIST
+                        leg_l_ang, leg_r_ang = -0.55 * hop_k, -0.35 * hop_k
+                        knee_l_ang, knee_r_ang = 0.22 + 1.05 * hop_k, 0.22 + 0.95 * hop_k
+                        elbow_r_ang = REST_ELBOW
+                        py_off = 0.50 + hop_k * 0.32
+                    elif u_m < w_end:
+                        # Phase 2: Plant & surge explosively forward (-1.85 -> -0.25) while raising massive blade overhead!
+                        cu_b = ((u_m - bs_end) / (w_end - bs_end)) ** 1.30
+                        step_d = -1.85 + 1.60 * cu_b
                         sword_swing_ang = REST_SWING + (-0.22 - REST_SWING) * cu_b
                         sword_yaw_ang = REST_YAW * (1.0 - cu_b)
                         sword_roll_ang = REST_ROLL * (1.0 - cu_b)
@@ -3189,27 +3203,29 @@ def main():
                         leg_l_ang, leg_r_ang = -0.35 * cu_b, 0.45 * cu_b
                         knee_l_ang, knee_r_ang = 0.22 + 0.55 * cu_b, 0.22 + 0.45 * cu_b
                         elbow_r_ang = REST_ELBOW + (0.60 - REST_ELBOW) * cu_b
-                        py_off = 0.62 + np.sin(cu_b * np.pi) * 0.20
+                        py_off = 0.62 + np.sin(cu_b * np.pi) * 0.18
                     elif u_m < s_end:
+                        # Phase 3: SNAPPY PUNISHING GROUND-CRUSH SLAM! (-0.25 -> +1.15)
                         sw_u = (u_m - w_end) / (s_end - w_end)
-                        accel = sw_u ** 2.15
-                        step_d = 0.85 + (1.0 - (1.0 - sw_u) ** 2.6) * 0.95
-                        sword_swing_ang = -0.22 + accel * 1.32  # +1.10 + 0.95 torso_lean + 0.50 - 0.08 = +2.47 rad (flat into dirt!)
+                        accel = sw_u ** 2.65
+                        step_d = -0.25 + (1.0 - (1.0 - sw_u) ** 2.6) * 1.40
+                        sword_swing_ang = -0.22 + accel * 1.32  # +1.10 flat ground crush!
                         sword_yaw_ang, sword_roll_ang = 0.0, 0.0
-                        torso_lean = -0.28 + accel * 1.23  # +0.95 ultra-low crush!
+                        torso_lean = -0.28 + accel * 1.23       # +0.95 ultra-low crush!
                         torso_twist = -0.22 * accel
                         leg_l_ang, leg_r_ang = -0.35 + sw_u * 1.40, 0.45 - sw_u * 1.65
                         knee_l_ang, knee_r_ang = 0.77 - sw_u * 0.35, 0.67 + sw_u * 0.75
                         elbow_r_ang = 0.60 - accel * 0.52
                         py_off = 0.62 - accel * 0.26
                         show_slash = True
-                        if sw_u > 0.60:
+                        if sw_u > 0.55:
                             ground_slam_dust = True
-                            cam_shake = max(cam_shake, 0.22)
+                            cam_shake = max(cam_shake, 0.24)
                     elif u_m < h_end:
+                        # Phase 4: Heavy ground-crush dead-stop hold!
                         du_h = (u_m - s_end) / (h_end - s_end)
                         quiv = np.exp(-du_h * 7.5) * np.sin(du_h * 28.0) * 0.055
-                        step_d = 1.80
+                        step_d = 1.15
                         sword_swing_ang = 1.10 + quiv
                         sword_yaw_ang, sword_roll_ang = 0.0, 0.0
                         torso_lean = 0.95 + quiv * 0.5
@@ -3221,9 +3237,10 @@ def main():
                         if du_h < 0.25:
                             ground_slam_dust = True
                     else:
+                        # Phase 5: Heavy heave straight back onto right shoulder!
                         ru = (u_m - h_end) / (1.0 - h_end)
                         hs = ru * ru * (3.0 - 2.0 * ru)
-                        step_d = 1.80 * (1.0 - hs * 0.14)
+                        step_d = 1.15 * (1.0 - hs * 0.14)
                         sword_swing_ang = 1.10 * (1.0 - hs) + REST_SWING * hs
                         sword_yaw_ang = REST_YAW * hs
                         sword_roll_ang = REST_ROLL * hs
