@@ -1678,6 +1678,8 @@ def main():
         sword_thrust_z = 0.0
         torso_lean = 0.0
         torso_twist = 0.0
+        pelvis_pitch = 0.0
+        pelvis_roll = 0.0
         leg_l_ang = 0.0
         leg_r_ang = 0.0
         leg_l_roll = 0.0
@@ -2892,7 +2894,7 @@ def main():
                         ai_pz += (mvz / mvl) * spd * dt_p
                         walk_phase = t * 7.4
                 elif MOVESET_DEMO:
-                    # Moveset Demo Mode: clean open-clearing showcase cycling through every move with a 0.60s shoulder-rest pause!
+                    # Moveset Demo Mode: continuous open-clearing showcase (no teleporting so camera stays silky smooth!)
                     ai_yaw = float(np.pi)
                     player_stamina = max_stamina
                     demo_pause -= dt_p
@@ -2900,11 +2902,9 @@ def main():
                         m_name, m_lbl = DEMO_MOVES[demo_idx % len(DEMO_MOVES)]
                         demo_idx += 1
                         demo_label = m_lbl
-                        # Keep Mr. Teehee in a clean open clearing (avoid drifting into distant trees!)
-                        if np.hypot(ai_px - 0.0, ai_pz - (-20.5)) > 6.5:
-                            ai_px, ai_pz = 0.0, -20.5
                         start_ai_move(m_name)
-                        demo_pause = 0.60
+                        # Extra beat after ROLL_TO_SLASH right before the jump showcase begins
+                        demo_pause = 0.85 if m_name == "ROLL_TO_SLASH" else 0.62
                     else:
                         demo_label = "2H SHOULDER REST"
                     walk_phase = 0.0
@@ -3300,11 +3300,12 @@ def main():
                         sword_swing_ang, sword_yaw_ang, sword_roll_ang = REST_SWING, REST_YAW, REST_ROLL
                         elbow_r_ang = REST_ELBOW
                         if bu < 0.26:
-                            # 1a: Drop hips slightly, front right leg loads push-off while rear left leg reaches back first!
+                            # 1a: Drop hips slightly, tailbone tucks back while chest arches forward (C-curve coil!)
                             cu = bu / 0.26
                             step_d = -0.22 * (cu ** 1.4)
-                            py_off = 0.62 - 0.09 * cu
-                            torso_lean = 0.22 * cu
+                            py_off = 0.62 - 0.10 * cu
+                            pelvis_pitch = -0.24 * cu
+                            torso_lean = 0.44 * cu
                             torso_twist = REST_TWIST - 0.22 * cu
                             sh_l_z, sh_r_z = -0.08 * cu, 0.04 * cu
                             sh_l_y, sh_r_y = 0.02 * cu, -0.01 * cu
@@ -3312,29 +3313,32 @@ def main():
                             leg_l_ang, knee_l_ang = 0.58 * cu, 0.22 + 0.48 * cu
                             leg_r_ang, knee_r_ang = -0.32 * cu, 0.22 + 0.68 * cu
                         elif bu < 0.72:
-                            # 1b: Low skimming split-stride backward launch + right shoulder pulls back fluidly!
+                            # 1b: Dramatic hip-led backward launch — invisible string pulls tailbone back while chest arches forward in a C-curve!
                             su = (bu - 0.26) / 0.46
                             s_ease = 1.0 - (1.0 - su) ** 1.75
+                            c_arc = np.sin(su * np.pi)
                             step_d = -0.22 - 1.48 * s_ease
-                            py_off = 0.53 + 0.14 * np.sin(su * np.pi)
-                            torso_lean = 0.22 - 0.04 * su
+                            py_off = 0.52 + 0.15 * c_arc
+                            pelvis_pitch = -0.24 - 0.34 * c_arc      # -0.58 tailbone yanked backward!
+                            torso_lean = 0.44 + 0.44 * c_arc         # +0.88 upper torso arches sharply forward over hips!
                             torso_twist = REST_TWIST - 0.22 - 0.12 * su
                             sh_l_z = -0.08 + 0.13 * su           # left shoulder opens slightly forward (+0.05)
                             sh_r_z = 0.04 - 0.15 * su            # right sword shoulder pulls BACK (-0.11)!
                             sh_l_y = 0.02 - 0.01 * su
-                            sh_r_y = -0.01 + 0.045 * np.sin(su * np.pi)
-                            wrist_pitch = -0.06 - 0.10 * np.sin(su * np.pi)  # blade trails backward inertia
+                            sh_r_y = -0.01 + 0.045 * c_arc
+                            wrist_pitch = -0.06 - 0.12 * c_arc   # blade trails inertia
                             leg_l_ang = 0.58 + 0.44 * su         # +1.02 wide rear reach
                             knee_l_ang = 0.70 - 0.46 * su        # 0.24 reaching straight back for ground
                             leg_r_ang = -0.32 - 0.50 * su        # -0.82 trailing front push-off leg
                             knee_r_ang = 0.90 - 0.72 * su        # 0.18 straight push-off extension
                         else:
-                            # 1c: Rear foot plants & HOLDS the coiled split-lunge with right shoulder cocked back!
+                            # 1c: Rear foot plants & HOLDS the coiled split-lunge with curved athletic spring posture!
                             lu = (bu - 0.72) / 0.28
                             l_ease = 1.0 - (1.0 - lu) ** 1.8
                             step_d = -1.70 - 0.25 * l_ease       # lands at -1.95u
-                            py_off = 0.53 - 0.05 * l_ease        # coils low at 0.48
-                            torso_lean = 0.18 + 0.08 * l_ease    # 0.26 forward athletic lean
+                            py_off = 0.52 - 0.04 * l_ease        # coils low at 0.48
+                            pelvis_pitch = -0.24 + 0.10 * l_ease # -0.14 hips still coiled low
+                            torso_lean = 0.44 - 0.08 * l_ease    # +0.36 coiled forward lean
                             torso_twist = REST_TWIST - 0.34 * (1.0 - 0.25 * l_ease)
                             sh_l_z, sh_r_z = 0.05, -0.11         # right shoulder stays cocked back, ready to unleash!
                             sh_l_y, sh_r_y = 0.01, -0.02 * l_ease
@@ -3350,7 +3354,8 @@ def main():
                         sword_swing_ang = REST_SWING + (-0.22 - REST_SWING) * cu_b
                         sword_yaw_ang = REST_YAW * (1.0 - cu_b)
                         sword_roll_ang = REST_ROLL * (1.0 - cu_b)
-                        torso_lean = 0.26 + (-0.22 - 0.26) * cu_b
+                        pelvis_pitch = -0.14 * (1.0 - cu_b)
+                        torso_lean = 0.36 + (-0.22 - 0.36) * cu_b
                         torso_twist = (REST_TWIST - 0.255) * (1.0 - cu_b)
                         sh_l_z = 0.05 * (1.0 - cu_b) - 0.04 * cu_b
                         sh_r_z = -0.11 * (1.0 - cu_b) - 0.07 * cu_b
@@ -3433,12 +3438,14 @@ def main():
                     foot_lunge = True
                     elbow_r_ang = 0.58
                     if u_m < 0.24:
-                        # Phase 1: Coil on push-off leg (right leg for dodge left, left leg for dodge right)
+                        # Phase 1: Coil on push-off leg (hips dip & load laterally)
                         cu_d = u_m / 0.24
                         lat_d = -0.14 * cu_d
                         py_off = 0.62 - 0.12 * cu_d
-                        torso_lean = 0.20 * cu_d
-                        rag_roll = -sgn * 0.08 * cu_d
+                        pelvis_pitch = -0.16 * cu_d
+                        torso_lean = 0.34 * cu_d
+                        pelvis_roll = sgn * 0.14 * cu_d
+                        rag_roll = -sgn * 0.18 * cu_d
                         sh_l_z, sh_r_z = -sgn * 0.06 * cu_d, sgn * 0.05 * cu_d
                         sh_l_y, sh_r_y = -0.02 * cu_d, -0.02 * cu_d
                         wrist_pitch = -0.06 * cu_d
@@ -3450,15 +3457,17 @@ def main():
                             leg_l_ang, knee_l_ang, leg_l_roll = -0.52 * cu_d, 0.22 + 0.98 * cu_d, 0.18 * cu_d
                             leg_r_ang, knee_r_ang, leg_r_roll = -0.18 * cu_d, 0.22 + 0.25 * cu_d, -0.14 * cu_d
                     elif u_m < 0.72:
-                        # Phase 2: Push-off leg explodes STRAIGHT, launching her sideways; shoulders open & blade trails!
+                        # Phase 2: Push-off leg explodes STRAIGHT; hips lead sideways in a snappy lateral C-curve while upper torso counter-arcs!
                         hu_d = (u_m - 0.24) / 0.48
                         burst = 1.0 - (1.0 - hu_d) ** 2.6
                         lat_d = -0.14 + 2.18 * burst
                         hop_arc = np.sin(hu_d * np.pi)
                         py_off = 0.54 + hop_arc * 0.22
-                        torso_lean = 0.20 + 0.06 * hop_arc
-                        rag_roll = sgn * 0.12 * hop_arc  # subtle natural athletic counter-balance (NOT 45 deg!)
-                        torso_twist = -sgn * 0.24 * hop_arc
+                        pelvis_pitch = -0.16 - 0.22 * hop_arc
+                        torso_lean = 0.34 + 0.24 * hop_arc
+                        pelvis_roll = -sgn * 0.34 * hop_arc   # hips lead sideways like pulled by a string!
+                        rag_roll = sgn * 0.40 * hop_arc       # upper torso counter-curves into dramatic lateral C-arc!
+                        torso_twist = -sgn * 0.26 * hop_arc
                         sh_l_z = (0.07 if is_left else -0.09) * hop_arc
                         sh_r_z = (-0.09 if is_left else 0.07) * hop_arc
                         sh_l_y, sh_r_y = 0.03 * hop_arc, 0.03 * hop_arc
@@ -3476,8 +3485,10 @@ def main():
                         absorb = np.sin(lu_d * np.pi)
                         lat_d = 2.04 + 0.21 * lu_d
                         py_off = 0.62 - 0.11 * absorb
-                        torso_lean = 0.20 * (1.0 - lu_d) + 0.10 * absorb
-                        rag_roll = sgn * 0.08 * absorb
+                        pelvis_pitch = -0.14 * (1.0 - lu_d)
+                        torso_lean = 0.24 * (1.0 - lu_d) + 0.10 * absorb
+                        pelvis_roll = -sgn * 0.10 * absorb
+                        rag_roll = sgn * 0.14 * absorb
                         sh_l_y, sh_r_y = -0.025 * absorb, -0.025 * absorb
                         wrist_pitch = 0.08 * absorb
                         if is_left:
@@ -3511,13 +3522,14 @@ def main():
                     sword_swing_ang, sword_yaw_ang, sword_roll_ang = REST_SWING, REST_YAW, REST_ROLL
                     elbow_r_ang = REST_ELBOW
                     foot_lunge = True
-                    # Natural 4-Phase One-Foot-First Split-Stride Backstep (matching jump.mov reference!):
-                    # 1) Rear-foot reach & front-foot load -> 2) Low skimming split-stride launch -> 3) Rear-foot catch -> 4) Front-foot pull-in & settle!
+                    # Dramatic Hip-Led Split-Stride Backstep (invisible string pulling tailbone back into a Mario 64 C-curve!):
+                    # 1) Rear-foot reach & tailbone tuck -> 2) Hip-led C-curve launch -> 3) Rear-foot catch -> 4) Front-foot pull-in & settle!
                     if u_m < 0.22:
                         cu = u_m / 0.22
                         b_dist = 0.22 * (cu ** 1.4)
-                        py_off = 0.62 - 0.09 * cu
-                        torso_lean = 0.22 * cu
+                        py_off = 0.62 - 0.10 * cu
+                        pelvis_pitch = -0.24 * cu
+                        torso_lean = 0.44 * cu
                         torso_twist = REST_TWIST - 0.22 * cu
                         sh_l_z, sh_r_z = -0.08 * cu, 0.04 * cu
                         sh_l_y, sh_r_y = 0.02 * cu, -0.01 * cu
@@ -3527,15 +3539,17 @@ def main():
                     elif u_m < 0.56:
                         su = (u_m - 0.22) / 0.34
                         s_ease = 1.0 - (1.0 - su) ** 1.75
+                        c_arc = np.sin(su * np.pi)
                         b_dist = 0.22 + 1.56 * s_ease
-                        py_off = 0.53 + 0.15 * np.sin(su * np.pi)  # Low, skimming ground-hugging stride!
-                        torso_lean = 0.22 - 0.04 * su
+                        py_off = 0.52 + 0.16 * c_arc         # Low, skimming ground-hugging stride!
+                        pelvis_pitch = -0.24 - 0.38 * c_arc  # -0.62 tailbone pulled sharply backward!
+                        torso_lean = 0.44 + 0.48 * c_arc     # +0.92 upper torso arches forward over hips (dramatic C-curve!)
                         torso_twist = REST_TWIST - 0.22 - 0.12 * su
                         sh_l_z = -0.08 + 0.13 * su           # left shoulder opens slightly forward (+0.05)
                         sh_r_z = 0.04 - 0.15 * su            # right sword shoulder pulls BACK (-0.11)!
                         sh_l_y = 0.02 - 0.01 * su
-                        sh_r_y = -0.01 + 0.045 * np.sin(su * np.pi)
-                        wrist_pitch = -0.06 - 0.10 * np.sin(su * np.pi)
+                        sh_r_y = -0.01 + 0.045 * c_arc
+                        wrist_pitch = -0.06 - 0.12 * c_arc
                         leg_l_ang = 0.58 + 0.44 * su         # +1.02 rear leg reaching far back
                         knee_l_ang = 0.70 - 0.46 * su        # 0.24 extended back for landing
                         leg_r_ang = -0.32 - 0.50 * su        # -0.82 front push-off leg trailing forward
@@ -3544,8 +3558,9 @@ def main():
                         lu = (u_m - 0.56) / 0.22
                         l_ease = 1.0 - (1.0 - lu) ** 1.8
                         b_dist = 1.78 + 0.34 * l_ease
-                        py_off = 0.53 - 0.08 * np.sin(lu * np.pi)
-                        torso_lean = 0.18 + 0.06 * np.sin(lu * np.pi)
+                        py_off = 0.52 - 0.08 * np.sin(lu * np.pi)
+                        pelvis_pitch = -0.24 * (1.0 - 0.55 * l_ease)
+                        torso_lean = 0.44 - 0.16 * l_ease + 0.06 * np.sin(lu * np.pi)
                         torso_twist = REST_TWIST - 0.34 * (1.0 - 0.5 * l_ease)
                         sh_l_z = 0.05 * (1.0 - 0.4 * l_ease)
                         sh_r_z = -0.11 + 0.04 * l_ease
@@ -3560,8 +3575,9 @@ def main():
                         ru = (u_m - 0.78) / 0.22
                         rs = ru * ru * (3.0 - 2.0 * ru)
                         b_dist = 2.12 + 0.03 * rs
-                        py_off = 0.53 + 0.09 * rs
-                        torso_lean = 0.18 * (1.0 - rs)
+                        py_off = 0.52 + 0.10 * rs
+                        pelvis_pitch = -0.108 * (1.0 - rs)
+                        torso_lean = 0.28 * (1.0 - rs)
                         torso_twist = REST_TWIST - 0.17 * (1.0 - rs)
                         sh_l_z, sh_r_z = 0.03 * (1.0 - rs), -0.07 * (1.0 - rs)
                         sh_l_y, sh_r_y = 0.0, 0.0
@@ -4521,13 +4537,13 @@ def main():
             h_above = max(0.0, py - terrain_h(px, pz) - 0.30)
             sh_sc = max(0.12, 1.0 - h_above * 0.135)
             draw(shadow_mesh, mat4_translate(px, terrain_h(px, pz) + 0.03, pz) @ mat4_scale(sh_sc, 1.0, sh_sc))
-        # Pelvis / Hips root (stays grounded with legs, only subtle hip follow on twists/leans!)
+        # Pelvis / Hips root (independent pelvis_pitch & pelvis_roll enable dramatic C-curve arching!)
         is_rag = (rag_pitch != 0.0)
         p_root = (
             mat4_translate(px, py + bob, pz)
             @ mat4_rot_y(yaw + (0.0 if is_rag else torso_twist * 0.28))
-            @ mat4_rot_x(rag_pitch + (0.0 if is_rag else torso_lean * 0.22))
-            @ mat4_rot_z(rag_roll if is_rag else rag_roll * 0.25)
+            @ mat4_rot_x(rag_pitch + (0.0 if is_rag else torso_lean * 0.22 + pelvis_pitch))
+            @ mat4_rot_z(rag_roll if is_rag else rag_roll * 0.25 + pelvis_roll)
         )
         # Articulated Waist Pivot at y = 0.42 (upper torso, head, & arms bend/twist fluidly at the waist!)
         w_walk_twist = np.sin(walk_phase) * 0.10 if walk_phase > 0 else 0.0
@@ -4559,8 +4575,8 @@ def main():
                 # Flared Black Knight Side Hip Tassets flanking her chainmail skirt!
                 draw(bk_tasset, p_root @ mat4_translate(s_col * 0.22, 0.26, 0.0) @ mat4_rot_z(s_col * 0.34), tex=tex_armor, emissive=0.06 + t_em)
 
-            # Articulated Neck with natural gaze stabilization (keeps eyes locked forward while torso leans & twists!)
-            auto_hp = 0.0 if is_rag else float(np.clip(-torso_lean * 0.48, -0.42, 0.42))
+            # Articulated Neck with natural gaze stabilization (keeps eyes locked forward while torso & pelvis curve!)
+            auto_hp = 0.0 if is_rag else float(np.clip(-(torso_lean + pelvis_pitch) * 0.52, -0.45, 0.45))
             auto_hy = 0.0 if is_rag else float(np.clip(-torso_twist * 0.55, -0.48, 0.48))
             h_root = u_torso_mat @ mat4_translate(0, 0.88, 0) @ mat4_rot_y(auto_hy + head_yaw) @ mat4_rot_x(auto_hp + head_pitch)
             draw(skin_head, h_root)
