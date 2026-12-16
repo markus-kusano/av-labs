@@ -1700,6 +1700,7 @@ def main():
         wrist_pitch = 0.0
         wrist_roll = 0.0
         left_hand_knee = 0.0
+        left_hand_release = 0.0
         foot_lunge = False
         sword_in_hand = False
         sword_on_back = True
@@ -4011,9 +4012,9 @@ def main():
                     elbow_r_ang = 0.85
                 elif ai_state == "ROLL_TO_SLASH":
                     # DS2 2H Greatsword Rolling Poke (from ds2 great sword two hand rolling.mov):
-                    # 1) Grounded forward tumble roll (0.00 -> 0.34)
-                    # 2) Side-bend & lean-back coiled anchor beside right hip with blade aimed dead-forward (hu = 0.00 -> 0.28)
-                    # 3) Explosive dead-horizontal piercing lance poke driving hips/torso forward (hu = 0.28 -> 0.45, dz=+1.96, dy=-0.06!)
+                    # 1) Grounded forward roll with lowered sword & momentary off-hand release, exiting LOW in a split-stance crouch (NEVER stands up!)
+                    # 2) Seamless two-hand re-grip sweeping sword to right side -> side-bend & lean-back coiled lance anchor (hu = 0.00 -> 0.28)
+                    # 3) Explosive dead-horizontal piercing lance poke (hu = 0.28 -> 0.45, dz=+1.96, dy=-0.06!)
                     # 4) Brief piercing follow-through -> weighty retraction & heave back onto right shoulder (hu = 0.64 -> 1.00)!
                     if u_m < 0.34:
                         is_rolling = True
@@ -4023,44 +4024,53 @@ def main():
                         tuck = np.sin(ru * np.pi)
                         ai_px = float(ai_start_pos[0] + ai_move_dir[0] * 2.05 * r_prog)
                         ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * 2.05 * r_prog)
-                        py_off = 0.62 - 0.30 * (tuck ** 0.55)
-                        rag_pitch = r_prog * 2.0 * np.pi
-                        rag_roll = 0.22 * tuck
-                        sh_l_z, sh_r_z = 0.05 * tuck, 0.06 * tuck
-                        sh_l_y, sh_r_y = 0.03 * tuck, 0.03 * tuck
-                        leg_l_ang, leg_r_ang = -1.15 * tuck, -1.05 * tuck
-                        knee_l_ang, knee_r_ang = 0.22 + 1.48 * tuck, 0.22 + 1.40 * tuck
-                        elbow_r_ang = 0.85
-                        sword_swing_ang, sword_yaw_ang, sword_roll_ang = REST_SWING, REST_YAW, REST_ROLL
+                        # Stay crouched low on exit (0.62 -> 0.30 mid-roll -> 0.42 low split crouch, zero stand-up pop!)
+                        py_off          = _heval(ru, [(0.00, 0.62, 0.0), (0.48, 0.30, 0.0), (1.00, 0.42, 0.0)])
+                        rag_pitch       = r_prog * (2.0 * np.pi + 0.24)  # matches crouched forward lean (+0.24) at hu=0.00!
+                        rag_roll        = _heval(ru, [(0.00, 0.00, 0.0), (0.50, 0.22, 0.0), (1.00, 0.08, 0.0)])
+                        sh_l_z, sh_r_z  = 0.05 * tuck, 0.06 * tuck
+                        sh_l_y, sh_r_y  = 0.03 * tuck, 0.03 * tuck
+                        # Legs tuck tightly mid-roll, then plant directly into a LOW SPLIT STANCE on exit!
+                        leg_l_ang       = _heval(ru, [(0.00, 0.00, 0.0), (0.50,-1.15, 0.0), (1.00, 0.36, 0.0)])
+                        leg_r_ang       = _heval(ru, [(0.00, 0.00, 0.0), (0.50,-1.05, 0.0), (1.00,-0.44, 0.0)])
+                        knee_l_ang      = _heval(ru, [(0.00, 0.22, 0.0), (0.50, 1.65, 0.0), (1.00, 0.86, 0.0)])
+                        knee_r_ang      = _heval(ru, [(0.00, 0.22, 0.0), (0.50, 1.58, 0.0), (1.00, 0.92, 0.0)])
+                        # Lower sword slightly on resting side & momentarily release off-hand to brace roll!
+                        sword_swing_ang = _heval(ru, [(0.00, REST_SWING, 0.0), (0.55,-0.52, 0.0), (1.00,-0.35, 0.0)])
+                        sword_yaw_ang   = _heval(ru, [(0.00, REST_YAW, 0.0),   (0.55,-0.48, 0.0), (1.00,-0.55, 0.0)])
+                        sword_roll_ang  = _heval(ru, [(0.00, REST_ROLL, 0.0),  (1.00, 0.28, 0.0)])
+                        elbow_r_ang     = _heval(ru, [(0.00, REST_ELBOW, 0.0), (0.55, 0.58, 0.0), (1.00, 0.48, 0.0)])
+                        left_hand_release = _heval(ru, [(0.00, 0.00, 0.0), (0.35, 1.00, 0.0), (0.75, 1.00, 0.0), (1.00, 0.45, -2.5)])
                     else:
                         hu = (u_m - 0.34) / 0.66
                         foot_lunge = True
                         base_d = 2.05
-                        # Continuous C1 overlapping-action curves: hips/legs lead coil (0.26) & thrust (0.44),
-                        # torso/blade lag ~0.02 behind (0.28 / 0.45) for a whip-crisp piercing lance thrust!
-                        step_d       = base_d + _heval(hu, [(0.00, 0.00, 0.0), (0.26,-0.16, 0.0), (0.45, 1.15, 0.6), (0.64, 1.22, 0.0), (1.00, 0.96, 0.0)])
-                        py_off       = _heval(hu, [(0.00, 0.44, 0.0), (0.26, 0.48, 0.0), (0.44, 0.40, 0.0), (0.62, 0.42, 0.0), (1.00, 0.62, 0.0)])
-                        pelvis_pitch = _heval(hu, [(0.00,-0.20, 0.0), (0.26, 0.14, 0.0), (0.44,-0.38, 0.0), (0.62,-0.34, 0.0), (1.00, 0.00, 0.0)])
+                        # Smooth two-hand re-grip right out of the low split crouch (0.45 -> 0.0 by hu=0.14)!
+                        left_hand_release = _heval(hu, [(0.00, 0.45,-2.5), (0.14, 0.00, 0.0), (1.00, 0.00, 0.0)])
+                        # Continuous C1 overlapping-action curves: stays LOW out of roll (0.42 -> 0.46 -> 0.40) into side-bend coil & poke!
+                        step_d       = base_d + _heval(hu, [(0.00, 0.00, 2.2), (0.26, 0.14, 0.0), (0.45, 1.25, 0.6), (0.64, 1.32, 0.0), (1.00, 1.04, 0.0)])
+                        py_off       = _heval(hu, [(0.00, 0.42, 0.0), (0.26, 0.46, 0.0), (0.44, 0.39, 0.0), (0.62, 0.42, 0.0), (1.00, 0.62, 0.0)])
+                        pelvis_pitch = _heval(hu, [(0.00,-0.18, 0.0), (0.26, 0.14, 0.0), (0.44,-0.38, 0.0), (0.62,-0.34, 0.0), (1.00, 0.00, 0.0)])
                         pelvis_roll  = _heval(hu, [(0.00, 0.00, 0.0), (0.26,-0.28, 0.0), (0.44, 0.16, 0.0), (0.62, 0.14, 0.0), (1.00, 0.00, 0.0)])
-                        waist_z_off  = _heval(hu, [(0.00, 0.03, 0.0), (0.26,-0.04, 0.0), (0.44, 0.08, 0.0), (0.62, 0.07, 0.0), (1.00, 0.00, 0.0)])
+                        waist_z_off  = _heval(hu, [(0.00, 0.04, 0.0), (0.26,-0.04, 0.0), (0.44, 0.08, 0.0), (0.62, 0.07, 0.0), (1.00, 0.00, 0.0)])
                         head_pitch   = _heval(hu, [(0.00, 0.00, 0.0), (0.28, 0.06, 0.0), (0.45,-0.14, 0.0), (0.64,-0.12, 0.0), (1.00, 0.00, 0.0)])
-                        torso_lean   = _heval(hu, [(0.00, 0.35, 0.0), (0.28,-0.22, 0.0), (0.45, 0.56, 0.0), (0.64, 0.52, 0.0), (1.00, 0.00, 0.0)])
-                        torso_twist  = _heval(hu, [(0.00,-0.20, 0.0), (0.28,-0.88, 0.0), (0.45, 0.48, 0.0), (0.64, 0.42, 0.0), (1.00, REST_TWIST, 0.0)])
-                        rag_roll     = _heval(hu, [(0.00, 0.00, 0.0), (0.28,-0.34, 0.0), (0.45, 0.14, 0.0), (0.64, 0.12, 0.0), (1.00, 0.00, 0.0)])
+                        torso_lean   = _heval(hu, [(0.00, 0.42, 0.0), (0.28,-0.20, 0.0), (0.45, 0.56, 0.0), (0.64, 0.52, 0.0), (1.00, 0.00, 0.0)])
+                        torso_twist  = _heval(hu, [(0.00,-0.18, 0.0), (0.28,-0.88, 0.0), (0.45, 0.48, 0.0), (0.64, 0.42, 0.0), (1.00, REST_TWIST, 0.0)])
+                        rag_roll     = _heval(hu, [(0.00, 0.08, 0.0), (0.28,-0.34, 0.0), (0.45, 0.14, 0.0), (0.64, 0.12, 0.0), (1.00, 0.00, 0.0)])
                         sh_l_z       = _heval(hu, [(0.00, 0.00, 0.0), (0.28, 0.14, 0.0), (0.45,-0.10, 0.0), (0.64,-0.08, 0.0), (1.00, 0.00, 0.0)])
                         sh_r_z       = _heval(hu, [(0.00, 0.00, 0.0), (0.28,-0.14, 0.0), (0.45, 0.14, 0.0), (0.64, 0.12, 0.0), (1.00, 0.00, 0.0)])
                         sh_l_y       = _heval(hu, [(0.00, 0.00, 0.0), (0.28, 0.05, 0.0), (0.45,-0.02, 0.0), (0.64,-0.02, 0.0), (1.00, 0.00, 0.0)])
                         sh_r_y       = _heval(hu, [(0.00, 0.00, 0.0), (0.28,-0.06, 0.0), (0.45,-0.02, 0.0), (0.64,-0.02, 0.0), (1.00, 0.00, 0.0)])
-                        leg_l_ang    = _heval(hu, [(0.00, 0.20, 0.0), (0.26,-0.36, 0.0), (0.44, 0.96, 0.0), (0.62, 0.92, 0.0), (1.00, 0.00, 0.0)])
-                        leg_r_ang    = _heval(hu, [(0.00,-0.25, 0.0), (0.26, 0.42, 0.0), (0.44,-1.10, 0.0), (0.62,-1.05, 0.0), (1.00, 0.00, 0.0)])
-                        knee_l_ang   = _heval(hu, [(0.00, 0.65, 0.0), (0.26, 0.92, 0.0), (0.44, 0.36, 0.0), (0.62, 0.38, 0.0), (1.00, 0.22, 0.0)])
-                        knee_r_ang   = _heval(hu, [(0.00, 0.70, 0.0), (0.26, 0.68, 0.0), (0.44, 1.24, 0.0), (0.62, 1.20, 0.0), (1.00, 0.22, 0.0)])
-                        sword_swing_ang = _heval(hu, [(0.00, REST_SWING, 0.0), (0.28, 1.38, 0.0), (0.45, 0.82, 0.0), (0.64, 0.82, 0.0), (1.00, REST_SWING, 0.0)])
-                        sword_yaw_ang   = _heval(hu, [(0.00, REST_YAW, 0.0),   (0.28, 0.82, 0.0), (0.45,-0.46, 0.0), (0.64,-0.40, 0.0), (1.00, REST_YAW, 0.0)])
-                        sword_roll_ang  = _heval(hu, [(0.00, REST_ROLL, 0.0),  (0.28, 0.25, 0.0), (0.45, 0.25, 0.0), (0.64, 0.25, 0.0), (1.00, REST_ROLL, 0.0)])
-                        sword_thrust_z  = _heval(hu, [(0.00,-0.08, 0.0),       (0.28,-0.26, 0.0), (0.45, 0.66, 0.0), (0.64, 0.60, 0.0), (1.00, 0.00, 0.0)])
-                        elbow_r_ang     = _heval(hu, [(0.00, 0.85, 0.0),       (0.28, 0.85, 0.0), (0.45, 0.06, 0.0), (0.64, 0.08, 0.0), (1.00, REST_ELBOW, 0.0)])
-                        wrist_pitch     = _heval(hu, [(0.00, 0.00, 0.0),       (0.28, 0.45, 0.0), (0.45, 0.14, 0.0), (0.64, 0.14, 0.0), (1.00, 0.00, 0.0)])
+                        leg_l_ang    = _heval(hu, [(0.00, 0.36, 0.0), (0.26,-0.32, 0.0), (0.44, 0.96, 0.0), (0.62, 0.92, 0.0), (1.00, 0.00, 0.0)])
+                        leg_r_ang    = _heval(hu, [(0.00,-0.44, 0.0), (0.26, 0.42, 0.0), (0.44,-1.10, 0.0), (0.62,-1.05, 0.0), (1.00, 0.00, 0.0)])
+                        knee_l_ang   = _heval(hu, [(0.00, 0.86, 0.0), (0.26, 0.92, 0.0), (0.44, 0.36, 0.0), (0.62, 0.38, 0.0), (1.00, 0.22, 0.0)])
+                        knee_r_ang   = _heval(hu, [(0.00, 0.92, 0.0), (0.26, 0.72, 0.0), (0.44, 1.24, 0.0), (0.62, 1.20, 0.0), (1.00, 0.22, 0.0)])
+                        sword_swing_ang = _heval(hu, [(0.00,-0.35, 0.0), (0.28, 1.38, 0.0), (0.45, 0.82, 0.0), (0.64, 0.82, 0.0), (1.00, REST_SWING, 0.0)])
+                        sword_yaw_ang   = _heval(hu, [(0.00,-0.55, 0.0), (0.28, 0.82, 0.0), (0.45,-0.46, 0.0), (0.64,-0.40, 0.0), (1.00, REST_YAW, 0.0)])
+                        sword_roll_ang  = _heval(hu, [(0.00, 0.28, 0.0), (0.28, 0.25, 0.0), (0.45, 0.25, 0.0), (0.64, 0.25, 0.0), (1.00, REST_ROLL, 0.0)])
+                        sword_thrust_z  = _heval(hu, [(0.00,-0.08, 0.0), (0.28,-0.26, 0.0), (0.45, 0.66, 0.0), (0.64, 0.60, 0.0), (1.00, 0.00, 0.0)])
+                        elbow_r_ang     = _heval(hu, [(0.00, 0.48, 0.0), (0.28, 0.85, 0.0), (0.45, 0.06, 0.0), (0.64, 0.08, 0.0), (1.00, REST_ELBOW, 0.0)])
+                        wrist_pitch     = _heval(hu, [(0.00, 0.00, 0.0), (0.28, 0.45, 0.0), (0.45, 0.14, 0.0), (0.64, 0.14, 0.0), (1.00, 0.00, 0.0)])
                         if 0.28 < hu < 0.54:
                             show_slash = True
                         if 0.36 < hu < 0.50:
@@ -5018,6 +5028,9 @@ def main():
                     if left_hand_knee > 0.0:
                         knee_p = np.array([-0.14, 0.24, 0.28], dtype=np.float32)
                         l_tgt = grip_p * (1.0 - left_hand_knee) + knee_p * left_hand_knee
+                    elif left_hand_release > 0.0:
+                        free_p = np.array([-0.32, 0.34, 0.24], dtype=np.float32)
+                        l_tgt = grip_p * (1.0 - left_hand_release) + free_p * left_hand_release
                     else:
                         l_tgt = grip_p
                     sh_l = np.array([-0.24, 0.64 + sh_l_y, sh_l_z], dtype=np.float32)
