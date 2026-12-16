@@ -13,7 +13,7 @@ import sys
 import time
 import numpy as np
 import moderngl
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 MOVESET_DEMO = ("--demo" in sys.argv)
 WAV_PATH = "/home/antigravity/av-labs/out/stage15_b_bukem_dnb_extended.wav"
@@ -745,10 +745,20 @@ def make_hud_hearts_image(hp: int, max_hp: int = 12, stamina: float = 100.0, max
     im = Image.new("RGBA", (180, 54), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     if demo_label:
-        d.rectangle([4, 8, 176, 46], fill=(26, 14, 34, 225), outline=(242, 152, 206, 245), width=2)
-        d.text((12, 13), "MOVESET DEMO", fill=(246, 164, 212, 255))
-        d.text((12, 28), demo_label[:22], fill=(255, 246, 252, 255))
-        return im
+        im_b = Image.new("RGBA", (760, 96), (0, 0, 0, 0))
+        db = ImageDraw.Draw(im_b)
+        db.rounded_rectangle([6, 6, 754, 90], radius=14, fill=(22, 12, 32, 220), outline=(248, 156, 210, 245), width=4)
+        try:
+            f_big = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 46)
+        except Exception:
+            f_big = ImageFont.load_default()
+        bbox = db.textbbox((0, 0), demo_label, font=f_big)
+        tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+        tx = max(16, (760 - tw) // 2)
+        ty = max(10, (96 - th) // 2 - 4)
+        db.text((tx + 2, ty + 2), demo_label, font=f_big, fill=(10, 4, 16, 230))
+        db.text((tx, ty), demo_label, font=f_big, fill=(255, 244, 252, 255))
+        return im_b
     num_hearts = max_hp // 2
     for h_i in range(num_hearts):
         cx = 18 + h_i * 28
@@ -1236,15 +1246,26 @@ def main():
     navi_wing_top = upload_mesh(make_fairy_wing_mesh(0.27, 0.11, (1.0, 0.88, 0.96)))
     navi_wing_bot = upload_mesh(make_fairy_wing_mesh(0.18, 0.08, (1.0, 0.82, 0.94)))
     heart_drop_mesh = upload_mesh(make_heart_drop_mesh())
-    hud_quad = upload_mesh(np.array([
-        -0.96, 0.79, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
-        -0.56, 0.79, 0.0,  0, 0, 1,  1, 1,  1, 1, 1,
-        -0.56, 0.95, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
-        -0.96, 0.79, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
-        -0.56, 0.95, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
-        -0.96, 0.95, 0.0,  0, 0, 1,  0, 0,  1, 1, 1,
-    ], dtype=np.float32))
-    tex_hud = ctx.texture((180, 54), 4, make_hud_hearts_image(12, 12, 100.0, 100.0).tobytes())
+    if MOVESET_DEMO:
+        hud_quad = upload_mesh(np.array([
+            -0.78, 0.77, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
+             0.78, 0.77, 0.0,  0, 0, 1,  1, 1,  1, 1, 1,
+             0.78, 0.96, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
+            -0.78, 0.77, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
+             0.78, 0.96, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
+            -0.78, 0.96, 0.0,  0, 0, 1,  0, 0,  1, 1, 1,
+        ], dtype=np.float32))
+        tex_hud = ctx.texture((760, 96), 4, make_hud_hearts_image(12, 12, 100.0, 100.0, demo_label="2H SHOULDER REST").tobytes())
+    else:
+        hud_quad = upload_mesh(np.array([
+            -0.96, 0.79, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
+            -0.56, 0.79, 0.0,  0, 0, 1,  1, 1,  1, 1, 1,
+            -0.56, 0.95, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
+            -0.96, 0.79, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
+            -0.56, 0.95, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
+            -0.96, 0.95, 0.0,  0, 0, 1,  0, 0,  1, 1, 1,
+        ], dtype=np.float32))
+        tex_hud = ctx.texture((180, 54), 4, make_hud_hearts_image(12, 12, 100.0, 100.0).tobytes())
     tex_hud.filter = (moderngl.LINEAR, moderngl.LINEAR)
 
     # Zombie Crumbin Meshes (rotting corpse-lavender-gray blob, bruised slate-teal belly, sickly zombie eyes & faded mane!)
@@ -3317,23 +3338,25 @@ def main():
                         hu = (u_m - 0.36) / 0.64
                         foot_lunge = True
                         base_d = 2.05
-                        if hu < 0.24:
-                            # Explosive two-handed piercing thrust straight forward out of the roll!
-                            sw_u = hu / 0.24
-                            accel = sw_u ** 2.10
-                            step_d = base_d + accel * 1.05
-                            sword_swing_ang = 0.54
-                            sword_yaw_ang = -0.25 * (1.0 - accel)
-                            sword_roll_ang = 0.32
+                        if hu < 0.32:
+                            # Smoothly bring blade from right-shoulder rest into explosive two-handed piercing thrust (zero snap!)
+                            sw_u = hu / 0.32
+                            accel = sw_u ** 2.00
+                            drop_u = min(1.0, sw_u / 0.45)
+                            step_d = base_d + accel * 1.08
+                            sword_swing_ang = REST_SWING * (1.0 - drop_u) + 0.54 * drop_u
+                            sword_yaw_ang = REST_YAW * (1.0 - accel)
+                            sword_roll_ang = REST_ROLL * (1.0 - drop_u) + 0.32 * drop_u
                             sword_thrust_z = -0.12 + accel * 0.72
                             torso_lean = 0.22 + accel * 0.56
                             torso_twist = -0.45 + accel * 0.85
                             leg_l_ang, leg_r_ang = 0.35 + sw_u * 0.62, -0.40 - sw_u * 0.72
                             knee_l_ang, knee_r_ang = 0.65 - sw_u * 0.28, 0.82 + sw_u * 0.46
-                            elbow_r_ang = 0.95 - accel * 0.88
+                            elbow_r_ang = REST_ELBOW * (1.0 - accel) + 0.07 * accel
                             py_off = 0.48 - accel * 0.08
-                            show_slash = True
-                        elif hu < 0.64:
+                            if sw_u > 0.30:
+                                show_slash = True
+                        elif hu < 0.68:
                             # Crisp extended piercing dead-stop hold (matching DS1 rolling poke freeze!)
                             step_d = base_d + 1.05
                             sword_swing_ang = 0.54
@@ -3348,7 +3371,7 @@ def main():
                             py_off = 0.40
                         else:
                             # Pull blade back and heave up onto right shoulder!
-                            rec_u = (hu - 0.64) / 0.36
+                            rec_u = (hu - 0.68) / 0.32
                             hs = rec_u * rec_u * (3.0 - 2.0 * rec_u)
                             step_d = base_d + 1.05 * (1.0 - hs * 0.20)
                             sword_swing_ang = 0.54 * (1.0 - hs) + REST_SWING * hs
