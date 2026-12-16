@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 MOVESET_DEMO = ("--demo" in sys.argv)
 WAV_PATH = "/home/antigravity/av-labs/out/stage15_b_bukem_dnb_extended.wav"
-OUT_MP4 = "/home/antigravity/av-labs/out/moveset_demo.mp4" if MOVESET_DEMO else "/home/antigravity/av-labs/out/stage17zx_heavy_ending_cam.mp4"
+OUT_MP4 = "/home/antigravity/av-labs/out/moveset_demo.mp4" if MOVESET_DEMO else "/home/antigravity/av-labs/out/stage17zy_spooky_spindly_trees.mp4"
 if "--out" in sys.argv:
     _oi = sys.argv.index("--out")
     if _oi + 1 < len(sys.argv):
@@ -213,11 +213,11 @@ def terrain_normal(x, z):
 
 
 
-TREE_CELL = 8.5
+TREE_CELL = 11.2
 
 
 def get_tree_in_cell(gx, gz):
-    if cell_hash(gx, gz, 201) > 0.62:
+    if cell_hash(gx, gz, 201) > 0.46:
         return None
     tx = (gx + 0.15 + 0.70 * cell_hash(gx, gz, 202)) * TREE_CELL
     tz = (gz + 0.15 + 0.70 * cell_hash(gx, gz, 203)) * TREE_CELL
@@ -231,7 +231,7 @@ def get_tree_in_cell(gx, gz):
             pnd = get_pond_in_cell(pcx + pdx, pcz + pdz)
             if pnd is not None and np.hypot(tx - pnd[0], tz - pnd[1]) < pnd[2] + 1.2:
                 return None
-    sc_t = 0.78 + 0.58 * cell_hash(gx, gz, 204)
+    sc_t = 0.88 + 0.48 * cell_hash(gx, gz, 204)
     rot_t = cell_hash(gx, gz, 205) * 2.0 * np.pi
     return (tx, tz, sc_t, rot_t)
 
@@ -606,6 +606,47 @@ def make_gothic_chainmail_texture() -> Image.Image:
     # Subtle rose-steel trim near the top waistband
     d.rectangle([0, 0, 63, 5], fill=(168, 98, 138))
     return im
+
+
+def make_spooky_trunk(height=7.6, segs=7, rings=9):
+    """Tall, spindly, subtly twisting gnarled Dark Souls Shadow Forest trunk."""
+    profile = [
+        (0.00, 0.54, 0.00, 0.00, (0.20, 0.13, 0.19)),
+        (0.09, 0.34, 0.05, 0.02, (0.24, 0.16, 0.22)),
+        (0.22, 0.25, 0.14, -0.06, (0.26, 0.17, 0.24)),
+        (0.38, 0.21, 0.18, -0.14, (0.25, 0.17, 0.23)),
+        (0.54, 0.17, 0.06, -0.10, (0.27, 0.18, 0.25)),
+        (0.70, 0.14, -0.10, 0.04, (0.28, 0.19, 0.26)),
+        (0.86, 0.10, -0.16, 0.12, (0.26, 0.18, 0.25)),
+        (1.00, 0.05, -0.12, 0.16, (0.24, 0.16, 0.23)),
+    ]
+    ring_pts = []
+    for fy, rad, ox, oz, col in profile:
+        y = fy * height
+        pts = []
+        for j in range(segs):
+            th = 2.0 * np.pi * j / segs + fy * 1.15  # subtle spiral bark twist!
+            # Gnarled fluted root ridges near the base
+            ridge = 1.0 + (0.24 * np.sin(th * 4.0) if fy < 0.18 else 0.07 * np.sin(th * 3.0 + fy * 5.0))
+            pts.append((ox + np.cos(th) * rad * ridge, y, oz + np.sin(th) * rad * ridge))
+        ring_pts.append((pts, col))
+    verts = []
+    for i in range(len(ring_pts) - 1):
+        r0, c0 = ring_pts[i]
+        r1, c1 = ring_pts[i + 1]
+        for j in range(segs):
+            jn = (j + 1) % segs
+            p00, p10 = r0[j], r0[jn]
+            p11, p01 = r1[jn], r1[j]
+            for tri, cols in [((p00, p10, p11), (c0, c0, c1)), ((p00, p11, p01), (c0, c1, c1))]:
+                e1 = np.subtract(tri[1], tri[0])
+                e2 = np.subtract(tri[2], tri[0])
+                n = np.cross(e2, e1)
+                nl = np.linalg.norm(n)
+                n = n / nl if nl > 1e-6 else np.array([0, 1, 0])
+                for pt, col in zip(tri, cols):
+                    verts.extend([pt[0], pt[1], pt[2], n[0], n[1], n[2], 0.5, 0.5, col[0], col[1], col[2]])
+    return np.array(verts, dtype=np.float32)
 
 def make_black_knight_greatsword():
     """Shorter sculpted all-black Black Knight Greatsword with curved notched cutouts."""
@@ -1124,7 +1165,10 @@ def main():
     flame_mesh = upload_mesh(make_octa_puff(0.18, (1.0, 0.58, 0.35)))
 
     # Gnarled Shadow Forest Tree Meshes
-    trunk_mesh = upload_mesh(make_lathe([(0.48, 0.0), (0.32, 1.2), (0.26, 2.5), (0.18, 3.4)], segs=8, color=(0.30, 0.20, 0.26)))
+    trunk_mesh = upload_mesh(make_spooky_trunk(height=7.6, segs=7))
+    root_mesh = upload_mesh(make_lathe([(0.16, 0.0), (0.10, 0.65), (0.03, 1.35)], segs=5, color=(0.21, 0.14, 0.20)))
+    branch_mesh = upload_mesh(make_lathe([(0.13, 0.0), (0.09, 1.15), (0.055, 2.35), (0.025, 3.10)], segs=5, color=(0.25, 0.17, 0.24)))
+    twig_mesh = upload_mesh(make_lathe([(0.055, 0.0), (0.032, 0.85), (0.012, 1.55)], segs=4, color=(0.28, 0.19, 0.26)))
     tex_leaves = ctx.texture((64, 64), 3, make_fluffy_leaf_texture().tobytes())
     tex_leaves.filter = (moderngl.NEAREST, moderngl.NEAREST)
     tex_leaves.repeat_x = True
@@ -1326,7 +1370,7 @@ def main():
             prog["u_use_tex"].value = 0
         vao.render()
 
-    ffmpeg_log = open("/tmp/ffmpeg_stage17zx.log", "wb")
+    ffmpeg_log = open("/tmp/ffmpeg_stage17zy.log", "wb")
     ffmpeg_cmd = [
         "ffmpeg", "-y",
         "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24",
@@ -1618,7 +1662,7 @@ def main():
     if not MOVESET_DEMO:
         populate_forest_camps(ai_px, ai_pz)
 
-    print(f"Rendering {num_frames} frames (Stage 17ZX: DS1 Heavy Attack Momentum-Brake Ending (Sword Behind Back + Deep Lunge Hold) + Higher Angled-Down Spacing Camera)...", flush=True)
+    print(f"Rendering {num_frames} frames (Stage 17ZY: Spooky Tall Spindly Detailed Gothic Trees (Sparser Map, Clear Camera Sightlines) + Full Tuned DS1 BKGS Moveset)...", flush=True)
 
     dt_p = 1.0 / FPS
     for i in range(num_frames):
@@ -3828,61 +3872,93 @@ def main():
                 sc = (0.85 + 0.25 * np.sin(t * 19.0 + idx_t * 1.7)) * hall_fade
                 draw(flame_mesh, h_xf @ mat4_translate(tx + sign * 0.1, ty + 0.12, tz) @ mat4_scale(sc, sc * 1.3, sc), emissive=0.95, alpha=hall_fade)
 
-        # 3. Infinite Procedural Shadow Forest Trees (Varied Fluffy Textured Canopies + Algorithmic Wind Sway!)
-        TREE_ARCHETYPES = [
-            # Archetype 0: Lush Wide Sakura Cloud Crown (9 varied fluffy lobes)
+        # 3. Infinite Procedural Spooky Spindly Shadow Forest Trees (Tall, Gnarled, Detailed Branches + High Canopies Clear of Camera!)
+        # Each archetype: list of branches (y_attach, yaw_deg, pitch_rad, br_scale, has_twig, leaf_puff_idx, leaf_scale)
+        SPOOKY_ARCHETYPES = [
+            # Archetype 0: Tall Twisted Weeping Sakura Spire
             [
-                (0.0, 3.85, 0.0, 1.15, 0), (-1.15, 3.30, 0.45, 0.95, 1), (1.15, 3.35, -0.35, 0.98, 2),
-                (0.30, 3.25, 1.05, 0.92, 0), (-0.40, 3.35, -1.05, 0.90, 1), (0.05, 4.55, 0.10, 0.88, 1),
-                (-0.75, 4.10, -0.55, 0.78, 3), (0.80, 4.05, 0.65, 0.80, 3), (0.0, 3.05, -0.25, 0.75, 2),
+                (4.6,   15, 0.92, 0.92, True,  0, 0.96),
+                (5.2,  132, 0.86, 0.98, True,  1, 0.90),
+                (5.8,  248, 0.90, 0.88, True,  2, 0.88),
+                (6.4,   75, 0.72, 0.82, True,  3, 0.84),
+                (7.0,  195, 0.65, 0.72, False, 1, 0.86),
+                (7.5,  310, 0.42, 0.62, False, 0, 0.92),
             ],
-            # Archetype 1: Tall Layered Blossom Spire (8 fluffy tiered lobes)
+            # Archetype 1: Wide Skeletal Gnarled Fork (eerie crooked limbs reaching high!)
             [
-                (0.0, 3.35, 0.0, 1.10, 2), (-0.90, 3.15, 0.55, 0.85, 0), (0.90, 3.20, -0.45, 0.85, 1),
-                (0.15, 3.20, 0.95, 0.82, 3), (-0.25, 4.15, -0.35, 0.95, 1), (0.45, 4.25, 0.35, 0.90, 0),
-                (0.0, 4.95, 0.0, 0.82, 1), (0.0, 5.55, 0.05, 0.58, 3),
+                (4.4,    0, 1.04, 1.05, True,  2, 0.94),
+                (4.9,  118, 0.98, 1.02, True,  0, 0.92),
+                (5.4,  230, 1.02, 0.96, True,  1, 0.88),
+                (6.2,   58, 0.78, 0.86, True,  3, 0.85),
+                (6.9,  290, 0.68, 0.76, True,  2, 0.82),
+                (7.4,  172, 0.38, 0.58, False, 1, 0.88),
             ],
-            # Archetype 2: Asymmetrical Twin-Branch Fluffy Willow-Blossom (9 organic lobes)
+            # Archetype 2: Haunted Leaning Wind-Swept Blossom Tree
             [
-                (-0.55, 3.65, 0.25, 1.08, 0), (0.85, 3.95, -0.35, 1.02, 1), (-1.35, 3.20, 0.65, 0.88, 3),
-                (1.55, 3.55, -0.60, 0.85, 2), (-0.20, 3.10, 1.10, 0.84, 1), (0.35, 3.25, -1.05, 0.88, 0),
-                (-0.65, 4.45, 0.15, 0.80, 1), (0.95, 4.65, -0.25, 0.76, 3), (0.15, 4.20, 0.35, 0.78, 2),
+                (4.8,   35, 0.96, 1.00, True,  1, 0.92),
+                (5.5,  150, 0.84, 0.94, True,  3, 0.86),
+                (6.0,  265, 0.88, 0.90, True,  0, 0.90),
+                (6.7,   95, 0.66, 0.80, True,  2, 0.82),
+                (7.3,  215, 0.52, 0.68, False, 1, 0.88),
             ],
         ]
         t_cx = int(np.floor(px / TREE_CELL))
         t_cz = int(np.floor(pz / TREE_CELL))
-        for dtx in range(-5, 6):
-            for dtz in range(-5, 6):
+        for dtx in range(-4, 5):
+            for dtz in range(-4, 5):
                 gx, gz = t_cx + dtx, t_cz + dtz
                 tr = get_tree_in_cell(gx, gz)
                 if tr is None:
                     continue
                 tx, tz, sc_t, rot_t = tr
-                if ((tx - eye[0]) * cam_fwd[0] + (tz - eye[2]) * cam_fwd[2]) < -4.5:
+                if ((tx - eye[0]) * cam_fwd[0] + (tz - eye[2]) * cam_fwd[2]) < -5.5:
                     continue
-                ty = terrain_h(tx, tz) - 0.15
-                lean_x = (cell_hash(gx, gz, 207) - 0.5) * 0.14
-                lean_z = (cell_hash(gx, gz, 208) - 0.5) * 0.14
-                # Algorithmic wind wave flowing across the forest canopy!
-                wind_p = t * 1.85 + tx * 0.28 + tz * 0.22
-                wind_sway = np.sin(wind_p) * 0.045 + np.sin(wind_p * 2.3) * 0.018
+                ty = terrain_h(tx, tz) - 0.18
+                lean_x = (cell_hash(gx, gz, 207) - 0.5) * 0.16
+                lean_z = (cell_hash(gx, gz, 208) - 0.5) * 0.16
+                wind_p = t * 1.75 + tx * 0.25 + tz * 0.20
+                wind_sway = np.sin(wind_p) * 0.042 + np.sin(wind_p * 2.2) * 0.016
                 tr_mat = mat4_translate(tx, ty, tz) @ mat4_rot_y(rot_t) @ mat4_rot_x(lean_x) @ mat4_rot_z(lean_z) @ mat4_scale(sc_t, sc_t, sc_t)
+                # Tall twisting spindly trunk
                 draw(trunk_mesh, tr_mat)
-                arch = TREE_ARCHETYPES[int(cell_hash(gx, gz, 206) * 3.0) % 3]
-                for l_idx, (ox, oy, oz, lsc, p_idx) in enumerate(arch):
-                    # Individual lobe rustle & soft breathing!
-                    l_phase = wind_p + l_idx * 0.85
-                    l_dx = np.sin(l_phase) * 0.08
-                    l_dz = np.cos(l_phase * 0.8) * 0.06
-                    l_br = 1.0 + np.sin(l_phase * 1.35) * 0.038
-                    l_mat = (
+                # 4 gnarled buttress roots gripping the shadowy forest floor!
+                for r_i in range(4):
+                    r_ang = r_i * (0.5 * np.pi) + cell_hash(gx, gz, 210 + r_i) * 0.65
+                    r_mat = tr_mat @ mat4_translate(0.0, 0.35, 0.0) @ mat4_rot_y(r_ang) @ mat4_rot_x(1.22)
+                    draw(root_mesh, r_mat)
+                # Spindly high gothic branches, skeletal sub-twigs, & wispy high pastel-pink blossom canopies!
+                arch = SPOOKY_ARCHETYPES[int(cell_hash(gx, gz, 206) * 3.0) % 3]
+                for b_idx, (by_a, byaw_d, bpitch, bsc, has_tw, p_idx, lsc) in enumerate(arch):
+                    byaw = np.radians(byaw_d) + cell_hash(gx, gz, 220 + b_idx) * 0.35
+                    b_phase = wind_p + b_idx * 0.90
+                    b_sw = wind_sway * (0.8 + 0.3 * b_idx)
+                    # Branch root follows the trunk's slight twist offset at height by_a
+                    fy_b = by_a / 7.6
+                    tox = 0.12 * np.sin(fy_b * 4.2)
+                    toz = -0.08 * np.sin(fy_b * 3.5)
+                    b_mat = (
                         tr_mat
-                        @ mat4_translate(ox + l_dx, oy, oz + l_dz)
-                        @ mat4_rot_y(l_idx * 1.15)
-                        @ mat4_rot_z(wind_sway * 1.4)
-                        @ mat4_scale(lsc * l_br, lsc * (2.0 - l_br) * 0.96, lsc * l_br)
+                        @ mat4_translate(tox, by_a, toz)
+                        @ mat4_rot_y(byaw)
+                        @ mat4_rot_x(bpitch + b_sw * 0.6)
+                        @ mat4_scale(bsc, bsc, bsc)
                     )
-                    draw(leaf_puffs_all[p_idx], l_mat, tex=tex_leaves, emissive=0.05)
+                    draw(branch_mesh, b_mat)
+                    if has_tw:
+                        tw_mat = b_mat @ mat4_translate(0.0, 1.55, 0.0) @ mat4_rot_y(0.85 if b_idx % 2 == 0 else -0.85) @ mat4_rot_x(0.58)
+                        draw(twig_mesh, tw_mat)
+                        # Smaller secondary wispy blossom tuft at the twig tip!
+                        l_br2 = 1.0 + np.sin(b_phase * 1.4) * 0.04
+                        draw(leaf_puffs_all[(p_idx + 1) % 4], tw_mat @ mat4_translate(0.0, 1.48, 0.0) @ mat4_scale(lsc * 0.62 * l_br2, lsc * 0.50, lsc * 0.62 * l_br2), tex=tex_leaves, emissive=0.05)
+                    # Wispy fluffy blossom cluster perched high at the main branch tip!
+                    l_br = 1.0 + np.sin(b_phase * 1.25) * 0.045
+                    l_mat = (
+                        b_mat
+                        @ mat4_translate(0.0, 2.95, 0.0)
+                        @ mat4_rot_y(b_idx * 1.2)
+                        @ mat4_scale(lsc * l_br, lsc * 0.72 * (2.0 - l_br), lsc * l_br)
+                    )
+                    draw(leaf_puffs_all[p_idx], l_mat, tex=tex_leaves, emissive=0.06)
 
         # 3b. Cute Pink Cherry Bushes scattered throughout the forest!
         b_cx = int(np.floor(px / BUSH_CELL))
@@ -4470,7 +4546,7 @@ def main():
     ret = proc.wait()
     ffmpeg_log.close()
     if ret != 0:
-        err = open("/tmp/ffmpeg_stage17zx.log", "r").read()
+        err = open("/tmp/ffmpeg_stage17zy.log", "r").read()
         raise RuntimeError(f"FFmpeg failed:\n{err}")
     print(f"Done in {time.time() - t0:.1f}s! Saved {OUT_MP4}", flush=True)
 
