@@ -15,7 +15,7 @@ import moderngl
 from PIL import Image, ImageDraw
 
 WAV_PATH = "/home/antigravity/av-labs/out/stage15_b_bukem_dnb_extended.wav"
-OUT_MP4 = "/home/antigravity/av-labs/out/stage17zr_heli_papa.mp4"
+OUT_MP4 = "/home/antigravity/av-labs/out/stage17zs_zombie_black_knight.mp4"
 
 W, H = 960, 720
 FPS = 30
@@ -566,6 +566,41 @@ def make_pastel_green_bush_texture() -> Image.Image:
                 d.ellipse([cx + ox - rx, cy + oy - ry, cx + ox + rx, cy + oy + ry], fill=c)
     return im
 
+
+def make_gothic_armor_texture() -> Image.Image:
+    """64x64 procedural Dark Souls Black Knight etched dark-plum steel & rose-pink filigree texture."""
+    rng_a = np.random.default_rng(6661)
+    im = Image.new("RGB", (64, 64), (44, 32, 50))
+    d = ImageDraw.Draw(im)
+    # Subtle forged dark-steel grain
+    for _ in range(180):
+        x, y = int(rng_a.integers(0, 64)), int(rng_a.integers(0, 64))
+        c = int(rng_a.integers(28, 62))
+        d.point((x, y), fill=(c + 10, c, c + 16))
+    # Horizontal gothic armor lames / plate seams
+    for y in range(0, 64, 16):
+        d.line([(0, y), (63, y)], fill=(20, 14, 24))
+        d.line([(0, y + 1), (63, y + 1)], fill=(116, 74, 104))
+    # Ornate V-chevron pastel-rose gothic filigree engravings!
+    for x0 in range(0, 64, 16):
+        for y0 in range(0, 64, 16):
+            d.line([(x0 + 2, y0 + 4), (x0 + 8, y0 + 12), (x0 + 14, y0 + 4)], fill=(198, 122, 164))
+            d.line([(x0 + 4, y0 + 4), (x0 + 8, y0 + 9), (x0 + 12, y0 + 4)], fill=(238, 166, 206))
+    return im
+
+
+def make_gothic_chainmail_texture() -> Image.Image:
+    """64x64 dark rose-tinted chainmail skirt texture with tattered hem look."""
+    im = Image.new("RGB", (64, 64), (36, 26, 42))
+    d = ImageDraw.Draw(im)
+    for y in range(0, 64, 4):
+        off = 2 if (y // 4) % 2 == 1 else 0
+        for x in range(0, 64, 4):
+            d.ellipse([x + off, y, x + off + 3, y + 3], outline=(108, 76, 102))
+    # Subtle rose-steel trim near the top waistband
+    d.rectangle([0, 0, 63, 5], fill=(168, 98, 138))
+    return im
+
 def make_black_knight_greatsword():
     """Shorter sculpted all-black Black Knight Greatsword with curved notched cutouts."""
     slices = [
@@ -1086,19 +1121,19 @@ def main():
     bush_puff_b = upload_mesh(make_fluffy_puff(0.98, (0.78, 1.00, 0.86), seed=606))
     bush_puff_c = upload_mesh(make_fluffy_puff(0.88, (0.68, 0.92, 0.80), seed=707))
 
-    # --- 3D Low-Poly Beard Papa Meshes ---
-    bp_coat = upload_mesh(make_lathe([(0.29, 0.00), (0.33, 0.28), (0.26, 0.56), (0.14, 0.62)], segs=8, color=(0.97, 0.96, 0.98)))
-    bp_shorts = upload_mesh(make_lathe([(0.26, -0.14), (0.29, 0.02)], segs=8, color=(0.98, 0.82, 0.12)))
-    bp_cravat = upload_mesh(make_box(0.11, 0.24, 0.08, (1.00, 0.84, 0.10)))
-    bp_boot = upload_mesh(make_box(0.16, 0.15, 0.24, (0.98, 0.82, 0.12)))
-    bp_head = upload_mesh(make_octa_puff(0.24, (0.98, 0.82, 0.72)))
-    bp_nose = upload_mesh(make_octa_puff(0.085, (0.96, 0.72, 0.64)))
-    bp_beard = upload_mesh(make_fluffy_puff(0.26, (0.98, 0.98, 1.00), seed=808))
-    bp_hat = upload_mesh(make_lathe([(0.27, 0.00), (0.26, 0.10), (0.22, 0.20), (0.10, 0.27), (0.01, 0.29)], segs=9, color=(1.00, 0.86, 0.12)))
-    bp_pom = upload_mesh(make_octa_puff(0.075, (0.12, 0.14, 0.36)))
-    bp_arm = upload_mesh(make_lathe([(0.075, 0.0), (0.068, -0.34)], segs=6, color=(0.96, 0.95, 0.98)))
-    bp_hand = upload_mesh(make_octa_puff(0.085, (0.98, 0.82, 0.72)))
-    bp_eye = upload_mesh(make_box(0.055, 0.025, 0.03, (0.12, 0.10, 0.18)))
+    # --- 3D Low-Poly ZOMBIE Beard Papa Meshes (Silent Hill Corpse Baker!) ---
+    bp_coat = upload_mesh(make_lathe([(0.29, 0.00), (0.33, 0.28), (0.26, 0.56), (0.14, 0.62)], segs=8, color=(0.68, 0.71, 0.66)))
+    bp_shorts = upload_mesh(make_lathe([(0.26, -0.14), (0.29, 0.02)], segs=8, color=(0.74, 0.64, 0.18)))
+    bp_cravat = upload_mesh(make_box(0.11, 0.24, 0.08, (0.78, 0.66, 0.16)))
+    bp_boot = upload_mesh(make_box(0.16, 0.15, 0.24, (0.72, 0.60, 0.16)))
+    bp_head = upload_mesh(make_octa_puff(0.24, (0.64, 0.72, 0.58)))
+    bp_nose = upload_mesh(make_octa_puff(0.085, (0.58, 0.66, 0.52)))
+    bp_beard = upload_mesh(make_fluffy_puff(0.26, (0.74, 0.77, 0.70), seed=808))
+    bp_hat = upload_mesh(make_lathe([(0.27, 0.00), (0.26, 0.10), (0.22, 0.20), (0.10, 0.27), (0.01, 0.29)], segs=9, color=(0.86, 0.74, 0.16)))
+    bp_pom = upload_mesh(make_octa_puff(0.075, (0.16, 0.16, 0.28)))
+    bp_arm = upload_mesh(make_lathe([(0.075, 0.0), (0.068, -0.34)], segs=6, color=(0.66, 0.69, 0.64)))
+    bp_hand = upload_mesh(make_octa_puff(0.085, (0.62, 0.70, 0.56)))
+    bp_eye = upload_mesh(make_box(0.060, 0.055, 0.035, (0.86, 0.98, 0.34)))
     # Cream puff projectile (golden choux pastry + vanilla cream top!)
     cp_shell = upload_mesh(make_fluffy_puff(0.22, (0.92, 0.72, 0.42), seed=909))
     cp_cream = upload_mesh(make_octa_puff(0.16, (1.00, 0.96, 0.88)))
@@ -1115,18 +1150,33 @@ def main():
     eldritch_palm = upload_mesh(make_box(0.13, 0.14, 0.045, (0.80, 0.66, 0.73)))
     eldritch_finger = upload_mesh(make_box(0.024, 0.11, 0.024, (0.82, 0.68, 0.75)))
 
-    # Curvey Pastel-Pink Link Mr. Teehee
+    # Gothic Pastel-Pink Black Knight Armor Mr. Teehee (keeping signature Granny Cherry Crochet Hat!)
+    tex_armor = ctx.texture((64, 64), 3, make_gothic_armor_texture().tobytes())
+    tex_armor.filter = (moderngl.NEAREST, moderngl.NEAREST)
+    tex_armor.repeat_x = True
+    tex_armor.repeat_y = True
+    tex_chain = ctx.texture((64, 64), 3, make_gothic_chainmail_texture().tobytes())
+    tex_chain.filter = (moderngl.NEAREST, moderngl.NEAREST)
+    tex_chain.repeat_x = True
+    tex_chain.repeat_y = True
+
     lower_skirt = upload_mesh(make_lathe([
-        (0.32, 0.00), (0.24, 0.22), (0.14, 0.42),
-    ], segs=10, color=(0.98, 0.64, 0.82), rx_scale=1.12, rz_scale=0.88))
+        (0.30, 0.00), (0.24, 0.22), (0.14, 0.42),
+    ], segs=10, color=(0.88, 0.74, 0.86), rx_scale=1.14, rz_scale=0.90, uv_u_repeat=3.0))
     upper_torso = upload_mesh(make_lathe([
-        (0.14, 0.41), (0.22, 0.58), (0.16, 0.70), (0.08, 0.74),
-    ], segs=10, color=(0.98, 0.64, 0.82), rx_scale=1.12, rz_scale=0.88))
-    dark_belt = upload_mesh(make_lathe([(0.155, 0.39), (0.155, 0.46)], segs=10, color=(0.12, 0.09, 0.14), rx_scale=1.14, rz_scale=0.90))
-    gold_buckle = upload_mesh(make_box(0.10, 0.08, 0.06, (0.95, 0.82, 0.45)))
-    lantern_frame = upload_mesh(make_box(0.10, 0.16, 0.10, (0.14, 0.10, 0.15)))
+        (0.14, 0.41), (0.24, 0.59), (0.19, 0.71), (0.10, 0.76),
+    ], segs=10, color=(0.94, 0.76, 0.88), rx_scale=1.16, rz_scale=0.92, uv_u_repeat=2.0))
+    dark_belt = upload_mesh(make_lathe([(0.165, 0.38), (0.165, 0.46)], segs=10, color=(0.24, 0.16, 0.28), rx_scale=1.16, rz_scale=0.94))
+    gold_buckle = upload_mesh(make_box(0.11, 0.08, 0.06, (0.96, 0.58, 0.78)))
+    # Black Knight Gothic Armor architectural pieces (spiked collar, layered pauldrons, V-breastplate, flared hip tassets!)
+    bk_collar_wing = upload_mesh(make_lathe([(0.08, 0.0), (0.055, 0.15), (0.01, 0.28)], segs=4, color=(0.30, 0.20, 0.34)))
+    bk_pauldron_top = upload_mesh(make_lathe([(0.15, -0.05), (0.14, 0.05), (0.08, 0.11), (0.01, 0.13)], segs=6, color=(0.46, 0.30, 0.48)))
+    bk_pauldron_mid = upload_mesh(make_lathe([(0.13, -0.11), (0.12, -0.02)], segs=6, color=(0.86, 0.52, 0.72)))
+    bk_tasset = upload_mesh(make_box(0.14, 0.30, 0.20, (0.42, 0.26, 0.44)))
+    bk_chevron = upload_mesh(make_lathe([(0.13, 0.0), (0.07, -0.14), (0.01, -0.22)], segs=4, color=(0.88, 0.54, 0.74)))
+    lantern_frame = upload_mesh(make_box(0.10, 0.16, 0.10, (0.18, 0.12, 0.20)))
     lantern_core = upload_mesh(make_octa_puff(0.055, (1.0, 0.82, 0.42)))
-    chest_strap = upload_mesh(make_box(0.08, 0.44, 0.34, (0.10, 0.08, 0.12)))
+    chest_strap = upload_mesh(make_box(0.08, 0.44, 0.34, (0.20, 0.13, 0.24)))
 
     skin_head = upload_mesh(make_octa_puff(0.20, (0.98, 0.84, 0.78)))
     hair_back = upload_mesh(make_box(0.32, 0.28, 0.14, (0.20, 0.13, 0.16)))
@@ -1134,14 +1184,14 @@ def main():
         (0.32, -0.03), (0.24, 0.03), (0.23, 0.16), (0.18, 0.25), (0.01, 0.29)
     ], segs=10, color=(1.0, 0.96, 0.98), uv_u_repeat=4.0))
 
-    # Articulated 2-bone Arms (Upper Sleeve + Elbow Joint + Forearm Gauntlet)
-    upper_arm_mesh = upload_mesh(make_lathe([(0.065, 0.0), (0.056, -0.20)], segs=7, color=(0.98, 0.64, 0.82)))
-    elbow_joint = upload_mesh(make_octa_puff(0.056, (0.98, 0.64, 0.82)))
-    forearm_mesh = upload_mesh(make_lathe([(0.064, 0.0), (0.056, -0.21)], segs=7, color=(0.14, 0.10, 0.16)))
-    # Articulated 2-bone Legs (Thigh + Knee Joint + Lower Shin Boot)
-    thigh_mesh = upload_mesh(make_lathe([(0.082, 0.0), (0.066, -0.31)], segs=7, color=(0.96, 0.82, 0.76)))
-    knee_joint = upload_mesh(make_octa_puff(0.068, (0.96, 0.82, 0.76)))
-    shin_boot_mesh = upload_mesh(make_lathe([(0.084, 0.0), (0.078, -0.33)], segs=7, color=(0.13, 0.10, 0.15)))
+    # Articulated 2-bone Armored Arms (Gothic Plate Rerebrace + Rose-Trimmed Couter + Segmented Gauntlet)
+    upper_arm_mesh = upload_mesh(make_lathe([(0.074, 0.0), (0.062, -0.20)], segs=7, color=(0.36, 0.24, 0.38)))
+    elbow_joint = upload_mesh(make_octa_puff(0.064, (0.86, 0.52, 0.72)))
+    forearm_mesh = upload_mesh(make_lathe([(0.070, 0.0), (0.060, -0.21)], segs=7, color=(0.26, 0.18, 0.30)))
+    # Articulated 2-bone Armored Legs (Dark Plate Cuisses + Pointed Rose-Steel Knee Poleyn + Tall Gothic Greaves)
+    thigh_mesh = upload_mesh(make_lathe([(0.088, 0.0), (0.072, -0.31)], segs=7, color=(0.34, 0.23, 0.37)))
+    knee_joint = upload_mesh(make_octa_puff(0.084, (0.88, 0.54, 0.74)))
+    shin_boot_mesh = upload_mesh(make_lathe([(0.090, 0.0), (0.082, -0.33)], segs=7, color=(0.24, 0.16, 0.28)))
 
     shield_body = upload_mesh(make_box(0.44, 0.52, 0.07, (1.0, 0.96, 0.98)))
     hat_cherry = upload_mesh(make_octa_puff(0.055, (0.94, 0.22, 0.42)))
@@ -1186,23 +1236,23 @@ def main():
     tex_hud = ctx.texture((180, 54), 4, make_hud_hearts_image(12, 12, 100.0, 100.0).tobytes())
     tex_hud.filter = (moderngl.LINEAR, moderngl.LINEAR)
 
-    # Rounder/Squarer Blob Unicorn Enemy Meshes (shorter neck, chubby round body!)
+    # Zombie Crumbin Meshes (rotting corpse-lavender-gray blob, bruised slate-teal belly, sickly zombie eyes & faded mane!)
     uni_upper_body = upload_mesh(make_lathe([
         (0.50, 0.00), (0.49, 0.18), (0.42, 0.34), (0.26, 0.45), (0.01, 0.49)
-    ], segs=10, color=(0.74, 0.56, 0.90), rx_scale=1.02, rz_scale=1.02))
+    ], segs=10, color=(0.50, 0.55, 0.54), rx_scale=1.02, rz_scale=1.02))
     uni_blue_bottom = upload_mesh(make_lathe([
         (0.01, -0.32), (0.32, -0.28), (0.47, -0.14), (0.50, 0.00)
-    ], segs=10, color=(0.58, 0.80, 0.98), rx_scale=1.02, rz_scale=1.02))
-    uni_neck = upload_mesh(make_lathe([(0.22, 0.0), (0.19, 0.16)], segs=8, color=(0.74, 0.56, 0.90)))
+    ], segs=10, color=(0.36, 0.48, 0.52), rx_scale=1.02, rz_scale=1.02))
+    uni_neck = upload_mesh(make_lathe([(0.22, 0.0), (0.19, 0.16)], segs=8, color=(0.48, 0.54, 0.52)))
     uni_head = upload_mesh(make_lathe([
         (0.01, -0.18), (0.23, -0.08), (0.23, 0.10), (0.15, 0.20), (0.01, 0.24)
-    ], segs=8, color=(0.78, 0.60, 0.94), rx_scale=1.0, rz_scale=1.04))
-    uni_horn = upload_mesh(make_lathe([(0.06, 0.0), (0.01, 0.42)], segs=6, color=(0.95, 0.90, 1.0)))
-    uni_leg_blue = upload_mesh(make_box(0.14, 0.46, 0.14, (0.56, 0.78, 0.96)))
-    uni_eye_spooky = upload_mesh(make_box(0.06, 0.08, 0.04, (1.0, 0.22, 0.45)))
+    ], segs=8, color=(0.54, 0.60, 0.56), rx_scale=1.0, rz_scale=1.04))
+    uni_horn = upload_mesh(make_lathe([(0.06, 0.0), (0.01, 0.42)], segs=6, color=(0.76, 0.74, 0.64)))
+    uni_leg_blue = upload_mesh(make_box(0.14, 0.46, 0.14, (0.38, 0.48, 0.50)))
+    uni_eye_spooky = upload_mesh(make_box(0.065, 0.085, 0.045, (0.86, 0.98, 0.36)))
     rainbow_cols = [
-        (0.98, 0.58, 0.66), (0.98, 0.76, 0.54), (0.98, 0.94, 0.60),
-        (0.62, 0.94, 0.78), (0.62, 0.80, 0.98), (0.80, 0.64, 0.98),
+        (0.62, 0.44, 0.50), (0.64, 0.58, 0.44), (0.66, 0.68, 0.48),
+        (0.46, 0.64, 0.54), (0.44, 0.54, 0.64), (0.54, 0.46, 0.62),
     ]
     mane_puffs = [upload_mesh(make_octa_puff(0.12, c)) for c in rainbow_cols]
 
@@ -1244,7 +1294,7 @@ def main():
             prog["u_use_tex"].value = 0
         vao.render()
 
-    ffmpeg_log = open("/tmp/ffmpeg_stage17zr.log", "wb")
+    ffmpeg_log = open("/tmp/ffmpeg_stage17zs.log", "wb")
     ffmpeg_cmd = [
         "ffmpeg", "-y",
         "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24",
@@ -1369,8 +1419,13 @@ def main():
             "flinch_pitch": 0.0,
             "knock_vx": 0.0, "knock_vz": 0.0,
             "head_spin": 0.0,
-            "engage_timer": 0.0,
-            "atk_cycles": 0,
+            "head_pitch": 0.0,
+            "hunch_pitch": 0.36,
+            "twitch_roll": 0.0,
+            "trail_rad": 0.0,
+            "punches_done": 0,
+            "bush_throw_cd": 1.6,
+            "peek_timer": 0.0,
             "heli_trail_a": [],
             "heli_trail_b": [],
         })
@@ -1514,7 +1569,7 @@ def main():
 
     populate_forest_camps(ai_px, ai_pz)
 
-    print(f"Rendering {num_frames} frames (Stage 17ZR: Helicopter-Head Beard Papa (Violent Head Spin + Air Action Trails + Aggressive Attack Cycles Before Hiding))...", flush=True)
+    print(f"Rendering {num_frames} frames (Stage 17ZS: Black Knight Gothic Pink Mr. Teehee + Zombie Crumbin + Revamped Silent Hill Zombie Beard Papa FSM)...", flush=True)
 
     dt_p = 1.0 / FPS
     for i in range(num_frames):
@@ -1991,119 +2046,119 @@ def main():
                     new_stigs.append(s)
             stigs = new_stigs
 
-            # --- Update Beard Papas (Bush Ambush -> Multi-Attack Barrage (Helicopter Jump + Chase Punch) -> Flee to Bush!) ---
-            def bp_choose_next_action(bp, dist_b, dx_b, dz_b):
-                # Keep attacking aggressively for a solid chunk of time (~7.5s or 3 attack cycles) before fleeing to hide!
-                if bp["atk_cycles"] >= 3 and bp["engage_timer"] >= 6.8:
-                    nb = find_nearest_bush(bp["x"], bp["z"], avoid_pos=(ai_px, ai_pz), min_dist=2.2, max_dist=15.0)
-                    if nb is not None:
-                        bp["bush_tx"], bp["bush_tz"] = nb[0], nb[1]
-                        bp["state"] = "FLEE_BUSH"
-                        bp["timer"] = 0.0
-                        bp["dur"] = 3.2
-                        return
-                # Alternate between close-range rush-punch and high helicopter jump cream-puff toss!
-                if dist_b < 2.65:
-                    bp["state"] = "PUNCH"
-                    bp["timer"] = 0.0
-                    bp["dur"] = 0.60
-                    bp["punch_hit"] = False
-                elif bp["atk_cycles"] % 2 == 1 and dist_b < 9.5:
-                    # Run straight at Mr. Teehee to try and punch her!
-                    bp["state"] = "CHASE_PUNCH"
-                    bp["timer"] = 0.0
-                    bp["dur"] = 2.4
-                else:
-                    # Violent Helicopter-Head Jump + Double Cream Puff Throw!
-                    bp["state"] = "JUMP_THROW"
-                    bp["timer"] = 0.0
-                    bp["dur"] = 1.52
-                    bp["throws_done"] = 0
-                    bp["jump_sx"], bp["jump_sz"] = bp["x"], bp["z"]
-                    side_s = 1.0 if (bp["atk_cycles"] % 2 == 0) else -1.0
-                    bp["jump_tx"] = bp["x"] + (-dz_b / dist_b) * side_s * 1.6 - (dx_b / dist_b) * 0.6
-                    bp["jump_tz"] = bp["z"] + (dx_b / dist_b) * side_s * 1.6 - (dz_b / dist_b) * 0.6
+            # --- Update Zombie Beard Papas (Bush Peek & Throw -> Explosive Hop Out -> Silent Hill Stutter -> Punch -> Scuttle Back -> 2nd Punch -> Telegraphed Helicopter Retreat + Double Cream Puff!) ---
+            def throw_cream_puff(bp, spread=0.0, dist_b=6.0, dx_b=0.0, dz_b=1.0):
+                tx_cp = ai_px + (-dz_b / dist_b) * spread * dist_b
+                tz_cp = ai_pz + (dx_b / dist_b) * spread * dist_b
+                flight_t = float(np.clip(dist_b / 8.6, 0.52, 1.35))
+                start_y = bp["y"] + 0.78
+                end_y = terrain_h(tx_cp, tz_cp) + 0.65
+                grav_cp = 11.5
+                vy0 = (end_y - start_y + 0.5 * grav_cp * flight_t * flight_t) / flight_t
+                cream_puffs.append({
+                    "x": float(bp["x"]), "y": float(start_y), "z": float(bp["z"]),
+                    "vx": float((tx_cp - bp["x"]) / flight_t),
+                    "vy": float(vy0),
+                    "vz": float((tz_cp - bp["z"]) / flight_t),
+                    "age": 0.0, "life": flight_t + 0.35,
+                })
 
             new_papas = []
             for bp in beard_papas:
                 bp["timer"] += dt_p
                 if bp["hide_cd"] > 0.0:
                     bp["hide_cd"] = max(0.0, bp["hide_cd"] - dt_p)
-                if bp["state"] not in ("HIDE", "FLEE_BUSH", "DYING", "DEAD"):
-                    bp["engage_timer"] += dt_p
+                if bp["bush_throw_cd"] > 0.0:
+                    bp["bush_throw_cd"] = max(0.0, bp["bush_throw_cd"] - dt_p)
                 dx_b, dz_b = ai_px - bp["x"], ai_pz - bp["z"]
                 dist_b = float(np.hypot(dx_b, dz_b)) + 1e-6
                 gh_b = terrain_h(bp["x"], bp["z"])
+
                 if bp["state"] == "HIDE":
+                    # Stays hidden in the bush: occasionally pops head up for a moment, goes back down, and throws a cream puff from inside the bush!
                     bp["yaw"] = float(np.arctan2(dx_b, dz_b))
-                    bp["y"] = gh_b - 0.16 + np.sin(t * 3.0 + bp["x"]) * 0.04
                     bp["head_spin"] *= 0.80
+                    bp["head_pitch"] *= 0.80
+                    bp["hunch_pitch"] = 0.22
+                    bp["twitch_roll"] = np.sin(t * 2.5 + bp["x"]) * 0.08
+                    bp["trail_rad"] = 0.0
                     bp["emissive"] = 0.0
-                    if bp["hide_cd"] <= 0.0 and (dist_b < 11.5 or (bp["camp_id"] in aggro_camps and dist_b < 14.5)):
-                        bp["engage_timer"] = 0.0
-                        bp["atk_cycles"] = 0
-                        bp_choose_next_action(bp, dist_b, dx_b, dz_b)
-                elif bp["state"] == "CHASE_PUNCH":
-                    # Actively sprint toward Mr. Teehee to land a close-range baker punch!
+                    bp["peek_timer"] = (bp["peek_timer"] + dt_p) % 3.2
+                    # Pop head up between 0.0..0.85s, duck back down 0.85..3.2s
+                    if bp["peek_timer"] < 0.85:
+                        pu_pk = np.sin((bp["peek_timer"] / 0.85) * np.pi)
+                        bp["y"] = gh_b - 0.16 + pu_pk * 0.34
+                    else:
+                        bp["y"] = gh_b - 0.20 + np.sin(t * 2.4 + bp["x"]) * 0.03
+                        # Right after ducking back down, lob a cream puff from inside the bush!
+                        if bp["hide_cd"] <= 0.0 and bp["bush_throw_cd"] <= 0.0 and 4.5 <= dist_b <= 13.5:
+                            throw_cream_puff(bp, spread=0.0, dist_b=dist_b, dx_b=dx_b, dz_b=dz_b)
+                            bp["bush_throw_cd"] = 2.8
+                    # If the player gets close enough (< 5.2u), EXPLOSIVELY HOP OUT of the bush!
+                    if bp["hide_cd"] <= 0.0 and dist_b < 5.2:
+                        bp["state"] = "EXPLOSIVE_HOP"
+                        bp["timer"] = 0.0
+                        bp["dur"] = 0.56
+                        bp["punches_done"] = 0
+                        bp["jump_sx"], bp["jump_sz"] = bp["x"], bp["z"]
+                        # Hop slightly toward/beside player (not too high!)
+                        bp["jump_tx"] = bp["x"] + (dx_b / dist_b) * 1.35
+                        bp["jump_tz"] = bp["z"] + (dz_b / dist_b) * 1.35
+
+                elif bp["state"] == "EXPLOSIVE_HOP":
+                    # Explosive low-to-medium hop out of the bush with all limbs splayed outward!
+                    hu = min(1.0, bp["timer"] / max(0.01, bp["dur"]))
                     bp["yaw"] = float(np.arctan2(dx_b, dz_b))
-                    bp["x"] += (dx_b / dist_b) * 2.90 * dt_p
-                    bp["z"] += (dz_b / dist_b) * 2.90 * dt_p
-                    bp["y"] = terrain_h(bp["x"], bp["z"]) + 0.18 + abs(np.sin(t * 11.0)) * 0.16
+                    bp["x"] = bp["jump_sx"] + (bp["jump_tx"] - bp["jump_sx"]) * hu
+                    bp["z"] = bp["jump_sz"] + (bp["jump_tz"] - bp["jump_sz"]) * hu
+                    bp["y"] = terrain_h(bp["x"], bp["z"]) + 0.16 + 4.0 * hu * (1.0 - hu) * 1.55
+                    bp["hunch_pitch"] = 0.15
+                    bp["twitch_roll"] = np.sin(hu * np.pi * 3.0) * 0.20
+                    bp["emissive"] = 0.32 * np.sin(hu * np.pi)
+                    if bp["timer"] >= bp["dur"]:
+                        bp["state"] = "ZOMBIE_SHAMBLE"
+                        bp["timer"] = 0.0
+                        bp["dur"] = 3.2
+                        bp["emissive"] = 0.0
+
+                elif bp["state"] == "ZOMBIE_SHAMBLE":
+                    # Silent Hill stuttering zombie movement: sudden jerky bursts + twitchy freezes + hunched posture!
+                    bp["yaw"] = float(np.arctan2(dx_b, dz_b))
+                    stutter_wave = np.sin(t * 7.5 + bp["x"] * 2.1) + 0.6 * np.sin(t * 17.0)
+                    is_burst = (stutter_wave > 0.15)
+                    spd_z = 2.85 if is_burst else 0.25
+                    # Erratic sideways jerk during Silent Hill stutter
+                    jerk_s = np.sin(t * 14.0 + bp["z"]) * 0.35 if is_burst else 0.0
+                    bp["x"] += ((dx_b / dist_b) * spd_z + (-dz_b / dist_b) * jerk_s) * dt_p
+                    bp["z"] += ((dz_b / dist_b) * spd_z + (dx_b / dist_b) * jerk_s) * dt_p
+                    bp["y"] = terrain_h(bp["x"], bp["z"]) + 0.16 + (abs(np.sin(t * 12.0)) * 0.10 if is_burst else 0.0)
+                    bp["hunch_pitch"] = 0.42 + (0.12 if is_burst else 0.0)
+                    bp["twitch_roll"] = (np.sin(t * 23.0) * 0.24 if is_burst else np.sin(t * 38.0) * 0.14)
                     bp["head_spin"] *= 0.80
+                    bp["head_pitch"] = 0.15
                     bp["emissive"] = 0.0
-                    if dist_b < 2.35:
+                    if dist_b < 2.30:
                         bp["state"] = "PUNCH"
                         bp["timer"] = 0.0
-                        bp["dur"] = 0.60
+                        bp["dur"] = 0.58
                         bp["punch_hit"] = False
                     elif bp["timer"] >= bp["dur"]:
-                        bp["atk_cycles"] += 1
-                        bp_choose_next_action(bp, dist_b, dx_b, dz_b)
-                elif bp["state"] == "JUMP_THROW":
-                    ju = min(1.0, bp["timer"] / max(0.01, bp["dur"]))
-                    bp["yaw"] = float(np.arctan2(dx_b, dz_b))
-                    bp["x"] = bp["jump_sx"] + (bp["jump_tx"] - bp["jump_sx"]) * ju
-                    bp["z"] = bp["jump_sz"] + (bp["jump_tz"] - bp["jump_sz"]) * ju
-                    gh_j = terrain_h(bp["x"], bp["z"])
-                    bp["y"] = gh_j + 0.18 + 4.0 * ju * (1.0 - ju) * 3.85
-                    # Violently spin head like a helicopter rotor (fastest during ascent & apex!)
-                    spin_spd = 38.0 * (0.45 + 0.85 * np.sin(ju * np.pi))
-                    bp["head_spin"] += dt_p * spin_spd
-                    bp["emissive"] = 0.28 * np.sin(ju * np.pi)
-                    # Throw TWO cream puffs on the ascent (ju >= 0.20 and ju >= 0.39)!
-                    if (bp["throws_done"] == 0 and ju >= 0.20) or (bp["throws_done"] == 1 and ju >= 0.39):
-                        bp["throws_done"] += 1
-                        spread = -0.15 if bp["throws_done"] == 1 else 0.15
-                        tx_cp = ai_px + (-dz_b / dist_b) * spread * dist_b
-                        tz_cp = ai_pz + (dx_b / dist_b) * spread * dist_b
-                        flight_t = float(np.clip(dist_b / 8.8, 0.55, 1.35))
-                        start_y = bp["y"] + 0.72
-                        end_y = terrain_h(tx_cp, tz_cp) + 0.65
-                        grav_cp = 11.5
-                        vy0 = (end_y - start_y + 0.5 * grav_cp * flight_t * flight_t) / flight_t
-                        cream_puffs.append({
-                            "x": float(bp["x"]), "y": float(start_y), "z": float(bp["z"]),
-                            "vx": float((tx_cp - bp["x"]) / flight_t),
-                            "vy": float(vy0),
-                            "vz": float((tz_cp - bp["z"]) / flight_t),
-                            "age": 0.0, "life": flight_t + 0.35,
-                        })
-                    if bp["timer"] >= bp["dur"]:
-                        bp["emissive"] = 0.0
-                        bp["atk_cycles"] += 1
-                        bp["state"] = "RECOVER"
+                        # If unable to close in, telegraph Helicopter Retreat!
+                        bp["state"] = "HELI_WINDUP"
                         bp["timer"] = 0.0
-                        bp["dur"] = 0.65
+                        bp["dur"] = 0.95
+
                 elif bp["state"] == "PUNCH":
                     pu = min(1.0, bp["timer"] / max(0.01, bp["dur"]))
                     bp["yaw"] = float(np.arctan2(dx_b, dz_b))
-                    bp["y"] = gh_b + 0.18
-                    bp["head_spin"] *= 0.80
-                    if 0.40 <= pu <= 0.72:
-                        bp["emissive"] = 0.60
+                    bp["y"] = gh_b + 0.16
+                    bp["hunch_pitch"] = 0.45
+                    bp["twitch_roll"] = np.sin(t * 28.0) * 0.12
+                    if 0.38 <= pu <= 0.72:
+                        bp["emissive"] = 0.58
                         if dist_b > 1.35:
-                            bp["x"] += (dx_b / dist_b) * 3.9 * dt_p
-                            bp["z"] += (dz_b / dist_b) * 3.9 * dt_p
+                            bp["x"] += (dx_b / dist_b) * 3.8 * dt_p
+                            bp["z"] += (dz_b / dist_b) * 3.8 * dt_p
                         if not bp["punch_hit"] and dist_b < 2.05 and invuln_timer <= 0.0 and ai_state not in ("DODGE_LEFT", "DODGE_RIGHT", "DODGE_BACK", "ROLL", "FLINCH"):
                             bp["punch_hit"] = True
                             player_hp = max(1, player_hp - 2)
@@ -2115,62 +2170,115 @@ def main():
                             ai_start_pos = np.array([ai_px, ai_pz], dtype=np.float32)
                             ai_move_dir = np.array([-dx_b / dist_b, -dz_b / dist_b], dtype=np.float32)
                     else:
-                        bp["emissive"] = 0.25 if pu < 0.40 else 0.0
+                        bp["emissive"] = 0.24 if pu < 0.38 else 0.0
                     if bp["timer"] >= bp["dur"]:
                         bp["emissive"] = 0.0
-                        bp["atk_cycles"] += 1
-                        bp["state"] = "RECOVER"
-                        bp["timer"] = 0.0
-                        bp["dur"] = 0.72
-                elif bp["state"] == "FLEE_BUSH":
-                    bx_t, bz_t = bp["bush_tx"] - bp["x"], bp["bush_tz"] - bp["z"]
-                    bd_t = float(np.hypot(bx_t, bz_t)) + 1e-6
-                    bp["yaw"] = float(np.arctan2(bx_t, bz_t))
-                    bp["x"] += (bx_t / bd_t) * 3.20 * dt_p
-                    bp["z"] += (bz_t / bd_t) * 3.20 * dt_p
-                    bp["y"] = terrain_h(bp["x"], bp["z"]) + 0.18 + abs(np.sin(t * 10.5)) * 0.16
-                    bp["head_spin"] *= 0.80
-                    bp["emissive"] = 0.0
-                    if bd_t < 0.65:
-                        bp["x"], bp["z"] = bp["bush_tx"], bp["bush_tz"]
-                        bp["state"] = "HIDE"
-                        bp["timer"] = 0.0
-                        bp["hide_cd"] = 2.40
-                        bp["engage_timer"] = 0.0
-                        bp["atk_cycles"] = 0
-                    elif dist_b < 2.20 and bp["timer"] > 0.6:
-                        bp["state"] = "PUNCH"
-                        bp["timer"] = 0.0
-                        bp["dur"] = 0.60
-                        bp["punch_hit"] = False
-                    elif bp["timer"] >= bp["dur"]:
-                        bp["engage_timer"] = 0.0
-                        bp["atk_cycles"] = 0
-                        bp_choose_next_action(bp, dist_b, dx_b, dz_b)
-                elif bp["state"] == "RECOVER":
-                    bp["y"] = gh_b + 0.18
-                    bp["head_spin"] *= 0.75
+                        bp["punches_done"] += 1
+                        if bp["punches_done"] == 1:
+                            # After 1st punch, scuttle backwards a little before going in for 2nd punch!
+                            bp["state"] = "SCUTTLE_BACK"
+                            bp["timer"] = 0.0
+                            bp["dur"] = 0.76
+                        else:
+                            # Survived 2nd punch -> telegraph violent Helicopter Head-Spin Retreat!
+                            bp["state"] = "HELI_WINDUP"
+                            bp["timer"] = 0.0
+                            bp["dur"] = 0.95
+
+                elif bp["state"] == "SCUTTLE_BACK":
+                    # Creepy rapid backwards zombie scuttle away from player!
+                    bp["yaw"] = float(np.arctan2(dx_b, dz_b))
+                    bp["x"] -= (dx_b / dist_b) * 3.10 * dt_p
+                    bp["z"] -= (dz_b / dist_b) * 3.10 * dt_p
+                    bp["y"] = terrain_h(bp["x"], bp["z"]) + 0.14 + abs(np.sin(t * 16.0)) * 0.12
+                    bp["hunch_pitch"] = 0.48
+                    bp["twitch_roll"] = np.sin(t * 24.0) * 0.26
                     bp["emissive"] = 0.0
                     if bp["timer"] >= bp["dur"]:
-                        bp_choose_next_action(bp, dist_b, dx_b, dz_b)
+                        # Go back in for the 2nd single punch!
+                        bp["state"] = "ZOMBIE_SHAMBLE"
+                        bp["timer"] = 0.0
+                        bp["dur"] = 2.6
+
+                elif bp["state"] == "HELI_WINDUP":
+                    # Telegraph: head slowly tilts upward and accelerates spin with growing air-vortex action trails!
+                    wu_h = min(1.0, bp["timer"] / max(0.01, bp["dur"]))
+                    bp["yaw"] = float(np.arctan2(dx_b, dz_b))
+                    bp["y"] = gh_b + 0.16
+                    bp["hunch_pitch"] = 0.36 * (1.0 - wu_h)
+                    bp["head_pitch"] = -0.88 * (wu_h ** 1.2)  # Head points progressively upward!
+                    bp["twitch_roll"] = np.sin(t * (12.0 + 30.0 * wu_h)) * 0.10 * wu_h
+                    spin_spd = 3.0 + 42.0 * (wu_h ** 2.1)
+                    bp["head_spin"] += dt_p * spin_spd
+                    bp["trail_rad"] = 0.32 + 0.82 * wu_h
+                    bp["emissive"] = 0.15 + 0.35 * wu_h
+                    if bp["timer"] >= bp["dur"]:
+                        # Pick a cherry bush behind/away from Mr. Teehee to helicopter-retreat into!
+                        nb = find_nearest_bush(bp["x"], bp["z"], avoid_pos=(ai_px, ai_pz), min_dist=2.5, max_dist=14.0)
+                        bp["jump_sx"], bp["jump_sz"] = bp["x"], bp["z"]
+                        if nb is not None:
+                            bp["jump_tx"], bp["jump_tz"] = nb[0], nb[1]
+                        else:
+                            bp["jump_tx"] = bp["x"] - (dx_b / dist_b) * 6.5
+                            bp["jump_tz"] = bp["z"] - (dz_b / dist_b) * 6.5
+                        bp["state"] = "HELI_RETREAT"
+                        bp["timer"] = 0.0
+                        bp["dur"] = 1.38
+                        bp["throws_done"] = 0
+
+                elif bp["state"] == "HELI_RETREAT":
+                    # Explosive helicopter retreat arc back into a bush, throwing TWO cream puffs as he jumps back!
+                    ru_h = min(1.0, bp["timer"] / max(0.01, bp["dur"]))
+                    bp["yaw"] = float(np.arctan2(dx_b, dz_b))
+                    bp["x"] = bp["jump_sx"] + (bp["jump_tx"] - bp["jump_sx"]) * ru_h
+                    bp["z"] = bp["jump_sz"] + (bp["jump_tz"] - bp["jump_sz"]) * ru_h
+                    bp["y"] = terrain_h(bp["x"], bp["z"]) + 0.16 + 4.0 * ru_h * (1.0 - ru_h) * 3.65
+                    bp["hunch_pitch"] = 0.05
+                    bp["head_pitch"] = -0.88 * (1.0 - 0.5 * ru_h)
+                    bp["head_spin"] += dt_p * 44.0
+                    bp["trail_rad"] = 1.15 * (1.0 - 0.25 * ru_h)
+                    bp["emissive"] = 0.36 * np.sin(ru_h * np.pi)
+                    if (bp["throws_done"] == 0 and ru_h >= 0.22) or (bp["throws_done"] == 1 and ru_h >= 0.46):
+                        bp["throws_done"] += 1
+                        throw_cream_puff(bp, spread=(-0.15 if bp["throws_done"] == 1 else 0.15), dist_b=dist_b, dx_b=dx_b, dz_b=dz_b)
+                    if bp["timer"] >= bp["dur"]:
+                        bp["state"] = "HIDE"
+                        bp["timer"] = 0.0
+                        bp["hide_cd"] = 2.6
+                        bp["bush_throw_cd"] = 1.8
+                        bp["peek_timer"] = 0.0
+                        bp["punches_done"] = 0
+                        bp["trail_rad"] = 0.0
+                        bp["emissive"] = 0.0
+
                 elif bp["state"] == "FLINCH":
                     fu = min(1.0, bp["timer"] / max(0.01, bp["dur"]))
                     damp = (1.0 - fu) ** 1.6
                     bp["x"] += bp["knock_vx"] * dt_p * damp
                     bp["z"] += bp["knock_vz"] * dt_p * damp
-                    bp["y"] = terrain_h(bp["x"], bp["z"]) + 0.18 + np.sin(fu * np.pi) * 0.22
+                    bp["y"] = terrain_h(bp["x"], bp["z"]) + 0.16 + np.sin(fu * np.pi) * 0.20
                     bp["flinch_pitch"] = -np.sin(fu * np.pi) * 0.55
                     bp["head_spin"] *= 0.75
+                    bp["trail_rad"] = 0.0
                     bp["emissive"] = 0.90 * (1.0 - fu)
                     if bp["timer"] >= bp["dur"]:
                         bp["flinch_pitch"] = 0.0
                         bp["emissive"] = 0.0
                         bp["poise"] = bp["max_poise"]
-                        bp_choose_next_action(bp, dist_b, dx_b, dz_b)
+                        if bp["punches_done"] >= 2:
+                            bp["state"] = "HELI_WINDUP"
+                            bp["timer"] = 0.0
+                            bp["dur"] = 0.95
+                        else:
+                            bp["state"] = "ZOMBIE_SHAMBLE"
+                            bp["timer"] = 0.0
+                            bp["dur"] = 2.6
+
                 elif bp["state"] == "DYING":
                     du = min(1.0, bp["timer"] / 1.35)
                     bp["y"] = gh_b + 0.16
                     bp["death_roll"] = min(1.57, du * 2.5)
+                    bp["trail_rad"] = 0.0
                     bp["emissive"] = 0.85 if int(t * 24) % 2 == 0 else 0.25
                     if bp["timer"] >= 1.35:
                         bp["state"] = "DEAD"
@@ -2334,7 +2442,7 @@ def main():
             # Find nearest AGGRO'd enemy (Crumbin, Stig, Beard Papa, or Pink Layer Cake) for Teehee AI!
             living = [e for e in enemies if e["state"] in ("SPAWN", "CHASE", "DODGE", "WINDUP", "COMBO_PAUSE", "LUNGE", "RECOVER", "FLINCH")]
             aggro_stigs = [s for s in stigs if s["state"] in ("SLINKY", "CHARGE", "ROLL", "RECOVER", "FLINCH")]
-            aggro_papas = [bp for bp in beard_papas if bp["state"] in ("JUMP_THROW", "CHASE_PUNCH", "PUNCH", "FLEE_BUSH", "RECOVER", "FLINCH")]
+            aggro_papas = [bp for bp in beard_papas if bp["state"] in ("EXPLOSIVE_HOP", "ZOMBIE_SHAMBLE", "PUNCH", "SCUTTLE_BACK", "HELI_WINDUP", "HELI_RETREAT", "FLINCH")]
             aggro_cakes = [ck for ck in layer_cakes if ck["state"] in ("STUMBLE", "WINDUP", "SLAM_GRAB", "RECOVER", "FLINCH")]
             combat_pool = living + aggro_stigs + aggro_papas + aggro_cakes
             target_e = min(combat_pool, key=lambda e: np.hypot(e["x"] - ai_px, e["z"] - ai_pz)) if combat_pool else None
@@ -2624,7 +2732,7 @@ def main():
                         just_dodged_side = False
                         just_dodged_back = False
                         start_ai_move("ROLL_TO_SLASH")
-                    elif not mob_pressure and not recovering_stamina and safe_commit and 2.00 <= dist_e <= 3.40 and target_e["state"] in ("CHASE", "SLINKY", "STUMBLE", "FLEE_BUSH", "CHASE_PUNCH") and target_e["timer"] < 0.45 and not any_imminent and atk_cd <= 0.0 and player_stamina >= 36.0:
+                    elif not mob_pressure and not recovering_stamina and safe_commit and 2.00 <= dist_e <= 3.40 and target_e["state"] in ("CHASE", "SLINKY", "STUMBLE", "ZOMBIE_SHAMBLE", "SCUTTLE_BACK", "HELI_WINDUP") and target_e["timer"] < 0.45 and not any_imminent and atk_cd <= 0.0 and player_stamina >= 36.0:
                         # ONLY play proactively when the coast is clear (1v1 duel, no mob pressure)!
                         just_dodged_side = False
                         just_dodged_back = False
@@ -3011,7 +3119,7 @@ def main():
                     atk_poise = equipped_weapon["heavy_poise_dmg"] if is_hvy_atk else equipped_weapon["light_poise_dmg"]
                     atk_reach = equipped_weapon["poke_reach"] if ai_state == "BACKSTEP_ATTACK" else equipped_weapon["reach"]
                     for bp in beard_papas:
-                        if bp["state"] not in ("DYING", "DEAD", "JUMP_THROW") and np.hypot(bp["x"] - ai_px, bp["z"] - ai_pz) < (atk_reach + 0.10):
+                        if bp["state"] not in ("DYING", "DEAD", "HELI_RETREAT") and np.hypot(bp["x"] - ai_px, bp["z"] - ai_pz) < (atk_reach + 0.10):
                             bp["hp"] -= atk_dmg
                             bp["poise"] -= atk_poise
                             bp["emissive"] = 0.95
@@ -3637,7 +3745,7 @@ def main():
                 new_bursts.append(sb)
         soul_bursts = new_bursts
 
-        # 4c. Render Beard Papas (yellow hat peeking from bushes, high-jumping & throwing cream puffs!)
+        # 4c. Render Zombie Beard Papas (Hunched Silent Hill posture, splayed explosive hop, upward-pointing helicopter head spin + growing air trails!)
         for bp in beard_papas:
             bpx, bpy, bpz = bp["x"], bp["y"], bp["z"]
             gh_bp = terrain_h(bpx, bpz)
@@ -3647,46 +3755,65 @@ def main():
             bp_root = (
                 mat4_translate(bpx, bpy, bpz)
                 @ mat4_rot_y(bp["yaw"])
-                @ mat4_rot_z(bp["death_roll"])
-                @ mat4_rot_x(bp["flinch_pitch"])
+                @ mat4_rot_z(bp["death_roll"] + bp["twitch_roll"])
+                @ mat4_rot_x(bp["flinch_pitch"] + bp["hunch_pitch"])
             )
             em_b = bp["emissive"]
             draw(bp_coat, bp_root @ mat4_translate(0.0, 0.16, 0.0), emissive=em_b)
             draw(bp_shorts, bp_root @ mat4_translate(0.0, 0.16, 0.0), emissive=em_b)
             draw(bp_cravat, bp_root @ mat4_translate(0.0, 0.50, 0.25), emissive=em_b)
-            kick_b = np.sin(t * 12.0) * 0.45 if bp["state"] in ("FLEE_BUSH", "CHASE_PUNCH") else (0.35 if bp["state"] == "JUMP_THROW" else 0.0)
-            draw(bp_boot, bp_root @ mat4_translate(-0.13, 0.06, 0.04) @ mat4_rot_x(kick_b), emissive=em_b)
-            draw(bp_boot, bp_root @ mat4_translate(0.13, 0.06, 0.04) @ mat4_rot_x(-kick_b), emissive=em_b)
-            h_bp = bp_root @ mat4_translate(0.0, 0.94, 0.02) @ mat4_rot_y(bp["head_spin"])
+            # Boots (splayed wide outward on EXPLOSIVE_HOP, rapid kicking on SCUTTLE_BACK / ZOMBIE_SHAMBLE!)
+            if bp["state"] == "EXPLOSIVE_HOP":
+                draw(bp_boot, bp_root @ mat4_translate(-0.24, 0.06, 0.04) @ mat4_rot_z(0.58) @ mat4_rot_x(-0.25), emissive=em_b)
+                draw(bp_boot, bp_root @ mat4_translate(0.24, 0.06, 0.04) @ mat4_rot_z(-0.58) @ mat4_rot_x(-0.25), emissive=em_b)
+            else:
+                kick_b = np.sin(t * 15.0) * 0.48 if bp["state"] in ("SCUTTLE_BACK", "ZOMBIE_SHAMBLE") else (0.35 if bp["state"] == "HELI_RETREAT" else 0.0)
+                draw(bp_boot, bp_root @ mat4_translate(-0.13, 0.06, 0.04) @ mat4_rot_x(kick_b), emissive=em_b)
+                draw(bp_boot, bp_root @ mat4_translate(0.13, 0.06, 0.04) @ mat4_rot_x(-kick_b), emissive=em_b)
+            # Head: tilts progressively upward during HELI_WINDUP & spins violently around Y!
+            h_bp = (
+                bp_root
+                @ mat4_translate(0.0, 0.94, 0.04)
+                @ mat4_rot_x(bp["head_pitch"])
+                @ mat4_rot_y(bp["head_spin"])
+            )
             draw(bp_head, h_bp, emissive=em_b)
             draw(bp_beard, h_bp @ mat4_translate(0.0, -0.14, 0.12) @ mat4_scale(1.05, 0.82, 0.85), emissive=em_b)
             draw(bp_nose, h_bp @ mat4_translate(0.0, -0.02, 0.24), emissive=em_b)
-            draw(bp_eye, h_bp @ mat4_translate(-0.09, 0.06, 0.21), emissive=0.0)
-            draw(bp_eye, h_bp @ mat4_translate(0.09, 0.06, 0.21), emissive=0.0)
-            draw(bp_hat, h_bp @ mat4_translate(0.0, 0.12, 0.0), emissive=0.14 + em_b)
+            draw(bp_eye, h_bp @ mat4_translate(-0.09, 0.06, 0.21), emissive=0.92)
+            draw(bp_eye, h_bp @ mat4_translate(0.09, 0.06, 0.21), emissive=0.92)
+            draw(bp_hat, h_bp @ mat4_translate(0.0, 0.12, 0.0), emissive=0.10 + em_b)
             draw(bp_pom, h_bp @ mat4_translate(0.0, 0.43, 0.0), emissive=em_b)
-            if bp["state"] == "JUMP_THROW":
-                a_l, a_r = -2.35, -2.15
+            # Arms: splayed dramatically outward on EXPLOSIVE_HOP, zombie-reaching on ZOMBIE_SHAMBLE, punching on PUNCH!
+            if bp["state"] == "EXPLOSIVE_HOP":
+                arm_specs = ((-1.0, -0.45, -1.35), (1.0, -0.45, 1.35))
+            elif bp["state"] == "HELI_RETREAT":
+                arm_specs = ((-1.0, -2.20, -0.55), (1.0, -2.20, 0.55))
             elif bp["state"] == "PUNCH":
                 pu_r = min(1.0, bp["timer"] / max(0.01, bp["dur"]))
-                a_r = -1.65 if 0.42 <= pu_r <= 0.72 else 0.45
-                a_l = 0.35
+                a_r = -1.70 if 0.38 <= pu_r <= 0.72 else 0.45
+                arm_specs = ((-1.0, 0.35, -0.25), (1.0, a_r, 0.25))
+            elif bp["state"] == "ZOMBIE_SHAMBLE":
+                z_w = np.sin(t * 11.0 + bp["x"]) * 0.25
+                arm_specs = ((-1.0, -1.25 + z_w, -0.22), (1.0, -1.15 - z_w, 0.22))
             else:
-                a_l, a_r = 0.35 + kick_b * 0.6, 0.35 - kick_b * 0.6
-            for s_a, a_ang in ((-1.0, a_l), (1.0, a_r)):
-                am_b = bp_root @ mat4_translate(s_a * 0.32, 0.66, 0.0) @ mat4_rot_x(a_ang) @ mat4_rot_z(s_a * 0.25)
+                arm_specs = ((-1.0, 0.35, -0.25), (1.0, 0.35, 0.25))
+            for s_a, a_x, a_z in arm_specs:
+                am_b = bp_root @ mat4_translate(s_a * 0.32, 0.66, 0.0) @ mat4_rot_x(a_x) @ mat4_rot_z(a_z)
                 draw(bp_arm, am_b, emissive=em_b)
                 draw(bp_hand, am_b @ mat4_translate(0.0, -0.35, 0.0), emissive=em_b + (0.45 if (bp["state"] == "PUNCH" and s_a > 0) else 0.0))
-            # Violent Helicopter-Head Air Vortex Action Trails (dual opposite spinning wind blades!)
-            if bp["state"] == "JUMP_THROW":
+
+            # Growing Helicopter-Head Air Vortex Action Trails (grows during HELI_WINDUP -> full blast in HELI_RETREAT!)
+            if bp["state"] in ("HELI_WINDUP", "HELI_RETREAT") and bp["trail_rad"] > 0.28:
                 spin_a = bp["yaw"] + bp["head_spin"]
-                h_cy = bpy + 1.16
+                h_cy = bpy + 1.18
+                r_out = bp["trail_rad"]
                 for t_list, ang_off in ((bp["heli_trail_a"], 0.0), (bp["heli_trail_b"], np.pi)):
                     ang_r = spin_a + ang_off
-                    p_in  = np.array([bpx + np.sin(ang_r) * 0.24, h_cy, bpz + np.cos(ang_r) * 0.24], dtype=np.float32)
-                    p_out = np.array([bpx + np.sin(ang_r) * 1.02, h_cy + 0.05, bpz + np.cos(ang_r) * 1.02], dtype=np.float32)
+                    p_in  = np.array([bpx + np.sin(ang_r) * 0.22, h_cy, bpz + np.cos(ang_r) * 0.22], dtype=np.float32)
+                    p_out = np.array([bpx + np.sin(ang_r) * r_out, h_cy + 0.08, bpz + np.cos(ang_r) * r_out], dtype=np.float32)
                     t_list.append([p_in, p_out, 0.0])
-            h_trail_life = 0.24
+            h_trail_life = 0.26
             for t_key in ("heli_trail_a", "heli_trail_b"):
                 new_ht = []
                 for tr in bp[t_key]:
@@ -3788,11 +3915,21 @@ def main():
         )
         if show_player:
             t_em = 0.75 if player_hit_flash > 0.0 else 0.0
-            draw(lower_skirt, p_root, emissive=t_em)
-            draw(upper_torso, u_torso_mat, emissive=t_em)
+            draw(lower_skirt, p_root, tex=tex_chain, emissive=t_em)
+            draw(upper_torso, u_torso_mat, tex=tex_armor, emissive=t_em)
             draw(dark_belt, p_root)
-            draw(gold_buckle, p_root @ mat4_translate(0, 0.42, 0.15))
-            draw(chest_strap, u_torso_mat @ mat4_translate(0, 0.54, 0) @ mat4_rot_z(0.55))
+            draw(gold_buckle, p_root @ mat4_translate(0, 0.42, 0.16), emissive=0.12)
+            # Black Knight V-Chevron Breastplate (front & back!)
+            draw(bk_chevron, u_torso_mat @ mat4_translate(0.0, 0.66, 0.17) @ mat4_scale(1.0, 1.0, 0.45), emissive=0.06 + t_em)
+            draw(bk_chevron, u_torso_mat @ mat4_translate(0.0, 0.66, -0.17) @ mat4_scale(1.0, 1.0, 0.45), emissive=0.06 + t_em)
+            # High Spiked Black Knight Gothic Collar wings framing her neck & cherry hat!
+            for s_col in (-1.0, 1.0):
+                draw(bk_collar_wing, u_torso_mat @ mat4_translate(s_col * 0.14, 0.71, -0.06) @ mat4_rot_z(-s_col * 0.36) @ mat4_rot_x(-0.22), tex=tex_armor, emissive=0.08 + t_em)
+                # Broad Layered Gothic Pauldrons on both shoulders!
+                draw(bk_pauldron_top, u_torso_mat @ mat4_translate(s_col * 0.25, 0.66, 0.0) @ mat4_rot_z(-s_col * 0.42), tex=tex_armor, emissive=0.08 + t_em)
+                draw(bk_pauldron_mid, u_torso_mat @ mat4_translate(s_col * 0.27, 0.63, 0.0) @ mat4_rot_z(-s_col * 0.48), emissive=0.10 + t_em)
+                # Flared Black Knight Side Hip Tassets flanking her chainmail skirt!
+                draw(bk_tasset, p_root @ mat4_translate(s_col * 0.22, 0.26, 0.0) @ mat4_rot_z(s_col * 0.34), tex=tex_armor, emissive=0.06 + t_em)
 
             h_root = u_torso_mat @ mat4_translate(0, 0.88, 0)
             draw(skin_head, h_root)
@@ -3991,7 +4128,7 @@ def main():
     ret = proc.wait()
     ffmpeg_log.close()
     if ret != 0:
-        err = open("/tmp/ffmpeg_stage17zr.log", "r").read()
+        err = open("/tmp/ffmpeg_stage17zs.log", "r").read()
         raise RuntimeError(f"FFmpeg failed:\n{err}")
     print(f"Done in {time.time() - t0:.1f}s! Saved {OUT_MP4}", flush=True)
 
