@@ -1226,37 +1226,37 @@ def main():
     tex_chain.repeat_y = True
 
     lower_skirt = upload_mesh(make_lathe([
-        (0.30, 0.00), (0.24, 0.22), (0.14, 0.42),
-    ], segs=10, color=(0.88, 0.74, 0.86), rx_scale=1.14, rz_scale=0.90, uv_u_repeat=3.0))
+        (0.22, 0.00), (0.19, 0.22), (0.125, 0.44),
+    ], segs=10, color=(0.88, 0.74, 0.86), rx_scale=1.14, rz_scale=0.88, uv_u_repeat=3.0))
     upper_torso = upload_mesh(make_lathe([
-        (0.14, 0.41), (0.24, 0.59), (0.19, 0.71), (0.10, 0.76),
-    ], segs=10, color=(0.94, 0.76, 0.88), rx_scale=1.16, rz_scale=0.92, uv_u_repeat=2.0))
-    dark_belt = upload_mesh(make_lathe([(0.165, 0.38), (0.165, 0.46)], segs=10, color=(0.24, 0.16, 0.28), rx_scale=1.16, rz_scale=0.94))
-    gold_buckle = upload_mesh(make_box(0.11, 0.08, 0.06, (0.96, 0.58, 0.78)))
+        (0.125, 0.43), (0.23, 0.66), (0.185, 0.79), (0.09, 0.84),
+    ], segs=10, color=(0.94, 0.76, 0.88), rx_scale=1.18, rz_scale=0.88, uv_u_repeat=2.0))
+    dark_belt = upload_mesh(make_lathe([(0.145, 0.40), (0.145, 0.48)], segs=10, color=(0.24, 0.16, 0.28), rx_scale=1.16, rz_scale=0.92))
+    gold_buckle = upload_mesh(make_box(0.095, 0.07, 0.055, (0.96, 0.58, 0.78)))
     # Black Knight Gothic Armor architectural pieces (spiked collar, layered pauldrons, V-breastplate, flared hip tassets!)
-    bk_collar_wing = upload_mesh(make_lathe([(0.08, 0.0), (0.055, 0.15), (0.01, 0.28)], segs=4, color=(0.30, 0.20, 0.34)))
-    bk_pauldron_top = upload_mesh(make_lathe([(0.15, -0.05), (0.14, 0.05), (0.08, 0.11), (0.01, 0.13)], segs=6, color=(0.46, 0.30, 0.48)))
-    bk_pauldron_mid = upload_mesh(make_lathe([(0.13, -0.11), (0.12, -0.02)], segs=6, color=(0.86, 0.52, 0.72)))
-    bk_tasset = upload_mesh(make_box(0.14, 0.30, 0.20, (0.42, 0.26, 0.44)))
-    bk_chevron = upload_mesh(make_lathe([(0.13, 0.0), (0.07, -0.14), (0.01, -0.22)], segs=4, color=(0.88, 0.54, 0.74)))
-    lantern_frame = upload_mesh(make_box(0.10, 0.16, 0.10, (0.18, 0.12, 0.20)))
-    lantern_core = upload_mesh(make_octa_puff(0.055, (1.0, 0.82, 0.42)))
-    chest_strap = upload_mesh(make_box(0.08, 0.44, 0.34, (0.20, 0.13, 0.24)))
+    bk_collar_wing = upload_mesh(make_lathe([(0.072, 0.0), (0.048, 0.16), (0.01, 0.30)], segs=4, color=(0.30, 0.20, 0.34)))
+    bk_pauldron_top = upload_mesh(make_lathe([(0.14, -0.05), (0.13, 0.05), (0.075, 0.11), (0.01, 0.13)], segs=6, color=(0.46, 0.30, 0.48)))
+    bk_pauldron_mid = upload_mesh(make_lathe([(0.12, -0.11), (0.11, -0.02)], segs=6, color=(0.86, 0.52, 0.72)))
+    bk_tasset = upload_mesh(make_box(0.12, 0.34, 0.18, (0.42, 0.26, 0.44)))
+    bk_chevron = upload_mesh(make_lathe([(0.12, 0.0), (0.065, -0.16), (0.01, -0.25)], segs=4, color=(0.88, 0.54, 0.74)))
+    lantern_frame = upload_mesh(make_box(0.09, 0.15, 0.09, (0.18, 0.12, 0.20)))
+    lantern_core = upload_mesh(make_octa_puff(0.050, (1.0, 0.82, 0.42)))
+    chest_strap = upload_mesh(make_box(0.07, 0.48, 0.30, (0.20, 0.13, 0.24)))
 
-    skin_head = upload_mesh(make_octa_puff(0.20, (0.98, 0.84, 0.78)))
-    hair_back = upload_mesh(make_box(0.32, 0.28, 0.14, (0.20, 0.13, 0.16)))
+    skin_head = upload_mesh(make_octa_puff(0.155, (0.98, 0.84, 0.78)))
+    hair_back = upload_mesh(make_box(0.25, 0.23, 0.12, (0.20, 0.13, 0.16)))
     link_cap = upload_mesh(make_lathe([
-        (0.32, -0.03), (0.24, 0.03), (0.23, 0.16), (0.18, 0.25), (0.01, 0.29)
+        (0.26, -0.025), (0.195, 0.025), (0.185, 0.13), (0.145, 0.205), (0.01, 0.24)
     ], segs=10, color=(1.0, 0.96, 0.98), uv_u_repeat=4.0))
 
-    # Articulated 2-bone Armored Arms (Gothic Plate Rerebrace + Rose-Trimmed Couter + Segmented Gauntlet)
-    upper_arm_mesh = upload_mesh(make_lathe([(0.074, 0.0), (0.062, -0.20)], segs=7, color=(0.36, 0.24, 0.38)))
-    elbow_joint = upload_mesh(make_octa_puff(0.064, (0.86, 0.52, 0.72)))
-    forearm_mesh = upload_mesh(make_lathe([(0.070, 0.0), (0.060, -0.21)], segs=7, color=(0.26, 0.18, 0.30)))
-    # Articulated 2-bone Armored Legs (Dark Plate Cuisses + Pointed Rose-Steel Knee Poleyn + Tall Gothic Greaves)
-    thigh_mesh = upload_mesh(make_lathe([(0.088, 0.0), (0.072, -0.31)], segs=7, color=(0.34, 0.23, 0.37)))
-    knee_joint = upload_mesh(make_octa_puff(0.084, (0.88, 0.54, 0.74)))
-    shin_boot_mesh = upload_mesh(make_lathe([(0.090, 0.0), (0.082, -0.33)], segs=7, color=(0.24, 0.16, 0.28)))
+    # Articulated 2-bone Armored Arms (Long heroic Dark Souls proportions: 0.27 + 0.28 = 0.55!)
+    upper_arm_mesh = upload_mesh(make_lathe([(0.064, 0.0), (0.052, -0.27)], segs=7, color=(0.36, 0.24, 0.38)))
+    elbow_joint = upload_mesh(make_octa_puff(0.056, (0.86, 0.52, 0.72)))
+    forearm_mesh = upload_mesh(make_lathe([(0.060, 0.0), (0.050, -0.28)], segs=7, color=(0.26, 0.18, 0.30)))
+    # Articulated 2-bone Armored Legs (Tall athletic Dark Souls proportions: 0.43 + 0.45 = 0.88!)
+    thigh_mesh = upload_mesh(make_lathe([(0.080, 0.0), (0.064, -0.43)], segs=7, color=(0.34, 0.23, 0.37)))
+    knee_joint = upload_mesh(make_octa_puff(0.074, (0.88, 0.54, 0.74)))
+    shin_boot_mesh = upload_mesh(make_lathe([(0.078, 0.0), (0.068, -0.45)], segs=7, color=(0.24, 0.16, 0.28)))
 
     shield_body = upload_mesh(make_box(0.44, 0.52, 0.07, (1.0, 0.96, 0.98)))
     hat_cherry = upload_mesh(make_octa_puff(0.055, (0.94, 0.22, 0.42)))
@@ -3996,84 +3996,110 @@ def main():
                 elif ai_state == "ROLL":
                     is_rolling = True
                     foot_lunge = True
-                    sword_swing_ang, sword_yaw_ang, sword_roll_ang = REST_SWING, REST_YAW, REST_ROLL
-                    # Synced grounded tumble roll: forward travel and 360-deg rotation stay 1:1 locked on the ground!
-                    r_prog = 1.0 - (1.0 - u_m) ** 1.45
+                    # Tucked Dark Souls shoulder-roll: curled spine + chin tuck + inverted ground clearance + ground-parallel sword glide!
+                    r_prog = 1.0 - (1.0 - u_m) ** 1.35
                     tuck = np.sin(u_m * np.pi)
                     ai_px = float(ai_start_pos[0] + ai_move_dir[0] * 2.45 * r_prog)
                     ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * 2.45 * r_prog)
-                    py_off = 0.62 - 0.30 * (tuck ** 0.55)  # Drops low onto the ground (0.32) for the entire roll!
-                    rag_pitch = r_prog * 2.0 * np.pi
-                    rag_roll = 0.22 * tuck  # Slight Dark Souls shoulder-roll diagonal tilt!
-                    sh_l_z, sh_r_z = 0.05 * tuck, 0.06 * tuck
-                    sh_l_y, sh_r_y = 0.03 * tuck, 0.03 * tuck
-                    leg_l_ang, leg_r_ang = -1.15 * tuck, -1.05 * tuck
-                    knee_l_ang, knee_r_ang = 0.22 + 1.48 * tuck, 0.22 + 1.40 * tuck
-                    elbow_r_ang = 0.85
+                    rag_pitch       = r_prog * 2.0 * np.pi
+                    torso_lean      = _heval(u_m, [(0.00, 0.00, 0.0), (0.35, 1.45, 0.0), (0.72, 0.95, 0.0), (1.00, 0.00, 0.0)])
+                    pelvis_pitch    = _heval(u_m, [(0.00, 0.00, 0.0), (0.40,-0.25, 0.0), (1.00, 0.00, 0.0)])
+                    waist_z_off     = 0.10 * tuck
+                    head_pitch      = 0.55 * tuck
+                    inv_c           = max(0.0, -np.cos(rag_pitch + torso_lean + pelvis_pitch))
+                    py_off          = _heval(u_m, [(0.00, 0.62, 0.0), (0.35, 0.56, 0.0), (0.75, 0.48, 0.0), (1.00, 0.62, 0.0)]) + 0.34 * inv_c
+                    rag_roll        = 0.24 * tuck
+                    sh_l_z, sh_r_z  = 0.08 * tuck, 0.08 * tuck
+                    sh_l_y, sh_r_y  = 0.04 * tuck, 0.04 * tuck
+                    leg_l_ang       = -1.35 * tuck
+                    leg_r_ang       = -1.25 * tuck
+                    knee_l_ang      = 0.22 + 1.68 * tuck
+                    knee_r_ang      = 0.22 + 1.60 * tuck
+                    # Keep sword parallel to ground along her side during roll (zero vertical floor clip!), then return cleanly to shoulder rest
+                    tot_p           = rag_pitch + torso_lean + pelvis_pitch
+                    sw_par          = 1.45 - tot_p
+                    w_par           = np.sin(u_m * np.pi) ** 0.55
+                    sword_swing_ang = REST_SWING * (1.0 - w_par) + sw_par * w_par
+                    sword_yaw_ang   = REST_YAW + (-0.45) * tuck
+                    sword_roll_ang  = REST_ROLL
+                    elbow_r_ang     = REST_ELBOW * (1.0 - 0.60 * tuck) + 0.45 * (0.60 * tuck)
+                    left_hand_release = _heval(u_m, [(0.00, 0.00, 0.0), (0.28, 1.00, 0.0), (0.72, 1.00, 0.0), (1.00, 0.00, 0.0)])
                 elif ai_state == "ROLL_TO_SLASH":
                     # DS2 2H Greatsword Rolling Poke (from ds2 great sword two hand rolling.mov):
-                    # 1) Grounded forward roll with lowered sword & momentary off-hand release, exiting LOW in a split-stance crouch (NEVER stands up!)
-                    # 2) Seamless two-hand re-grip sweeping sword to right side -> side-bend & lean-back coiled lance anchor (hu = 0.00 -> 0.28)
-                    # 3) Explosive dead-horizontal piercing lance poke (hu = 0.28 -> 0.45, dz=+1.96, dy=-0.06!)
-                    # 4) Brief piercing follow-through -> weighty retraction & heave back onto right shoulder (hu = 0.64 -> 1.00)!
+                    # 1) Curled-spine forward roll (zero floor clip!) with sword gliding PARALLEL to ground on LEFT side & momentary off-hand release
+                    # 2) Exits LOW in a crouched split stance (py_off=0.40, knees bent) -> re-grips with two hands & sweeps blade LEFT -> RIGHT across body while crouched!
+                    # 3) Side-bend & lean-back coiled lance anchor on RIGHT side -> Explosive dead-horizontal piercing poke -> smooth shoulder heave!
                     if u_m < 0.34:
                         is_rolling = True
                         foot_lunge = True
                         ru = u_m / 0.34
-                        r_prog = 1.0 - (1.0 - ru) ** 1.45
+                        r_prog = 1.0 - (1.0 - ru) ** 1.35
                         tuck = np.sin(ru * np.pi)
                         ai_px = float(ai_start_pos[0] + ai_move_dir[0] * 2.05 * r_prog)
                         ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * 2.05 * r_prog)
-                        # Stay crouched low on exit (0.62 -> 0.30 mid-roll -> 0.42 low split crouch, zero stand-up pop!)
-                        py_off          = _heval(ru, [(0.00, 0.62, 0.0), (0.48, 0.30, 0.0), (1.00, 0.42, 0.0)])
-                        rag_pitch       = r_prog * (2.0 * np.pi + 0.24)  # matches crouched forward lean (+0.24) at hu=0.00!
-                        rag_roll        = _heval(ru, [(0.00, 0.00, 0.0), (0.50, 0.22, 0.0), (1.00, 0.08, 0.0)])
-                        sh_l_z, sh_r_z  = 0.05 * tuck, 0.06 * tuck
-                        sh_l_y, sh_r_y  = 0.03 * tuck, 0.03 * tuck
-                        # Legs tuck tightly mid-roll, then plant directly into a LOW SPLIT STANCE on exit!
-                        leg_l_ang       = _heval(ru, [(0.00, 0.00, 0.0), (0.50,-1.15, 0.0), (1.00, 0.36, 0.0)])
-                        leg_r_ang       = _heval(ru, [(0.00, 0.00, 0.0), (0.50,-1.05, 0.0), (1.00,-0.44, 0.0)])
-                        knee_l_ang      = _heval(ru, [(0.00, 0.22, 0.0), (0.50, 1.65, 0.0), (1.00, 0.86, 0.0)])
-                        knee_r_ang      = _heval(ru, [(0.00, 0.22, 0.0), (0.50, 1.58, 0.0), (1.00, 0.92, 0.0)])
-                        # Lower sword slightly on resting side & momentarily release off-hand to brace roll!
-                        sword_swing_ang = _heval(ru, [(0.00, REST_SWING, 0.0), (0.55,-0.52, 0.0), (1.00,-0.35, 0.0)])
-                        sword_yaw_ang   = _heval(ru, [(0.00, REST_YAW, 0.0),   (0.55,-0.48, 0.0), (1.00,-0.55, 0.0)])
-                        sword_roll_ang  = _heval(ru, [(0.00, REST_ROLL, 0.0),  (1.00, 0.28, 0.0)])
-                        elbow_r_ang     = _heval(ru, [(0.00, REST_ELBOW, 0.0), (0.55, 0.58, 0.0), (1.00, 0.48, 0.0)])
-                        left_hand_release = _heval(ru, [(0.00, 0.00, 0.0), (0.35, 1.00, 0.0), (0.75, 1.00, 0.0), (1.00, 0.45, -2.5)])
+                        rag_pitch       = r_prog * 2.0 * np.pi
+                        # Tight curled spine + tucked chin during roll -> exits seamlessly into crouched forward lean (+0.44)!
+                        torso_lean      = _heval(ru, [(0.00, 0.00, 0.0), (0.35, 1.45, 0.0), (0.70, 1.15, 0.0), (1.00, 0.44, 0.0)])
+                        pelvis_pitch    = _heval(ru, [(0.00, 0.00, 0.0), (0.40,-0.25, 0.0), (1.00,-0.18, 0.0)])
+                        waist_z_off     = _heval(ru, [(0.00, 0.00, 0.0), (0.45, 0.10, 0.0), (1.00, 0.04, 0.0)])
+                        head_pitch      = 0.55 * tuck
+                        # Dynamic inverted-roll clearance keeps curled upper back & hat cleanly ABOVE dirt, exiting LOW at 0.40!
+                        inv_c           = max(0.0, -np.cos(rag_pitch + torso_lean + pelvis_pitch))
+                        py_off          = _heval(ru, [(0.00, 0.62, 0.0), (0.35, 0.56, 0.0), (0.75, 0.44, 0.0), (1.00, 0.40, 0.0)]) + 0.34 * inv_c
+                        rag_roll        = _heval(ru, [(0.00, 0.00, 0.0), (0.45, 0.24, 0.0), (1.00, 0.08, 0.0)])
+                        sh_l_z, sh_r_z  = 0.08 * tuck, 0.08 * tuck
+                        sh_l_y, sh_r_y  = 0.04 * tuck, 0.04 * tuck
+                        # Legs tuck tightly to chest mid-roll, then plant directly into a LOW SPLIT STANCE on exit!
+                        leg_l_ang       = _heval(ru, [(0.00, 0.00, 0.0), (0.45,-1.35, 0.0), (1.00, 0.36, 0.0)])
+                        leg_r_ang       = _heval(ru, [(0.00, 0.00, 0.0), (0.45,-1.25, 0.0), (1.00,-0.44, 0.0)])
+                        knee_l_ang      = _heval(ru, [(0.00, 0.22, 0.0), (0.45, 1.85, 0.0), (1.00, 0.88, 0.0)])
+                        knee_r_ang      = _heval(ru, [(0.00, 0.22, 0.0), (0.45, 1.78, 0.0), (1.00, 0.94, 0.0)])
+                        # Sword stays PARALLEL to ground on LEFT side (zero floor clip!) -> exits on LEFT side (sy=-0.72, sw=1.19 mod 2pi)!
+                        tot_p           = rag_pitch + torso_lean + pelvis_pitch
+                        sw_tgt          = 1.45 - tot_p
+                        w_in            = min(1.0, ru / 0.20)
+                        w_in            = w_in * w_in * (3.0 - 2.0 * w_in)
+                        sword_swing_ang = REST_SWING * (1.0 - w_in) + sw_tgt * w_in
+                        sword_yaw_ang   = _heval(ru, [(0.00, REST_YAW, 0.0), (0.25,-0.55, 0.0), (0.65,-0.65, 0.0), (1.00,-0.72, 0.0)])
+                        sword_roll_ang  = _heval(ru, [(0.00, REST_ROLL, 0.0), (0.45, 0.20, 0.0), (1.00, 0.25, 0.0)])
+                        elbow_r_ang     = _heval(ru, [(0.00, REST_ELBOW, 0.0), (0.30, 0.45, 0.0), (1.00, 0.45, 0.0)])
+                        left_hand_release = _heval(ru, [(0.00, 0.00, 0.0), (0.30, 1.00, 0.0), (0.72, 1.00, 0.0), (1.00, 0.45,-2.5)])
                     else:
                         hu = (u_m - 0.34) / 0.66
                         foot_lunge = True
                         base_d = 2.05
-                        # Smooth two-hand re-grip right out of the low split crouch (0.45 -> 0.0 by hu=0.14)!
-                        left_hand_release = _heval(hu, [(0.00, 0.45,-2.5), (0.14, 0.00, 0.0), (1.00, 0.00, 0.0)])
-                        # Continuous C1 overlapping-action curves: stays LOW out of roll (0.42 -> 0.46 -> 0.40) into side-bend coil & poke!
-                        step_d       = base_d + _heval(hu, [(0.00, 0.00, 2.2), (0.26, 0.14, 0.0), (0.45, 1.25, 0.6), (0.64, 1.32, 0.0), (1.00, 1.04, 0.0)])
-                        py_off       = _heval(hu, [(0.00, 0.42, 0.0), (0.26, 0.46, 0.0), (0.44, 0.39, 0.0), (0.62, 0.42, 0.0), (1.00, 0.62, 0.0)])
-                        pelvis_pitch = _heval(hu, [(0.00,-0.18, 0.0), (0.26, 0.14, 0.0), (0.44,-0.38, 0.0), (0.62,-0.34, 0.0), (1.00, 0.00, 0.0)])
-                        pelvis_roll  = _heval(hu, [(0.00, 0.00, 0.0), (0.26,-0.28, 0.0), (0.44, 0.16, 0.0), (0.62, 0.14, 0.0), (1.00, 0.00, 0.0)])
-                        waist_z_off  = _heval(hu, [(0.00, 0.04, 0.0), (0.26,-0.04, 0.0), (0.44, 0.08, 0.0), (0.62, 0.07, 0.0), (1.00, 0.00, 0.0)])
-                        head_pitch   = _heval(hu, [(0.00, 0.00, 0.0), (0.28, 0.06, 0.0), (0.45,-0.14, 0.0), (0.64,-0.12, 0.0), (1.00, 0.00, 0.0)])
-                        torso_lean   = _heval(hu, [(0.00, 0.42, 0.0), (0.28,-0.20, 0.0), (0.45, 0.56, 0.0), (0.64, 0.52, 0.0), (1.00, 0.00, 0.0)])
-                        torso_twist  = _heval(hu, [(0.00,-0.18, 0.0), (0.28,-0.88, 0.0), (0.45, 0.48, 0.0), (0.64, 0.42, 0.0), (1.00, REST_TWIST, 0.0)])
-                        rag_roll     = _heval(hu, [(0.00, 0.08, 0.0), (0.28,-0.34, 0.0), (0.45, 0.14, 0.0), (0.64, 0.12, 0.0), (1.00, 0.00, 0.0)])
-                        sh_l_z       = _heval(hu, [(0.00, 0.00, 0.0), (0.28, 0.14, 0.0), (0.45,-0.10, 0.0), (0.64,-0.08, 0.0), (1.00, 0.00, 0.0)])
-                        sh_r_z       = _heval(hu, [(0.00, 0.00, 0.0), (0.28,-0.14, 0.0), (0.45, 0.14, 0.0), (0.64, 0.12, 0.0), (1.00, 0.00, 0.0)])
-                        sh_l_y       = _heval(hu, [(0.00, 0.00, 0.0), (0.28, 0.05, 0.0), (0.45,-0.02, 0.0), (0.64,-0.02, 0.0), (1.00, 0.00, 0.0)])
-                        sh_r_y       = _heval(hu, [(0.00, 0.00, 0.0), (0.28,-0.06, 0.0), (0.45,-0.02, 0.0), (0.64,-0.02, 0.0), (1.00, 0.00, 0.0)])
-                        leg_l_ang    = _heval(hu, [(0.00, 0.36, 0.0), (0.26,-0.32, 0.0), (0.44, 0.96, 0.0), (0.62, 0.92, 0.0), (1.00, 0.00, 0.0)])
-                        leg_r_ang    = _heval(hu, [(0.00,-0.44, 0.0), (0.26, 0.42, 0.0), (0.44,-1.10, 0.0), (0.62,-1.05, 0.0), (1.00, 0.00, 0.0)])
-                        knee_l_ang   = _heval(hu, [(0.00, 0.86, 0.0), (0.26, 0.92, 0.0), (0.44, 0.36, 0.0), (0.62, 0.38, 0.0), (1.00, 0.22, 0.0)])
-                        knee_r_ang   = _heval(hu, [(0.00, 0.92, 0.0), (0.26, 0.72, 0.0), (0.44, 1.24, 0.0), (0.62, 1.20, 0.0), (1.00, 0.22, 0.0)])
-                        sword_swing_ang = _heval(hu, [(0.00,-0.35, 0.0), (0.28, 1.38, 0.0), (0.45, 0.82, 0.0), (0.64, 0.82, 0.0), (1.00, REST_SWING, 0.0)])
-                        sword_yaw_ang   = _heval(hu, [(0.00,-0.55, 0.0), (0.28, 0.82, 0.0), (0.45,-0.46, 0.0), (0.64,-0.40, 0.0), (1.00, REST_YAW, 0.0)])
-                        sword_roll_ang  = _heval(hu, [(0.00, 0.28, 0.0), (0.28, 0.25, 0.0), (0.45, 0.25, 0.0), (0.64, 0.25, 0.0), (1.00, REST_ROLL, 0.0)])
-                        sword_thrust_z  = _heval(hu, [(0.00,-0.08, 0.0), (0.28,-0.26, 0.0), (0.45, 0.66, 0.0), (0.64, 0.60, 0.0), (1.00, 0.00, 0.0)])
-                        elbow_r_ang     = _heval(hu, [(0.00, 0.48, 0.0), (0.28, 0.85, 0.0), (0.45, 0.06, 0.0), (0.64, 0.08, 0.0), (1.00, REST_ELBOW, 0.0)])
-                        wrist_pitch     = _heval(hu, [(0.00, 0.00, 0.0), (0.28, 0.45, 0.0), (0.45, 0.14, 0.0), (0.64, 0.14, 0.0), (1.00, 0.00, 0.0)])
-                        if 0.28 < hu < 0.54:
+                        # Two-hand re-grip immediately out of the roll (0.45 -> 0.0 by hu=0.12) while staying CROUCHED LOW!
+                        left_hand_release = _heval(hu, [(0.00, 0.45,-2.5), (0.12, 0.00, 0.0), (1.00, 0.00, 0.0)])
+                        # Continuous C1 overlapping-action curves:
+                        # hu=0.00->0.30: STAYS CROUCHED LOW (py_off=0.40->0.44, knees deeply bent!), sweeps sword LEFT (-0.72) -> RIGHT (+0.82) across body into side-bend coil!
+                        # hu=0.30->0.47: EXPLOSIVE DEAD-HORIZONTAL PIERCING LANCE POKE -> weighty retraction & shoulder heave!
+                        step_d       = base_d + _heval(hu, [(0.00, 0.00, 2.0), (0.28, 0.14, 0.0), (0.47, 1.28, 0.6), (0.66, 1.34, 0.0), (1.00, 1.06, 0.0)])
+                        py_off       = _heval(hu, [(0.00, 0.40, 0.0), (0.28, 0.44, 0.0), (0.46, 0.38, 0.0), (0.64, 0.41, 0.0), (1.00, 0.62, 0.0)])
+                        pelvis_pitch = _heval(hu, [(0.00,-0.18, 0.0), (0.28, 0.14, 0.0), (0.46,-0.38, 0.0), (0.64,-0.34, 0.0), (1.00, 0.00, 0.0)])
+                        pelvis_roll  = _heval(hu, [(0.00, 0.00, 0.0), (0.28,-0.28, 0.0), (0.46, 0.16, 0.0), (0.64, 0.14, 0.0), (1.00, 0.00, 0.0)])
+                        waist_z_off  = _heval(hu, [(0.00, 0.04, 0.0), (0.28,-0.04, 0.0), (0.46, 0.08, 0.0), (0.64, 0.07, 0.0), (1.00, 0.00, 0.0)])
+                        head_pitch   = _heval(hu, [(0.00, 0.00, 0.0), (0.30, 0.06, 0.0), (0.47,-0.14, 0.0), (0.66,-0.12, 0.0), (1.00, 0.00, 0.0)])
+                        torso_lean   = _heval(hu, [(0.00, 0.44, 0.0), (0.30,-0.20, 0.0), (0.47, 0.56, 0.0), (0.66, 0.52, 0.0), (1.00, 0.00, 0.0)])
+                        torso_twist  = _heval(hu, [(0.00, 0.00, 0.0), (0.30,-0.88, 0.0), (0.47, 0.48, 0.0), (0.66, 0.42, 0.0), (1.00, REST_TWIST, 0.0)])
+                        rag_roll     = _heval(hu, [(0.00, 0.08, 0.0), (0.30,-0.34, 0.0), (0.47, 0.14, 0.0), (0.66, 0.12, 0.0), (1.00, 0.00, 0.0)])
+                        sh_l_z       = _heval(hu, [(0.00, 0.00, 0.0), (0.30, 0.14, 0.0), (0.47,-0.10, 0.0), (0.66,-0.08, 0.0), (1.00, 0.00, 0.0)])
+                        sh_r_z       = _heval(hu, [(0.00, 0.00, 0.0), (0.30,-0.14, 0.0), (0.47, 0.14, 0.0), (0.66, 0.12, 0.0), (1.00, 0.00, 0.0)])
+                        sh_l_y       = _heval(hu, [(0.00, 0.00, 0.0), (0.30, 0.05, 0.0), (0.47,-0.02, 0.0), (0.66,-0.02, 0.0), (1.00, 0.00, 0.0)])
+                        sh_r_y       = _heval(hu, [(0.00, 0.00, 0.0), (0.30,-0.06, 0.0), (0.47,-0.02, 0.0), (0.66,-0.02, 0.0), (1.00, 0.00, 0.0)])
+                        leg_l_ang    = _heval(hu, [(0.00, 0.36, 0.0), (0.28,-0.32, 0.0), (0.46, 0.96, 0.0), (0.64, 0.92, 0.0), (1.00, 0.00, 0.0)])
+                        leg_r_ang    = _heval(hu, [(0.00,-0.44, 0.0), (0.28, 0.42, 0.0), (0.46,-1.10, 0.0), (0.64,-1.05, 0.0), (1.00, 0.00, 0.0)])
+                        knee_l_ang   = _heval(hu, [(0.00, 0.88, 0.0), (0.28, 0.96, 0.0), (0.46, 0.36, 0.0), (0.64, 0.38, 0.0), (1.00, 0.22, 0.0)])
+                        knee_r_ang   = _heval(hu, [(0.00, 0.94, 0.0), (0.28, 0.80, 0.0), (0.46, 1.24, 0.0), (0.64, 1.20, 0.0), (1.00, 0.22, 0.0)])
+                        # Continuous match from roll exit (sw=1.19, sy=-0.72 LEFT) -> sweeps across body to RIGHT (+0.82) -> explosive poke!
+                        sword_swing_ang = _heval(hu, [(0.00, 1.19, 0.0), (0.30, 1.38, 0.0), (0.47, 0.82, 0.0), (0.66, 0.82, 0.0), (1.00, REST_SWING, 0.0)])
+                        sword_yaw_ang   = _heval(hu, [(0.00,-0.72, 0.0), (0.30, 0.82, 0.0), (0.47,-0.46, 0.0), (0.66,-0.40, 0.0), (1.00, REST_YAW, 0.0)])
+                        sword_roll_ang  = _heval(hu, [(0.00, 0.25, 0.0), (0.30, 0.25, 0.0), (0.47, 0.25, 0.0), (0.66, 0.25, 0.0), (1.00, REST_ROLL, 0.0)])
+                        sword_thrust_z  = _heval(hu, [(0.00, 0.00, 0.0), (0.30,-0.26, 0.0), (0.47, 0.66, 0.0), (0.66, 0.60, 0.0), (1.00, 0.00, 0.0)])
+                        elbow_r_ang     = _heval(hu, [(0.00, 0.45, 0.0), (0.30, 0.85, 0.0), (0.47, 0.06, 0.0), (0.66, 0.08, 0.0), (1.00, REST_ELBOW, 0.0)])
+                        wrist_pitch     = _heval(hu, [(0.00, 0.00, 0.0), (0.30, 0.45, 0.0), (0.47, 0.14, 0.0), (0.66, 0.14, 0.0), (1.00, 0.00, 0.0)])
+                        if 0.30 < hu < 0.56:
                             show_slash = True
-                        if 0.36 < hu < 0.50:
+                        if 0.38 < hu < 0.52:
                             cam_shake = max(cam_shake, 0.18)
                         ai_px = float(ai_start_pos[0] + ai_move_dir[0] * step_d)
                         ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * step_d)
@@ -4264,7 +4290,7 @@ def main():
                     e["x"], e["z"] = push_out_of_trees(e["x"], e["z"], radius=0.68)
 
             px, pz, yaw = ai_px, ai_pz, ai_yaw
-            py = terrain_h(px, pz) + py_off
+            py = terrain_h(px, pz) + py_off * 1.38
             navi_pos = (px + 0.62 + np.sin(t * 3.1) * 0.12, py + 1.08 + np.sin(t * 4.5) * 0.14, pz + 0.15)
             # --- Stateless Weighted-Interest Lock-On Camera (Dark Souls / Zelda style, zero FSM!) ---
             w_sum = 0.0
@@ -4928,7 +4954,8 @@ def main():
             sh_sc = max(0.12, 1.0 - h_above * 0.135)
             draw(shadow_mesh, mat4_translate(px, terrain_h(px, pz) + 0.03, pz) @ mat4_scale(sh_sc, 1.0, sh_sc))
         # Pelvis / Hips root (independent pelvis_pitch & pelvis_roll enable dramatic C-curve arching!)
-        is_rag = (rag_pitch != 0.0)
+        # Keep waist/spine curling active during rolls (is_rolling) so she curls into a tight ball instead of rolling like a stiff plank!
+        is_rag = (rag_pitch != 0.0 and not is_rolling)
         w_walk_roll = np.sin(walk_phase) * 0.045 if walk_phase > 0 else 0.0
         p_root = (
             mat4_translate(px, py + bob, pz)
@@ -4936,58 +4963,58 @@ def main():
             @ mat4_rot_x(rag_pitch + (0.0 if is_rag else torso_lean * 0.22 + pelvis_pitch))
             @ mat4_rot_z(rag_roll if is_rag else rag_roll * 0.25 + pelvis_roll + w_walk_roll)
         )
-        # Articulated Waist Pivot at y = 0.42 (upper torso, head, & arms bend/twist fluidly at the waist!)
+        # Articulated Waist Pivot at y = 0.44 (upper torso, head, & arms bend/twist fluidly at the waist!)
         w_walk_twist = np.sin(walk_phase) * 0.10 if walk_phase > 0 else 0.0
         u_torso_mat = (
             p_root
-            @ mat4_translate(waist_x_off, 0.42, waist_z_off)
+            @ mat4_translate(waist_x_off, 0.44, waist_z_off)
             @ mat4_rot_y((0.0 if is_rag else torso_twist * 0.72) + w_walk_twist)
             @ mat4_rot_x(0.0 if is_rag else torso_lean * 0.78)
             @ mat4_rot_z(0.0 if is_rag else rag_roll * 0.75 - w_walk_roll * 0.85)
-            @ mat4_translate(0.0, -0.42, 0.0)
+            @ mat4_translate(0.0, -0.44, 0.0)
         )
         if show_player:
             t_em = 0.75 if player_hit_flash > 0.0 else 0.0
             draw(lower_skirt, p_root, tex=tex_chain, emissive=t_em)
             draw(upper_torso, u_torso_mat, tex=tex_armor, emissive=t_em)
             draw(dark_belt, p_root)
-            draw(gold_buckle, p_root @ mat4_translate(0, 0.42, 0.16), emissive=0.12)
+            draw(gold_buckle, p_root @ mat4_translate(0, 0.44, 0.145), emissive=0.12)
             # Black Knight V-Chevron Breastplate (front & back!)
-            draw(bk_chevron, u_torso_mat @ mat4_translate(0.0, 0.66, 0.17) @ mat4_scale(1.0, 1.0, 0.45), emissive=0.06 + t_em)
-            draw(bk_chevron, u_torso_mat @ mat4_translate(0.0, 0.66, -0.17) @ mat4_scale(1.0, 1.0, 0.45), emissive=0.06 + t_em)
+            draw(bk_chevron, u_torso_mat @ mat4_translate(0.0, 0.73, 0.155) @ mat4_scale(1.0, 1.0, 0.45), emissive=0.06 + t_em)
+            draw(bk_chevron, u_torso_mat @ mat4_translate(0.0, 0.73, -0.155) @ mat4_scale(1.0, 1.0, 0.45), emissive=0.06 + t_em)
             # High Spiked Black Knight Gothic Collar wings framing her neck & cherry hat!
             for s_col in (-1.0, 1.0):
-                draw(bk_collar_wing, u_torso_mat @ mat4_translate(s_col * 0.14, 0.71, -0.06) @ mat4_rot_z(-s_col * 0.36) @ mat4_rot_x(-0.22), tex=tex_armor, emissive=0.08 + t_em)
+                draw(bk_collar_wing, u_torso_mat @ mat4_translate(s_col * 0.13, 0.79, -0.05) @ mat4_rot_z(-s_col * 0.36) @ mat4_rot_x(-0.22), tex=tex_armor, emissive=0.08 + t_em)
                 # Broad Layered Gothic Pauldrons articulating with each clavicle/shoulder!
                 sh_y = sh_l_y if s_col < 0 else sh_r_y
                 sh_z = sh_l_z if s_col < 0 else sh_r_z
-                draw(bk_pauldron_top, u_torso_mat @ mat4_translate(s_col * 0.25, 0.66 + sh_y, sh_z) @ mat4_rot_y(-s_col * sh_z * 2.4) @ mat4_rot_z(-s_col * (0.42 - sh_y * 2.5)), tex=tex_armor, emissive=0.08 + t_em)
-                draw(bk_pauldron_mid, u_torso_mat @ mat4_translate(s_col * 0.27, 0.63 + sh_y, sh_z) @ mat4_rot_y(-s_col * sh_z * 2.4) @ mat4_rot_z(-s_col * (0.48 - sh_y * 2.5)), emissive=0.10 + t_em)
+                draw(bk_pauldron_top, u_torso_mat @ mat4_translate(s_col * 0.24, 0.74 + sh_y, sh_z) @ mat4_rot_y(-s_col * sh_z * 2.4) @ mat4_rot_z(-s_col * (0.42 - sh_y * 2.5)), tex=tex_armor, emissive=0.08 + t_em)
+                draw(bk_pauldron_mid, u_torso_mat @ mat4_translate(s_col * 0.26, 0.71 + sh_y, sh_z) @ mat4_rot_y(-s_col * sh_z * 2.4) @ mat4_rot_z(-s_col * (0.48 - sh_y * 2.5)), emissive=0.10 + t_em)
                 # Flared Black Knight Side Hip Tassets flanking her chainmail skirt!
-                draw(bk_tasset, p_root @ mat4_translate(s_col * 0.22, 0.26, 0.0) @ mat4_rot_z(s_col * 0.34), tex=tex_armor, emissive=0.06 + t_em)
+                draw(bk_tasset, p_root @ mat4_translate(s_col * 0.18, 0.26, 0.0) @ mat4_rot_z(s_col * 0.28), tex=tex_armor, emissive=0.06 + t_em)
 
-            # Articulated Neck with natural gaze stabilization (keeps eyes locked forward while torso & pelvis curve!)
-            auto_hp = 0.0 if is_rag else float(np.clip(-(torso_lean + pelvis_pitch) * 0.52, -0.45, 0.45))
-            auto_hy = 0.0 if is_rag else float(np.clip(-torso_twist * 0.55, -0.48, 0.48))
-            h_root = u_torso_mat @ mat4_translate(0, 0.88, 0) @ mat4_rot_y(auto_hy + head_yaw) @ mat4_rot_x(auto_hp + head_pitch)
+            # Articulated Neck with natural gaze stabilization (disabled during tucked rolls so chin tucks cleanly!)
+            auto_hp = 0.0 if (is_rag or is_rolling) else float(np.clip(-(torso_lean + pelvis_pitch) * 0.52, -0.45, 0.45))
+            auto_hy = 0.0 if (is_rag or is_rolling) else float(np.clip(-torso_twist * 0.55, -0.48, 0.48))
+            h_root = u_torso_mat @ mat4_translate(0, 0.96, 0) @ mat4_rot_y(auto_hy + head_yaw) @ mat4_rot_x(auto_hp + head_pitch)
             draw(skin_head, h_root)
-            draw(hair_back, h_root @ mat4_translate(0, 0.02, -0.14))
-            draw(link_cap, h_root @ mat4_translate(0, 0.08, -0.01) @ mat4_rot_x(-0.10), tex_hat)
-            draw(hat_stem, h_root @ mat4_translate(-0.04, 0.24, -0.25) @ mat4_rot_z(0.28))
-            draw(hat_stem, h_root @ mat4_translate(0.04, 0.24, -0.25) @ mat4_rot_z(-0.28))
-            draw(hat_cherry, h_root @ mat4_translate(-0.06, 0.18, -0.26), emissive=0.20)
-            draw(hat_cherry, h_root @ mat4_translate(0.06, 0.18, -0.26), emissive=0.20)
+            draw(hair_back, h_root @ mat4_translate(0, 0.015, -0.11))
+            draw(link_cap, h_root @ mat4_translate(0, 0.065, -0.01) @ mat4_rot_x(-0.10), tex_hat)
+            draw(hat_stem, h_root @ mat4_translate(-0.032, 0.195, -0.20) @ mat4_rot_z(0.28))
+            draw(hat_stem, h_root @ mat4_translate(0.032, 0.195, -0.20) @ mat4_rot_z(-0.28))
+            draw(hat_cherry, h_root @ mat4_translate(-0.048, 0.145, -0.21), emissive=0.20)
+            draw(hat_cherry, h_root @ mat4_translate(0.048, 0.145, -0.21), emissive=0.20)
 
             # Back sheath removed cleanly per user request
             if sword_on_back:
-                bs_mat = u_torso_mat @ mat4_translate(0.16, 0.90, -0.22) @ mat4_rot_z(np.pi - 0.52)
+                bs_mat = u_torso_mat @ mat4_translate(0.16, 0.96, -0.22) @ mat4_rot_z(np.pi - 0.52)
                 draw(gs_pommel, bs_mat @ mat4_translate(0, -0.18, 0))
                 draw(gs_grip, bs_mat)
                 draw(gs_guard, bs_mat @ mat4_translate(0, 0.19, 0))
                 draw(gs_blade, bs_mat @ mat4_translate(0, 0.22, 0))
             # Glowing belt lantern on her left hip (shield removed for a lighter outfit!)
             l_sway = np.sin(t * 7.0) * 0.14 if walk_phase > 0 else np.sin(t * 2.5) * 0.04
-            lan_mat = p_root @ mat4_translate(-0.19, 0.34, 0.07) @ mat4_rot_x(l_sway)
+            lan_mat = p_root @ mat4_translate(-0.165, 0.36, 0.07) @ mat4_rot_x(l_sway)
             draw(lantern_frame, lan_mat @ mat4_translate(0, 0.08, 0) @ mat4_scale(1.0, 0.22, 1.0))
             draw(lantern_frame, lan_mat @ mat4_translate(0, -0.08, 0) @ mat4_scale(1.0, 0.22, 1.0))
             draw(lantern_core, lan_mat, emissive=1.35)
@@ -5003,52 +5030,52 @@ def main():
             if is_rolling:
                 draw(roll_dust, mat4_translate(px + np.sin(t * 15) * 0.3, terrain_h(px, pz) + 0.18, pz + np.cos(t * 15) * 0.3))
             r_elbow_local = (
-                mat4_translate(0.24, 0.64 + sh_r_y, sword_thrust_z + sh_r_z)
+                mat4_translate(0.24, 0.72 + sh_r_y, sword_thrust_z + sh_r_z)
                 @ mat4_rot_y(sword_yaw_ang)
                 @ mat4_rot_x(-0.85 + sword_swing_ang)
                 @ mat4_rot_z(-0.25 + sword_roll_ang)
-                @ mat4_translate(0.0, -0.20, 0.0)
+                @ mat4_translate(0.0, -0.27, 0.0)
                 @ mat4_rot_x(-elbow_r_ang)
             )
             for side, sw in [(-1, swing), (1, -swing)]:
                 if side == 1 and sword_in_hand:
-                    ua_mat = u_torso_mat @ mat4_translate(0.24, 0.64 + sh_r_y, sword_thrust_z + sh_r_z) @ mat4_rot_y(sword_yaw_ang) @ mat4_rot_x(-0.85 + sword_swing_ang) @ mat4_rot_z(-0.25 + sword_roll_ang)
+                    ua_mat = u_torso_mat @ mat4_translate(0.24, 0.72 + sh_r_y, sword_thrust_z + sh_r_z) @ mat4_rot_y(sword_yaw_ang) @ mat4_rot_x(-0.85 + sword_swing_ang) @ mat4_rot_z(-0.25 + sword_roll_ang)
                     draw(upper_arm_mesh, ua_mat)
                     fa_mat = u_torso_mat @ r_elbow_local
                     draw(elbow_joint, fa_mat)
                     draw(forearm_mesh, fa_mat)
-                    sw_mat = fa_mat @ mat4_translate(0.0, -0.19, 0.08) @ mat4_rot_x(1.35 + wrist_pitch) @ mat4_rot_z(wrist_roll)
+                    sw_mat = fa_mat @ mat4_translate(0.0, -0.26, 0.08) @ mat4_rot_x(1.35 + wrist_pitch) @ mat4_rot_z(wrist_roll)
                     draw(gs_pommel, sw_mat @ mat4_translate(0, -0.18, 0))
                     draw(gs_grip, sw_mat)
                     draw(gs_guard, sw_mat @ mat4_translate(0, 0.19, 0))
                     draw(gs_blade, sw_mat @ mat4_translate(0, 0.22, 0))
                 elif side == -1 and sword_in_hand and t >= 8.05:
-                    # True 2-Bone Analytical IK for Left Arm (hilt grip OR resting/bracing on front lunged knee!)
-                    grip_p = (r_elbow_local @ np.array([0.0, -0.21, 0.06, 1.0], dtype=np.float32))[:3]
+                    # True 2-Bone Analytical IK for Left Arm (hilt grip, knee brace, or momentary roll release!)
+                    grip_p = (r_elbow_local @ np.array([0.0, -0.27, 0.06, 1.0], dtype=np.float32))[:3]
                     if left_hand_knee > 0.0:
-                        knee_p = np.array([-0.14, 0.24, 0.28], dtype=np.float32)
+                        knee_p = np.array([-0.14, 0.20, 0.30], dtype=np.float32)
                         l_tgt = grip_p * (1.0 - left_hand_knee) + knee_p * left_hand_knee
                     elif left_hand_release > 0.0:
-                        free_p = np.array([-0.32, 0.34, 0.24], dtype=np.float32)
+                        free_p = np.array([-0.32, 0.36, 0.26], dtype=np.float32)
                         l_tgt = grip_p * (1.0 - left_hand_release) + free_p * left_hand_release
                     else:
                         l_tgt = grip_p
-                    sh_l = np.array([-0.24, 0.64 + sh_l_y, sh_l_z], dtype=np.float32)
-                    elb_l = solve_2bone_ik(sh_l, l_tgt, 0.22, 0.23, (-0.75, -0.35, -0.55))
-                    draw(upper_arm_mesh, u_torso_mat @ make_limb_mat(sh_l, elb_l, 0.20))
+                    sh_l = np.array([-0.24, 0.72 + sh_l_y, sh_l_z], dtype=np.float32)
+                    elb_l = solve_2bone_ik(sh_l, l_tgt, 0.29, 0.30, (-0.75, -0.35, -0.55))
+                    draw(upper_arm_mesh, u_torso_mat @ make_limb_mat(sh_l, elb_l, 0.27))
                     draw(elbow_joint, u_torso_mat @ mat4_translate(elb_l[0], elb_l[1], elb_l[2]))
-                    draw(forearm_mesh, u_torso_mat @ make_limb_mat(elb_l, l_tgt, 0.21))
+                    draw(forearm_mesh, u_torso_mat @ make_limb_mat(elb_l, l_tgt, 0.28))
                 else:
                     arm_x_rot = rag_flail if (side == 1 and 7.6 <= t < 8.2) else (sw * 0.7)
                     sh_y_o = sh_l_y if side == -1 else sh_r_y
                     sh_z_o = sh_l_z if side == -1 else sh_r_z
-                    ua_mat = u_torso_mat @ mat4_translate(side * 0.24, 0.64 + sh_y_o, sh_z_o) @ mat4_rot_x(arm_x_rot)
+                    ua_mat = u_torso_mat @ mat4_translate(side * 0.24, 0.72 + sh_y_o, sh_z_o) @ mat4_rot_x(arm_x_rot)
                     draw(upper_arm_mesh, ua_mat)
-                    fa_mat = ua_mat @ mat4_translate(0.0, -0.20, 0.0) @ mat4_rot_x(-0.35)
+                    fa_mat = ua_mat @ mat4_translate(0.0, -0.27, 0.0) @ mat4_rot_x(-0.35)
                     draw(elbow_joint, fa_mat)
                     draw(forearm_mesh, fa_mat)
 
-                # Articulated 2-bone Leg (Thigh + Knee Joint + Lower Shin Boot!)
+                # Articulated 2-bone Leg (Tall athletic Dark Souls Cuisses + Knee Poleyn + Greaves!)
                 l_ang = (leg_l_ang if side == -1 else leg_r_ang) if foot_lunge else (-sw)
                 l_roll = (leg_l_roll if side == -1 else leg_r_roll) if foot_lunge else 0.0
                 if foot_lunge:
@@ -5057,14 +5084,14 @@ def main():
                     k_ang = 0.20 + max(0.0, sw) * 0.78
                 else:
                     k_ang = 0.22
-                th_mat = p_root @ mat4_translate(side * 0.11, 0.04, 0) @ mat4_rot_z(l_roll) @ mat4_rot_x(l_ang)
+                th_mat = p_root @ mat4_translate(side * 0.105, 0.04, 0) @ mat4_rot_z(l_roll) @ mat4_rot_x(l_ang)
                 draw(thigh_mesh, th_mat)
-                sh_mat = th_mat @ mat4_translate(0.0, -0.30, 0.0) @ mat4_rot_x(k_ang)
+                sh_mat = th_mat @ mat4_translate(0.0, -0.42, 0.0) @ mat4_rot_x(k_ang)
                 draw(knee_joint, sh_mat)
                 draw(shin_boot_mesh, sh_mat)
 
             if show_slash:
-                sw_world = u_torso_mat @ r_elbow_local @ mat4_translate(0.0, -0.19, 0.08) @ mat4_rot_x(1.35 + wrist_pitch) @ mat4_rot_z(wrist_roll)
+                sw_world = u_torso_mat @ r_elbow_local @ mat4_translate(0.0, -0.26, 0.08) @ mat4_rot_x(1.35 + wrist_pitch) @ mat4_rot_z(wrist_roll)
                 base_w = (sw_world @ np.array([0.0, 0.28, 0.0, 1.0], dtype=np.float32))[:3]
                 tip_w = (sw_world @ np.array([0.0, 1.96, 0.0, 1.0], dtype=np.float32))[:3]
                 trail_history.append([base_w, tip_w, 0.0])
