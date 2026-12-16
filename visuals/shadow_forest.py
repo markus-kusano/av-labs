@@ -1697,6 +1697,7 @@ def main():
         sh_r_y = 0.0
         wrist_pitch = 0.0
         wrist_roll = 0.0
+        left_hand_knee = 0.0
         foot_lunge = False
         sword_in_hand = False
         sword_on_back = True
@@ -2953,9 +2954,10 @@ def main():
                     # LEGENDARY DARK SOULS 1 2H BKGS HEAVY ATTACK:
                     # 1) Deep Crouch Ground-Drag Behind Right -> 2) Explosive Underhand Uppercut Carrying OVER Left Shoulder Behind Back
                     # -> 3) Lunged Momentum-Brake Dead-Stop Hold (sword stopped behind her left back, front leg lunged!) -> 4) Heave Back to Right Shoulder!
-                    w_end, s_end, h_end = 0.38, 0.58, 0.83
+                    w_end, s_end, h_end = 0.38, 0.59, 0.84
                     foot_lunge = True
                     SW_W, SY_W, SR_W = 1.52, -2.05, 1.55
+                    SW_E, SY_E, SR_E = -1.72, 0.22, -0.35
                     if u_m < w_end:
                         # Phase 1: Low deadlift crouch & drag massive blade wide to her right-rear skimming the dirt (+0.31y, 100% above ground!)
                         cu = (u_m / w_end) ** 1.45
@@ -2980,79 +2982,83 @@ def main():
                             ground_slam_dust = True
                     elif u_m < s_end:
                         # Phase 2: DEVASTATING ABOVE-GROUND DIAGONAL UPPERCUT LAUNCHER!
-                        # Blade skims dirt (+0.31y) -> scoops wide forward-and-skyward (+3.07y) -> carries over left shoulder (-0.8668 rad)!
+                        # Blade skims dirt (+0.31y) -> scoops skyward (+2.92y) -> crashes heavy & low behind her back (+0.35y, pointing backward!)
                         sw_u = (u_m - w_end) / (s_end - w_end)
-                        accel = sw_u ** 1.95
+                        accel = sw_u ** 1.85
                         arc_u = np.sin(sw_u * np.pi)
                         lunge_d = -0.32 + (1.0 - (1.0 - sw_u) ** 2.6) * 1.48
-                        sword_swing_ang = SW_W + (-0.8668 - SW_W) * accel
-                        sword_yaw_ang = SY_W + (1.05 - SY_W) * accel
-                        sword_roll_ang = SR_W + (-0.24 - SR_W) * accel
-                        pelvis_pitch = -0.34 + 0.72 * arc_u + 0.16 * accel  # hips snap forward mid-launch (+0.46), settle to -0.18!
-                        pelvis_roll = -0.22 + 0.56 * accel                  # +0.34 hip follow-through
-                        waist_z_off = 0.055 * (1.0 - sw_u) - 0.055 * arc_u + 0.03 * accel
+                        sword_swing_ang = SW_W + (SW_E - SW_W) * accel
+                        sword_yaw_ang = SY_W + (SY_E - SY_W) * accel
+                        sword_roll_ang = SR_W + (SR_E - SR_W) * accel
+                        pelvis_pitch = -0.34 + 0.72 * arc_u + 0.06 * accel  # hips snap forward mid-launch, settle to -0.28!
+                        pelvis_roll = -0.22 + 0.58 * accel                  # +0.36 hip follow-through
+                        waist_z_off = 0.055 * (1.0 - sw_u) - 0.055 * arc_u + 0.05 * accel
                         waist_x_off = 0.03 - 0.08 * accel                   # -0.05
-                        torso_lean = 0.48 - arc_u * 0.82 - 0.14 * accel
-                        torso_twist = -0.68 + accel * 1.92      # full over-rotated follow-through twist (+1.24)!
-                        rag_roll = 0.24 - accel * 0.52
-                        sh_l_z = 0.08 - 0.18 * accel            # left shoulder snaps back (-0.10)
-                        sh_r_z = -0.12 + 0.23 * accel           # right shoulder explodes forward (+0.11)
-                        sh_l_y = -0.02 + 0.05 * accel
-                        sh_r_y = -0.045 + 0.095 * accel
-                        wrist_pitch = -0.18 + 0.42 * accel      # heavy whip through uppercut (+0.24)
+                        torso_lean = 0.48 - arc_u * 0.82 + 0.14 * accel     # arches back mid-launch, folds into deep +0.62 brake!
+                        torso_twist = -0.68 + accel * 2.00                  # full over-rotated follow-through (+1.32)!
+                        rag_roll = 0.24 - accel * 0.58                      # -0.34
+                        sh_l_z = 0.08 - 0.14 * accel
+                        sh_r_z = -0.12 + 0.20 * accel
+                        sh_l_y = -0.02 - 0.02 * accel
+                        sh_r_y = -0.045 + 0.06 * arc_u - 0.01 * accel
+                        wrist_pitch = -0.18 + 0.03 * accel                  # -0.15 heavy downward droop behind back!
                         wrist_roll = -0.14 * accel
-                        leg_l_ang, leg_r_ang = 0.52 + sw_u * 0.56, -0.56 - sw_u * 0.64
-                        knee_l_ang, knee_r_ang = 1.04 - sw_u * 0.62, 1.17 + sw_u * 0.22
-                        elbow_r_ang = 0.32 + accel * 0.46       # catches heavy blade behind her back!
-                        py_off = 0.44 + arc_u * 0.24
+                        leg_l_ang, leg_r_ang = 0.52 + sw_u * 0.58, -0.56 - sw_u * 0.69
+                        knee_l_ang, knee_r_ang = 1.04 - sw_u * 0.60, 1.17 + sw_u * 0.28
+                        elbow_r_ang = 0.32 + accel * 0.60                   # 0.92 catches heavy blade behind her back!
+                        py_off = 0.44 + arc_u * 0.24 - 0.09 * accel         # drops deep to 0.35!
+                        if sw_u > 0.78:
+                            left_hand_knee = (sw_u - 0.78) / 0.22           # left hand begins dropping toward front knee!
                         show_slash = True
                         if sw_u < 0.38:
                             ground_slam_dust = True
                         if sw_u > 0.30:
                             cam_shake = max(cam_shake, 0.30)
                     elif u_m < h_end:
-                        # Phase 3: DS1 MOMENTUM-BRAKE HOLD (~0.46s!) — sword stopped behind her left back, front leg deeply lunged!
+                        # Phase 3: DS1 HEAVY MOMENTUM-BRAKE HOLD (~0.48s!) — blade hanging low & heavy behind her back, left hand braced on front lunged knee!
                         du_h = (u_m - s_end) / (h_end - s_end)
-                        quiv = np.exp(-du_h * 6.5) * np.sin(du_h * 22.0) * 0.065
+                        quiv = np.exp(-du_h * 6.5) * np.sin(du_h * 22.0) * 0.06
                         lunge_d = 1.16 + (1.0 - np.exp(-du_h * 5.5)) * 0.08
-                        sword_swing_ang = -0.8668 + quiv  # exact match to -7.15 mod 2pi (zero jump!)
-                        sword_yaw_ang = 1.05 + quiv * 0.5
-                        sword_roll_ang = -0.24
-                        pelvis_pitch = -0.18 + quiv * 0.3
-                        pelvis_roll = 0.34
-                        waist_z_off, waist_x_off = 0.03, -0.05
-                        torso_lean = 0.34 + quiv * 0.4
-                        torso_twist = 1.24 + quiv * 0.4
-                        rag_roll = -0.28
-                        sh_l_z, sh_r_z = -0.10, 0.11
-                        sh_l_y, sh_r_y = 0.03, 0.05
-                        wrist_pitch = 0.24 + quiv * 0.9
+                        sword_swing_ang = SW_E + quiv
+                        sword_yaw_ang = SY_E + quiv * 0.4
+                        sword_roll_ang = SR_E
+                        pelvis_pitch = -0.28 + quiv * 0.3
+                        pelvis_roll = 0.36
+                        waist_z_off, waist_x_off = 0.05, -0.05
+                        torso_lean = 0.62 + quiv * 0.4
+                        torso_twist = 1.32 + quiv * 0.3
+                        rag_roll = -0.34
+                        sh_l_z, sh_r_z = -0.06, 0.08
+                        sh_l_y, sh_r_y = -0.04, -0.055
+                        wrist_pitch = -0.15 + quiv * 0.8
                         wrist_roll = -0.14
-                        leg_l_ang, leg_r_ang = 1.08, -1.20
-                        knee_l_ang, knee_r_ang = 0.42, 1.39
-                        elbow_r_ang = 0.78
-                        py_off = 0.44
+                        left_hand_knee = 1.0                                # left hand resting firmly on front lunged knee!
+                        leg_l_ang, leg_r_ang = 1.10, -1.25
+                        knee_l_ang, knee_r_ang = 0.44, 1.45
+                        elbow_r_ang = 0.92
+                        py_off = 0.35
                     else:
-                        # Phase 4: Un-lunge and heave the massive blade from behind her left back over to her right shoulder!
+                        # Phase 4: Push off front knee, re-grip hilt, and heave massive blade back onto right shoulder!
                         ru = (u_m - h_end) / (1.0 - h_end)
                         hs = ru * ru * (3.0 - 2.0 * ru)
                         settle = np.sin(max(0.0, (ru - 0.75) / 0.25) * np.pi) * 0.08 if ru > 0.75 else 0.0
                         lunge_d = 1.24 * (1.0 - hs * 0.22)
-                        sword_swing_ang = -0.8668 * (1.0 - hs) + (REST_SWING - settle) * hs
-                        sword_yaw_ang = 1.05 * (1.0 - hs) + REST_YAW * hs
-                        sword_roll_ang = -0.24 * (1.0 - hs) + REST_ROLL * hs
-                        pelvis_pitch, pelvis_roll = -0.18 * (1.0 - hs), 0.34 * (1.0 - hs)
-                        waist_z_off, waist_x_off = 0.03 * (1.0 - hs), -0.05 * (1.0 - hs)
-                        torso_lean = 0.34 * (1.0 - hs)
-                        torso_twist = 1.24 * (1.0 - hs) + REST_TWIST * hs
-                        rag_roll = -0.28 * (1.0 - hs)
-                        sh_l_z, sh_r_z = -0.10 * (1.0 - hs), 0.11 * (1.0 - hs)
-                        sh_l_y, sh_r_y = 0.03 * (1.0 - hs), 0.05 * (1.0 - hs)
-                        wrist_pitch, wrist_roll = 0.24 * (1.0 - hs), -0.14 * (1.0 - hs)
-                        leg_l_ang, leg_r_ang = 1.08 * (1.0 - hs), -1.20 * (1.0 - hs)
-                        knee_l_ang, knee_r_ang = 0.42 * (1.0 - hs) + 0.22 * hs, 1.39 * (1.0 - hs) + 0.22 * hs
-                        elbow_r_ang = 0.78 * (1.0 - hs) + REST_ELBOW * hs
-                        py_off = 0.44 * (1.0 - hs) + 0.62 * hs
+                        sword_swing_ang = SW_E * (1.0 - hs) + (REST_SWING - settle) * hs
+                        sword_yaw_ang = SY_E * (1.0 - hs) + REST_YAW * hs
+                        sword_roll_ang = SR_E * (1.0 - hs) + REST_ROLL * hs
+                        pelvis_pitch, pelvis_roll = -0.28 * (1.0 - hs), 0.36 * (1.0 - hs)
+                        waist_z_off, waist_x_off = 0.05 * (1.0 - hs), -0.05 * (1.0 - hs)
+                        torso_lean = 0.62 * (1.0 - hs)
+                        torso_twist = 1.32 * (1.0 - hs) + REST_TWIST * hs
+                        rag_roll = -0.34 * (1.0 - hs)
+                        sh_l_z, sh_r_z = -0.06 * (1.0 - hs), 0.08 * (1.0 - hs)
+                        sh_l_y, sh_r_y = -0.04 * (1.0 - hs), -0.055 * (1.0 - hs)
+                        wrist_pitch, wrist_roll = -0.15 * (1.0 - hs), -0.14 * (1.0 - hs)
+                        left_hand_knee = max(0.0, 1.0 - ru * 2.4)           # left hand smoothly re-grips hilt early in heave!
+                        leg_l_ang, leg_r_ang = 1.10 * (1.0 - hs), -1.25 * (1.0 - hs)
+                        knee_l_ang, knee_r_ang = 0.44 * (1.0 - hs) + 0.22 * hs, 1.45 * (1.0 - hs) + 0.22 * hs
+                        elbow_r_ang = 0.92 * (1.0 - hs) + REST_ELBOW * hs
+                        py_off = 0.35 * (1.0 - hs) + 0.62 * hs
                     ai_px = float(ai_start_pos[0] + ai_move_dir[0] * lunge_d)
                     ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * lunge_d)
                 elif ai_state == "LIGHT_VERTICAL":
@@ -4706,13 +4712,18 @@ def main():
                     draw(gs_guard, sw_mat @ mat4_translate(0, 0.19, 0))
                     draw(gs_blade, sw_mat @ mat4_translate(0, 0.22, 0))
                 elif side == -1 and sword_in_hand and t >= 8.05:
-                    # True 2-Bone Analytical IK for Left Arm (articulated shoulder -> bent elbow -> greatsword hilt!)
+                    # True 2-Bone Analytical IK for Left Arm (hilt grip OR resting/bracing on front lunged knee!)
                     grip_p = (r_elbow_local @ np.array([0.0, -0.21, 0.06, 1.0], dtype=np.float32))[:3]
+                    if left_hand_knee > 0.0:
+                        knee_p = np.array([-0.14, 0.24, 0.28], dtype=np.float32)
+                        l_tgt = grip_p * (1.0 - left_hand_knee) + knee_p * left_hand_knee
+                    else:
+                        l_tgt = grip_p
                     sh_l = np.array([-0.24, 0.64 + sh_l_y, sh_l_z], dtype=np.float32)
-                    elb_l = solve_2bone_ik(sh_l, grip_p, 0.22, 0.23, (-0.75, -0.35, -0.55))
+                    elb_l = solve_2bone_ik(sh_l, l_tgt, 0.22, 0.23, (-0.75, -0.35, -0.55))
                     draw(upper_arm_mesh, u_torso_mat @ make_limb_mat(sh_l, elb_l, 0.20))
                     draw(elbow_joint, u_torso_mat @ mat4_translate(elb_l[0], elb_l[1], elb_l[2]))
-                    draw(forearm_mesh, u_torso_mat @ make_limb_mat(elb_l, grip_p, 0.21))
+                    draw(forearm_mesh, u_torso_mat @ make_limb_mat(elb_l, l_tgt, 0.21))
                 else:
                     arm_x_rot = rag_flail if (side == 1 and 7.6 <= t < 8.2) else (sw * 0.7)
                     sh_y_o = sh_l_y if side == -1 else sh_r_y
