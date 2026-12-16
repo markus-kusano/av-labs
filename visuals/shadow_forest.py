@@ -3353,12 +3353,18 @@ def main():
                     ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * lat_d)
                 elif ai_state == "FLINCH":
                     f_ease = 1.0 - (1.0 - u_m) ** 2.2
+                    flinch_jolt = np.sin(u_m * np.pi)
                     ai_px = float(ai_start_pos[0] + ai_move_dir[0] * 1.15 * f_ease)
                     ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * 1.15 * f_ease)
-                    py_off = 0.62 + np.sin(u_m * np.pi) * 0.12
-                    torso_lean = -np.sin(u_m * np.pi) * 0.52
-                    rag_roll = np.sin(u_m * np.pi) * 0.28
-                    rag_flail = -np.sin(u_m * np.pi) * 0.85
+                    py_off = 0.62 + flinch_jolt * 0.12
+                    torso_lean = -flinch_jolt * 0.52
+                    torso_twist = REST_TWIST - 0.25 * flinch_jolt
+                    rag_roll = flinch_jolt * 0.28
+                    rag_flail = -flinch_jolt * 0.85
+                    sword_swing_ang = REST_SWING - 0.18 * flinch_jolt
+                    sword_yaw_ang = REST_YAW + 0.22 * flinch_jolt
+                    sword_roll_ang = REST_ROLL + 0.15 * flinch_jolt
+                    elbow_r_ang = REST_ELBOW - 0.14 * flinch_jolt
                 elif ai_state == "DODGE_BACK":
                     sword_swing_ang, sword_yaw_ang, sword_roll_ang = REST_SWING, REST_YAW, REST_ROLL
                     # Classic OoT backward jump-hop (snappy low arc, no backflip!)
