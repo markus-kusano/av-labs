@@ -2953,61 +2953,62 @@ def main():
                     # LEGENDARY DARK SOULS 1 2H BKGS HEAVY ATTACK:
                     # 1) Deep Crouch Ground-Drag Behind Right -> 2) Explosive Underhand Uppercut Carrying OVER Left Shoulder Behind Back
                     # -> 3) Lunged Momentum-Brake Dead-Stop Hold (sword stopped behind her left back, front leg lunged!) -> 4) Heave Back to Right Shoulder!
-                    w_end, s_end, h_end = 0.42, 0.58, 0.83
+                    w_end, s_end, h_end = 0.38, 0.58, 0.83
                     foot_lunge = True
+                    SW_W, SY_W, SR_W = 1.52, -2.05, 1.55
                     if u_m < w_end:
-                        # Phase 1: Ultra-low crouch & drag massive blade down-back into the dirt on her right side!
+                        # Phase 1: Low deadlift crouch & drag massive blade wide to her right-rear skimming the dirt (+0.31y, 100% above ground!)
                         cu = (u_m / w_end) ** 1.45
                         lunge_d = -0.32 * cu
-                        sword_swing_ang = REST_SWING + (-2.75 - REST_SWING) * cu
-                        sword_yaw_ang = REST_YAW + (-0.65 - REST_YAW) * cu
-                        sword_roll_ang = REST_ROLL * (1.0 - cu)
+                        sword_swing_ang = REST_SWING + (SW_W - REST_SWING) * cu
+                        sword_yaw_ang = REST_YAW + (SY_W - REST_YAW) * cu
+                        sword_roll_ang = REST_ROLL + (SR_W - REST_ROLL) * cu
                         pelvis_pitch = -0.34 * cu
                         pelvis_roll = -0.22 * cu
                         waist_z_off, waist_x_off = 0.055 * cu, 0.03 * cu
                         torso_lean = 0.48 * cu
-                        torso_twist = REST_TWIST + (-0.52 - REST_TWIST) * cu
+                        torso_twist = REST_TWIST + (-0.68 - REST_TWIST) * cu
                         rag_roll = 0.24 * cu
                         sh_l_z, sh_r_z = 0.08 * cu, -0.12 * cu
                         sh_l_y, sh_r_y = -0.02 * cu, -0.045 * cu
-                        wrist_pitch = -0.22 * cu
+                        wrist_pitch = -0.18 * cu
                         leg_l_ang, leg_r_ang = 0.52 * cu, -0.56 * cu
                         knee_l_ang, knee_r_ang = 0.22 + 0.82 * cu, 0.22 + 0.95 * cu
-                        elbow_r_ang = REST_ELBOW + (0.30 - REST_ELBOW) * cu
-                        py_off = 0.62 - 0.24 * cu
-                        if cu > 0.60:
+                        elbow_r_ang = REST_ELBOW + (0.32 - REST_ELBOW) * cu
+                        py_off = 0.62 - 0.18 * cu
+                        if cu > 0.65:
                             ground_slam_dust = True
                     elif u_m < s_end:
-                        # Phase 2: DEVASTATING UNDERHAND GOLF-SWING UPPERCUT!
-                        # Hips snap forward first (open reverse-C power arch!) while chest arches back launching blade skyward!
+                        # Phase 2: DEVASTATING ABOVE-GROUND DIAGONAL UPPERCUT LAUNCHER!
+                        # Blade skims dirt (+0.31y) -> scoops wide forward-and-skyward (+3.07y) -> carries over left shoulder (-0.8668 rad)!
                         sw_u = (u_m - w_end) / (s_end - w_end)
-                        accel = sw_u ** 2.55
+                        accel = sw_u ** 1.95
                         arc_u = np.sin(sw_u * np.pi)
                         lunge_d = -0.32 + (1.0 - (1.0 - sw_u) ** 2.6) * 1.48
-                        sword_swing_ang = -2.75 - accel * 4.40  # ends at -7.15 == -0.8668 rad (behind left shoulder!)
-                        sword_yaw_ang = -0.65 + accel * 1.70    # swings across to +1.05 behind her left side!
-                        sword_roll_ang = -0.24 * accel
+                        sword_swing_ang = SW_W + (-0.8668 - SW_W) * accel
+                        sword_yaw_ang = SY_W + (1.05 - SY_W) * accel
+                        sword_roll_ang = SR_W + (-0.24 - SR_W) * accel
                         pelvis_pitch = -0.34 + 0.72 * arc_u + 0.16 * accel  # hips snap forward mid-launch (+0.46), settle to -0.18!
                         pelvis_roll = -0.22 + 0.56 * accel                  # +0.34 hip follow-through
                         waist_z_off = 0.055 * (1.0 - sw_u) - 0.055 * arc_u + 0.03 * accel
                         waist_x_off = 0.03 - 0.08 * accel                   # -0.05
                         torso_lean = 0.48 - arc_u * 0.82 - 0.14 * accel
-                        torso_twist = -0.52 + accel * 1.76      # full over-rotated follow-through twist (+1.24)!
+                        torso_twist = -0.68 + accel * 1.92      # full over-rotated follow-through twist (+1.24)!
                         rag_roll = 0.24 - accel * 0.52
                         sh_l_z = 0.08 - 0.18 * accel            # left shoulder snaps back (-0.10)
                         sh_r_z = -0.12 + 0.23 * accel           # right shoulder explodes forward (+0.11)
                         sh_l_y = -0.02 + 0.05 * accel
                         sh_r_y = -0.045 + 0.095 * accel
-                        wrist_pitch = -0.22 + 0.46 * accel      # heavy whip through uppercut (+0.24)
+                        wrist_pitch = -0.18 + 0.42 * accel      # heavy whip through uppercut (+0.24)
                         wrist_roll = -0.14 * accel
                         leg_l_ang, leg_r_ang = 0.52 + sw_u * 0.56, -0.56 - sw_u * 0.64
                         knee_l_ang, knee_r_ang = 1.04 - sw_u * 0.62, 1.17 + sw_u * 0.22
-                        elbow_r_ang = 0.30 + accel * 0.48       # catches heavy blade behind her back!
-                        py_off = 0.38 + arc_u * 0.26 + 0.06 * accel
+                        elbow_r_ang = 0.32 + accel * 0.46       # catches heavy blade behind her back!
+                        py_off = 0.44 + arc_u * 0.24
                         show_slash = True
-                        if sw_u < 0.45:
+                        if sw_u < 0.38:
                             ground_slam_dust = True
-                        if sw_u > 0.32:
+                        if sw_u > 0.30:
                             cam_shake = max(cam_shake, 0.30)
                     elif u_m < h_end:
                         # Phase 3: DS1 MOMENTUM-BRAKE HOLD (~0.46s!) — sword stopped behind her left back, front leg deeply lunged!
