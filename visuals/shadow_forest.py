@@ -15,7 +15,7 @@ import moderngl
 from PIL import Image, ImageDraw
 
 WAV_PATH = "/home/antigravity/av-labs/out/stage15_b_bukem_dnb_extended.wav"
-OUT_MP4 = "/home/antigravity/av-labs/out/stage17zu_full_ds1_moveset.mp4"
+OUT_MP4 = "/home/antigravity/av-labs/out/stage17zv_smooth_unsheathe.mp4"
 
 W, H = 960, 720
 FPS = 30
@@ -1294,7 +1294,7 @@ def main():
             prog["u_use_tex"].value = 0
         vao.render()
 
-    ffmpeg_log = open("/tmp/ffmpeg_stage17zu.log", "wb")
+    ffmpeg_log = open("/tmp/ffmpeg_stage17zv.log", "wb")
     ffmpeg_cmd = [
         "ffmpeg", "-y",
         "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24",
@@ -1662,20 +1662,26 @@ def main():
                 sword_in_hand = False
                 rag_flail = -2.65 * (du / 0.30)
             elif du < 0.66:
-                # Stage 2: Draws sword upward past her ear with blade pointing backward!
+                # Stage 2: Draws massive sword upward past her ear, swinging it over toward her right shoulder!
                 pu1 = (du - 0.30) / 0.36
                 sword_on_back = False
                 sword_in_hand = True
-                sword_swing_ang = -1.95 + pu1 * 0.85
-                sword_yaw_ang = 0.22 * (1.0 - pu1)
-                sword_roll_ang = 0.0
+                sword_swing_ang = -1.95 - pu1 * 0.25
+                sword_yaw_ang = 0.22 * (1.0 - pu1) + (-0.18) * pu1
+                sword_roll_ang = 0.08 * pu1
+                elbow_r_ang = 0.42 + 0.18 * pu1
             else:
-                # Stage 3: Brings blade cleanly forward and down into combat stance!
+                # Stage 3: Drops the heavy blade cleanly onto her right-shoulder rest stance (with subtle shoulder settle!)
                 pu2 = (du - 0.66) / 0.34
+                hs2 = pu2 * pu2 * (3.0 - 2.0 * pu2)
+                settle2 = np.sin(max(0.0, (pu2 - 0.72) / 0.28) * np.pi) * 0.08 if pu2 > 0.72 else 0.0
                 sword_on_back = False
                 sword_in_hand = True
-                sword_swing_ang = -1.10 * (1.0 - pu2)
-                sword_roll_ang = 0.0
+                sword_swing_ang = -2.20 * (1.0 - hs2) + (-1.68 - settle2) * hs2
+                sword_yaw_ang = -0.18
+                sword_roll_ang = 0.08 + 0.08 * hs2
+                elbow_r_ang = 0.60 + 0.18 * hs2
+                torso_twist = -0.14 * hs2
             navi_pos = (px + 0.62 + np.sin(t * 3.1) * 0.12, 1.55 + np.sin(t * 4.5) * 0.14, pz + 0.15)
             des_eye = np.array([px - 0.8, 2.25, pz + 4.0], dtype=np.float32)
             des_tgt = np.array([px, 1.15, pz], dtype=np.float32)
@@ -1688,6 +1694,12 @@ def main():
             yaw = np.arctan2(2.2 - px, -23.0 - pz)
             sword_in_hand = True
             sword_on_back = False
+            # Hold exact DS1 right-shoulder rest stance seamlessly into APPROACH!
+            sword_swing_ang = -1.68 + np.sin(walk_phase) * 0.045
+            sword_yaw_ang = -0.18
+            sword_roll_ang = 0.16
+            elbow_r_ang = 0.78
+            torso_twist = -0.14
             navi_pos = (px + 0.62 + np.sin(t * 3.1) * 0.12, py + 1.05 + np.sin(t * 4.5) * 0.14, pz + 0.15)
             cam_ang = 0.25 + cu * 0.35
             des_eye = np.array([px - np.sin(cam_ang) * 4.2, py + 1.85, pz + np.cos(cam_ang) * 4.2], dtype=np.float32)
@@ -4352,7 +4364,7 @@ def main():
     ret = proc.wait()
     ffmpeg_log.close()
     if ret != 0:
-        err = open("/tmp/ffmpeg_stage17zu.log", "r").read()
+        err = open("/tmp/ffmpeg_stage17zv.log", "r").read()
         raise RuntimeError(f"FFmpeg failed:\n{err}")
     print(f"Done in {time.time() - t0:.1f}s! Saved {OUT_MP4}", flush=True)
 
