@@ -1,18 +1,24 @@
-# Sound Synthesis & Demoscene Visual Labs
+# av-labs
 
-Chronological Jujutsu (`jj`) archive of SuperCollider NRT audio synthesis labs and headless GLSL / 3D Verlet / Mode-13h framebuffer visual experiments.
+Audio-visual experiments combining SuperCollider synthesis, GLSL shaders, 2D pixel-art engines, and low-poly N64-style 3D OpenGL rendering (ModernGL).
 
-## Directory Layout
-- `audio/` — SuperCollider (`.scd`) NRT synthesis scripts
-- `shaders/` — GLSL fragment shaders (`.frag`)
-- `visuals/` — Python `moderngl` / `numpy` / `ffmpeg` renderers
-- `assets/` — Input image assets (`bern-smalllest.png`)
-- `out/` — Rendered `.wav`, `.mp4`, and generated `.png` textures
+All source scripts are maintained as a single canonical file per lab, using `jj` history to track every iteration. Rendered milestone videos are preserved in `out/` as a visual progression record.
 
-## Lab Progression
-- **Stages 1–3 (`audio/`):** Detroit / Surkit / B12 minimal cut (percussion + F# Dorian bass → glassy minor-9th pad → 2-op FM & resonant blurbs + stereo dub delay)
-- **Stages 3B–4:** GLSL raymarched SDF tunnel + domain-warped plasma → `bern-smalllest.png` kaleidoscope, Rutt-Etra scanlines & chromatic aberration
-- **Stages 5–6 (incl. 4K):** Genetic triangle evolution + Gray-Scott reaction-diffusion + curl-noise fluid + CPPN warp → recursive ping-pong feedback, macroblock glitch, slit-scan & pixel sorting
-- **Stages 7–7D:** 3D Verlet ragdolls, hair ribbons, snow, FBM nebulae & god rays → Frutiger Metro palette, violent 3D vortex, 10 multi-size ragdolls & coalescing gas bursts
-- **Stages 8–8C:** Pon de Floor glitch snake, Julia fractals, hair on all ragdolls, heavy melt → crisp foreground & high-density (392 hair strands, ~1,390 Teehees)
-- **Stages 9–10:** Mode-13h `320x180` framebuffer megademo (CLUT, LUT tunnel/rotozoomer, 2D water ripples, Doom fire + Bayer) → Mr. Teehee-seeded procedural textures (LIC hair, Voronoi water, L-system trees, 2D FFT + Gray-Scott coral)
+## Visuals (`visuals/`)
+- `detroit_demoscene.py` — Audio-reactive GLSL demoscene & glitch visualizer
+- `frutiger_vortex.py` — 3D Verlet volumetric & Frutiger vortex shader lab
+- `pondi_fractal_melt.py` — Crystal-clear Pondi fractal melt shader lab
+- `framebuffer_story.py` — Multi-scene framebuffer feedback, hairy trees, snake head & coral tunnel
+- `sonic2_halfpipe.py` — Sonic 2-inspired pastel half-pipe with Mr. Teehee, mustard oil bottles, bomb rings & warp transition
+- `megaman_cake.py` — Mega Man X-inspired pastel cake side-scroller with audio-reactive enemy spawning, gothic dash capsule & Dr. Light hologram
+- `shadow_forest.py` — Low-poly N64 *Ocarina of Time* × *Majora's Mask* × *Dark Souls* Shadow Forest with Mr. Teehee, reactive tactical AI, stateless lock-on camera, starry pink aurora sky, low-poly 3D Majora Teehee Moon, Crumbins, `mr_stig`, Helicopter Beard Papa & Eldritch Pink Layer Cake
+
+## Audio (`audio/`)
+- `detroit_techno.scd` — Chill Detroit techno SuperCollider patch
+- `art_of_stalking_fm.scd` — Sega Genesis FM-style *Art of Stalking* remix with detuned trance saws & dark grime piano
+- `atmospheric_dnb.scd` — Atmospheric drum & bass (*Demons Theme*-inspired) SuperCollider patch
+
+## Directories
+- `assets/` — Sprites, textures, and reference graphics
+- `shaders/` — Standalone GLSL fragment shaders
+- `out/` — Chronological archive of rendered lab videos
