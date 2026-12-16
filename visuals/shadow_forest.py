@@ -4076,18 +4076,20 @@ def main():
                         w_in            = min(1.0, ru / 0.20)
                         w_in            = w_in * w_in * (3.0 - 2.0 * w_in)
                         sword_swing_ang = REST_SWING * (1.0 - w_in) + sw_tgt * w_in
-                        sword_yaw_ang   = _heval(ru, [(0.00, REST_YAW, 0.0), (0.40, 0.08, 0.0), (0.72, 0.08, 0.0), (1.00, 0.52, 1.6)])
+                        sword_yaw_ang   = _heval(ru, [(0.00, REST_YAW, 0.0), (0.40, 0.08, 0.0), (0.72, 0.08, 0.0), (1.00, 0.00,-1.2)])
                         sword_roll_ang  = _heval(ru, [(0.00, REST_ROLL, 0.0), (0.45, 0.20, 0.0), (1.00, 0.20, 0.0)])
-                        elbow_r_ang     = _heval(ru, [(0.00, REST_ELBOW, 0.0), (0.30, 0.45, 0.0), (0.72, 0.45, 0.0), (1.00, 0.65, 0.7)])
+                        elbow_r_ang     = _heval(ru, [(0.00, REST_ELBOW, 0.0), (0.30, 0.45, 0.0), (0.72, 0.45, 0.0), (1.00, 0.65, 0.8)])
+                        wrist_pitch     = _heval(ru, [(0.00, 0.00, 0.0), (0.72, 0.00, 0.0), (1.00, 0.85, 1.4)])
+                        wrist_roll      = _heval(ru, [(0.00, 0.00, 0.0), (0.72, 0.00, 0.0), (1.00,-0.45,-2.5)])
                         left_hand_release = _heval(ru, [(0.00, 0.00, 0.0), (0.30, 1.00, 0.0), (0.72, 1.00, 0.0), (1.00, 0.35,-2.5)])
                     else:
                         hu = (u_m - 0.34) / 0.66
                         foot_lunge = True
                         base_d = 2.05
                         left_hand_release = _heval(hu, [(0.00, 0.35,-2.5), (0.10, 0.00, 0.0), (1.00, 0.00, 0.0)])
-                        # Seamless LOW flow from roll exit (-0.58 yaw, 0.41 py_off) directly into deep wide sideways coil (-1.24 yaw, 0.47 py_off),
-                        # then explosive UNCOIL & forward-upward poke with BOTH arms fully extended!
-                        step_d       = base_d + _heval(hu, [(0.00, 0.00, 1.2), (0.35,-0.12, 0.0), (0.52, 0.92, 0.4), (0.68, 0.98, 0.0), (1.00, 0.84, 0.0)])
+                        # Seamless LOW flow from roll exit -> DEEP arm+sword pullback (w_sb.z=-0.12, dir=+0.99 Z),
+                        # then explosive UNCOIL & railgun forward-upward poke (+2.0u total forward sword travel)!
+                        step_d       = base_d + _heval(hu, [(0.00, 0.00, 1.0), (0.35,-0.18, 0.0), (0.52, 0.96, 0.4), (0.68, 1.02, 0.0), (1.00, 0.86, 0.0)])
                         spin_yaw     = _heval(hu, [(0.00,-0.58,-1.8), (0.35,-1.24, 0.0), (0.52,-0.88, 0.0), (0.68,-0.82, 0.0), (1.00, 0.00, 0.0)])
                         head_yaw     = _heval(hu, [(0.00, 0.52, 1.6), (0.35, 1.08, 0.0), (0.52, 0.78, 0.0), (0.68, 0.72, 0.0), (1.00, 0.00, 0.0)])
                         py_off       = _heval(hu, [(0.00, 0.41, 0.15), (0.35, 0.47, 0.0), (0.52, 0.49, 0.0), (0.68, 0.51, 0.0), (1.00, 0.62, 0.0)])
@@ -4110,13 +4112,15 @@ def main():
                         leg_r_roll   = _heval(hu, [(0.00, 0.20, 0.5), (0.35, 0.36, 0.0), (0.52, 0.34, 0.0), (0.68, 0.32, 0.0), (1.00, 0.00, 0.0)])
                         knee_l_ang   = _heval(hu, [(0.00, 1.48,-0.7), (0.35, 1.22, 0.0), (0.52, 0.48, 0.0), (0.68, 0.45, 0.0), (1.00, 0.22, 0.0)])
                         knee_r_ang   = _heval(hu, [(0.00, 1.24,-1.0), (0.35, 0.78, 0.0), (0.52, 1.10, 0.0), (0.68, 1.02, 0.0), (1.00, 0.22, 0.0)])
-                        # Both arms strictly OUTSIDE chest (+Z) during coil & fully outstretched FORWARD + SLIGHTLY UP on poke!
-                        sword_swing_ang = _heval(hu, [(0.00, 0.52, 0.0), (0.35, 0.45, 0.0), (0.52,-0.12, 0.0), (0.68,-0.08, 0.0), (1.00, REST_SWING, 0.0)])
-                        sword_yaw_ang   = _heval(hu, [(0.00, 0.52, 1.6), (0.35, 1.18, 0.0), (0.52, 0.46, 0.0), (0.68, 0.42, 0.0), (1.00, REST_YAW, 0.0)])
+                        # Deep arm+sword pullback beside rear hip (-0.55 yaw, -2.10 wrist_roll -> aimed 99% straight +Z),
+                        # then explosive railgun thrust forward + slightly up!
+                        sword_swing_ang = _heval(hu, [(0.00, 0.52, 0.0), (0.35, 0.28, 0.0), (0.52,-0.12, 0.0), (0.68,-0.08, 0.0), (1.00, REST_SWING, 0.0)])
+                        sword_yaw_ang   = _heval(hu, [(0.00, 0.00,-1.2), (0.35,-0.55, 0.0), (0.52, 0.46, 0.0), (0.68, 0.42, 0.0), (1.00, REST_YAW, 0.0)])
                         sword_roll_ang  = _heval(hu, [(0.00, 0.20, 0.0), (0.35, 0.15, 0.0), (0.52, 0.15, 0.0), (0.68, 0.15, 0.0), (1.00, REST_ROLL, 0.0)])
                         sword_thrust_z  = 0.0
-                        elbow_r_ang     = _heval(hu, [(0.00, 0.65, 0.7), (0.35, 0.92, 0.0), (0.52, 0.05, 0.0), (0.68, 0.06, 0.0), (1.00, REST_ELBOW, 0.0)])
-                        wrist_pitch     = _heval(hu, [(0.00, 0.85, 1.4), (0.35, 1.56, 0.0), (0.52, 0.82, 0.0), (0.68, 0.76, 0.0), (1.00, 0.00, 0.0)])
+                        elbow_r_ang     = _heval(hu, [(0.00, 0.65, 0.8), (0.35, 1.08, 0.0), (0.52, 0.05, 0.0), (0.68, 0.06, 0.0), (1.00, REST_ELBOW, 0.0)])
+                        wrist_pitch     = _heval(hu, [(0.00, 0.85, 1.4), (0.35, 1.70, 0.0), (0.52, 0.82, 0.0), (0.68, 0.76, 0.0), (1.00, 0.00, 0.0)])
+                        wrist_roll      = _heval(hu, [(0.00,-0.45,-2.5), (0.35,-2.10, 0.0), (0.52, 0.00, 0.0), (0.68, 0.00, 0.0), (1.00, 0.00, 0.0)])
                         if 0.35 < hu < 0.60:
                             show_slash = True
                         if 0.42 < hu < 0.56:
