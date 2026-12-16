@@ -1685,6 +1685,14 @@ def main():
         knee_l_ang = 0.22
         knee_r_ang = 0.22
         elbow_r_ang = 0.42
+        head_pitch = 0.0
+        head_yaw = 0.0
+        sh_l_z = 0.0
+        sh_r_z = 0.0
+        sh_l_y = 0.0
+        sh_r_y = 0.0
+        wrist_pitch = 0.0
+        wrist_roll = 0.0
         foot_lunge = False
         sword_in_hand = False
         sword_on_back = True
@@ -3236,42 +3244,58 @@ def main():
                             step_d = -0.22 * (cu ** 1.4)
                             py_off = 0.62 - 0.09 * cu
                             torso_lean = 0.22 * cu
-                            torso_twist = REST_TWIST - 0.14 * cu
+                            torso_twist = REST_TWIST - 0.22 * cu
+                            sh_l_z, sh_r_z = -0.08 * cu, 0.04 * cu
+                            sh_l_y, sh_r_y = 0.02 * cu, -0.01 * cu
+                            wrist_pitch = -0.06 * cu
                             leg_l_ang, knee_l_ang = 0.58 * cu, 0.22 + 0.48 * cu
                             leg_r_ang, knee_r_ang = -0.32 * cu, 0.22 + 0.68 * cu
                         elif bu < 0.72:
-                            # 1b: Low skimming split-stride backward launch (rear left leg shoots back, front right drives straight!)
+                            # 1b: Low skimming split-stride backward launch + right shoulder pulls back fluidly!
                             su = (bu - 0.26) / 0.46
                             s_ease = 1.0 - (1.0 - su) ** 1.75
                             step_d = -0.22 - 1.48 * s_ease
                             py_off = 0.53 + 0.14 * np.sin(su * np.pi)
                             torso_lean = 0.22 - 0.04 * su
-                            torso_twist = REST_TWIST - 0.14 - 0.08 * su
+                            torso_twist = REST_TWIST - 0.22 - 0.12 * su
+                            sh_l_z = -0.08 + 0.13 * su           # left shoulder opens slightly forward (+0.05)
+                            sh_r_z = 0.04 - 0.15 * su            # right sword shoulder pulls BACK (-0.11)!
+                            sh_l_y = 0.02 - 0.01 * su
+                            sh_r_y = -0.01 + 0.045 * np.sin(su * np.pi)
+                            wrist_pitch = -0.06 - 0.10 * np.sin(su * np.pi)  # blade trails backward inertia
                             leg_l_ang = 0.58 + 0.44 * su         # +1.02 wide rear reach
                             knee_l_ang = 0.70 - 0.46 * su        # 0.24 reaching straight back for ground
                             leg_r_ang = -0.32 - 0.50 * su        # -0.82 trailing front push-off leg
                             knee_r_ang = 0.90 - 0.72 * su        # 0.18 straight push-off extension
                         else:
-                            # 1c: Rear foot plants & HOLDS the coiled split-lunge stance (ready to unleash forward!)
+                            # 1c: Rear foot plants & HOLDS the coiled split-lunge with right shoulder cocked back!
                             lu = (bu - 0.72) / 0.28
                             l_ease = 1.0 - (1.0 - lu) ** 1.8
                             step_d = -1.70 - 0.25 * l_ease       # lands at -1.95u
                             py_off = 0.53 - 0.05 * l_ease        # coils low at 0.48
                             torso_lean = 0.18 + 0.08 * l_ease    # 0.26 forward athletic lean
-                            torso_twist = REST_TWIST - 0.22 * (1.0 - 0.3 * l_ease)
+                            torso_twist = REST_TWIST - 0.34 * (1.0 - 0.25 * l_ease)
+                            sh_l_z, sh_r_z = 0.05, -0.11         # right shoulder stays cocked back, ready to unleash!
+                            sh_l_y, sh_r_y = 0.01, -0.02 * l_ease
+                            wrist_pitch = -0.06 + 0.12 * l_ease  # subtle momentum dip on catch
                             leg_l_ang = 1.02 - 0.18 * l_ease     # +0.84 rear foot planted back
                             knee_l_ang = 0.24 + 0.64 * l_ease    # 0.88 rear knee coiled like a spring!
                             leg_r_ang = -0.82 + 0.14 * l_ease    # -0.68 front leg stays lunged forward!
                             knee_r_ang = 0.18 + 0.58 * l_ease    # 0.76 front knee braced & ready!
                     elif u_m < w_end:
-                        # Phase 2: Keep the lunged stance & drive explosively forward (-1.95 -> -0.20) while raising blade overhead!
+                        # Phase 2: Keep the lunged stance & drive explosively forward (-1.95 -> -0.20) while shrugging shoulders up to heave blade overhead!
                         cu_b = ((u_m - bs_end) / (w_end - bs_end)) ** 1.25
                         step_d = -1.95 + 1.75 * cu_b
                         sword_swing_ang = REST_SWING + (-0.22 - REST_SWING) * cu_b
                         sword_yaw_ang = REST_YAW * (1.0 - cu_b)
                         sword_roll_ang = REST_ROLL * (1.0 - cu_b)
                         torso_lean = 0.26 + (-0.22 - 0.26) * cu_b
-                        torso_twist = (REST_TWIST - 0.154) * (1.0 - cu_b)
+                        torso_twist = (REST_TWIST - 0.255) * (1.0 - cu_b)
+                        sh_l_z = 0.05 * (1.0 - cu_b) - 0.04 * cu_b
+                        sh_r_z = -0.11 * (1.0 - cu_b) - 0.07 * cu_b
+                        sh_l_y = 0.01 + 0.04 * cu_b
+                        sh_r_y = -0.02 + 0.075 * cu_b
+                        wrist_pitch = 0.06 * (1.0 - cu_b) - 0.24 * np.sin(cu_b * np.pi)  # heavy tip lags behind heave!
                         # Rear left leg drives straight to catapult her forward while front right leg stays lunged forward!
                         leg_l_ang = 0.84 + 0.11 * cu_b           # +0.84 -> +0.95 rear power drive
                         knee_l_ang = 0.88 - 0.56 * cu_b          # 0.88 -> 0.32 snapping straight to launch!
@@ -3280,7 +3304,7 @@ def main():
                         elbow_r_ang = REST_ELBOW + (0.60 - REST_ELBOW) * cu_b
                         py_off = 0.48 + 0.14 * cu_b + np.sin(cu_b * np.pi) * 0.10
                     elif u_m < s_end:
-                        # Phase 3: SNAPPY PUNISHING GROUND-CRUSH SLAM! (-0.20 -> +1.15)
+                        # Phase 3: SNAPPY PUNISHING GROUND-CRUSH SLAM! (-0.20 -> +1.15) — shoulders punch forward & wrist whips through!
                         sw_u = (u_m - w_end) / (s_end - w_end)
                         accel = sw_u ** 2.65
                         step_d = -0.20 + (1.0 - (1.0 - sw_u) ** 2.6) * 1.35
@@ -3288,6 +3312,11 @@ def main():
                         sword_yaw_ang, sword_roll_ang = 0.0, 0.0
                         torso_lean = -0.22 + accel * 1.17        # +0.95 ultra-low crush!
                         torso_twist = -0.22 * accel
+                        sh_l_z = -0.04 + 0.12 * accel            # +0.08 forward punch
+                        sh_r_z = -0.07 + 0.17 * accel            # +0.10 forward punch
+                        sh_l_y = 0.05 - 0.08 * accel             # -0.03 drop into slam
+                        sh_r_y = 0.055 - 0.09 * accel            # -0.035 drop into slam
+                        wrist_pitch = -0.18 * (1.0 - accel) + 0.20 * accel  # whip follow-through!
                         leg_l_ang = 0.95 + sw_u * 0.10           # +1.05 trailing brace
                         knee_l_ang = 0.32 + sw_u * 0.10          # 0.42
                         leg_r_ang = -0.92 - sw_u * 0.28          # -1.20 deep front lunge!
@@ -3307,6 +3336,9 @@ def main():
                         sword_yaw_ang, sword_roll_ang = 0.0, 0.0
                         torso_lean = 0.95 + quiv * 0.5
                         torso_twist = -0.22
+                        sh_l_z, sh_r_z = 0.08, 0.10
+                        sh_l_y, sh_r_y = -0.03, -0.035
+                        wrist_pitch = 0.20 + quiv * 0.8
                         leg_l_ang, leg_r_ang = 1.05, -1.20
                         knee_l_ang, knee_r_ang = 0.42, 1.42
                         elbow_r_ang = 0.08
@@ -3323,6 +3355,9 @@ def main():
                         sword_roll_ang = REST_ROLL * hs
                         torso_lean = 0.95 * (1.0 - hs)
                         torso_twist = -0.22 * (1.0 - hs) + REST_TWIST * hs
+                        sh_l_z, sh_r_z = 0.08 * (1.0 - hs), 0.10 * (1.0 - hs)
+                        sh_l_y, sh_r_y = -0.03 * (1.0 - hs), -0.035 * (1.0 - hs)
+                        wrist_pitch = 0.20 * (1.0 - hs)
                         leg_l_ang, leg_r_ang = 1.05 * (1.0 - hs), -1.20 * (1.0 - hs)
                         knee_l_ang, knee_r_ang = 0.42 * (1.0 - hs) + 0.22 * hs, 1.42 * (1.0 - hs) + 0.22 * hs
                         elbow_r_ang = 0.08 * (1.0 - hs) + REST_ELBOW * hs
@@ -3409,7 +3444,10 @@ def main():
                         b_dist = 0.22 * (cu ** 1.4)
                         py_off = 0.62 - 0.09 * cu
                         torso_lean = 0.22 * cu
-                        torso_twist = REST_TWIST - 0.14 * cu
+                        torso_twist = REST_TWIST - 0.22 * cu
+                        sh_l_z, sh_r_z = -0.08 * cu, 0.04 * cu
+                        sh_l_y, sh_r_y = 0.02 * cu, -0.01 * cu
+                        wrist_pitch = -0.06 * cu
                         leg_l_ang, knee_l_ang = 0.58 * cu, 0.22 + 0.48 * cu
                         leg_r_ang, knee_r_ang = -0.32 * cu, 0.22 + 0.68 * cu
                     elif u_m < 0.56:
@@ -3418,7 +3456,12 @@ def main():
                         b_dist = 0.22 + 1.56 * s_ease
                         py_off = 0.53 + 0.15 * np.sin(su * np.pi)  # Low, skimming ground-hugging stride!
                         torso_lean = 0.22 - 0.04 * su
-                        torso_twist = REST_TWIST - 0.14 - 0.08 * su
+                        torso_twist = REST_TWIST - 0.22 - 0.12 * su
+                        sh_l_z = -0.08 + 0.13 * su           # left shoulder opens slightly forward (+0.05)
+                        sh_r_z = 0.04 - 0.15 * su            # right sword shoulder pulls BACK (-0.11)!
+                        sh_l_y = 0.02 - 0.01 * su
+                        sh_r_y = -0.01 + 0.045 * np.sin(su * np.pi)
+                        wrist_pitch = -0.06 - 0.10 * np.sin(su * np.pi)
                         leg_l_ang = 0.58 + 0.44 * su         # +1.02 rear leg reaching far back
                         knee_l_ang = 0.70 - 0.46 * su        # 0.24 extended back for landing
                         leg_r_ang = -0.32 - 0.50 * su        # -0.82 front push-off leg trailing forward
@@ -3429,7 +3472,12 @@ def main():
                         b_dist = 1.78 + 0.34 * l_ease
                         py_off = 0.53 - 0.08 * np.sin(lu * np.pi)
                         torso_lean = 0.18 + 0.06 * np.sin(lu * np.pi)
-                        torso_twist = REST_TWIST - 0.22 * (1.0 - 0.5 * l_ease)
+                        torso_twist = REST_TWIST - 0.34 * (1.0 - 0.5 * l_ease)
+                        sh_l_z = 0.05 * (1.0 - 0.4 * l_ease)
+                        sh_r_z = -0.11 + 0.04 * l_ease
+                        sh_l_y = 0.01 * (1.0 - l_ease)
+                        sh_r_y = -0.025 * np.sin(lu * np.pi)
+                        wrist_pitch = -0.06 + 0.14 * np.sin(lu * np.pi)
                         leg_l_ang = 1.02 - 0.42 * l_ease     # +0.60 rear foot plants first & absorbs
                         knee_l_ang = 0.24 + 0.64 * l_ease    # 0.88 rear knee bends to catch momentum
                         leg_r_ang = -0.82 + 0.38 * l_ease    # -0.44 front leg starts sweeping back
@@ -3440,7 +3488,10 @@ def main():
                         b_dist = 2.12 + 0.03 * rs
                         py_off = 0.53 + 0.09 * rs
                         torso_lean = 0.18 * (1.0 - rs)
-                        torso_twist = REST_TWIST - 0.11 * (1.0 - rs)
+                        torso_twist = REST_TWIST - 0.17 * (1.0 - rs)
+                        sh_l_z, sh_r_z = 0.03 * (1.0 - rs), -0.07 * (1.0 - rs)
+                        sh_l_y, sh_r_y = 0.0, 0.0
+                        wrist_pitch = -0.06 * (1.0 - rs)
                         leg_l_ang = 0.60 * (1.0 - rs)
                         knee_l_ang = 0.88 * (1.0 - rs) + 0.22 * rs
                         leg_r_ang = -0.44 * (1.0 - rs)
@@ -4412,13 +4463,18 @@ def main():
             # High Spiked Black Knight Gothic Collar wings framing her neck & cherry hat!
             for s_col in (-1.0, 1.0):
                 draw(bk_collar_wing, u_torso_mat @ mat4_translate(s_col * 0.14, 0.71, -0.06) @ mat4_rot_z(-s_col * 0.36) @ mat4_rot_x(-0.22), tex=tex_armor, emissive=0.08 + t_em)
-                # Broad Layered Gothic Pauldrons on both shoulders!
-                draw(bk_pauldron_top, u_torso_mat @ mat4_translate(s_col * 0.25, 0.66, 0.0) @ mat4_rot_z(-s_col * 0.42), tex=tex_armor, emissive=0.08 + t_em)
-                draw(bk_pauldron_mid, u_torso_mat @ mat4_translate(s_col * 0.27, 0.63, 0.0) @ mat4_rot_z(-s_col * 0.48), emissive=0.10 + t_em)
+                # Broad Layered Gothic Pauldrons articulating with each clavicle/shoulder!
+                sh_y = sh_l_y if s_col < 0 else sh_r_y
+                sh_z = sh_l_z if s_col < 0 else sh_r_z
+                draw(bk_pauldron_top, u_torso_mat @ mat4_translate(s_col * 0.25, 0.66 + sh_y, sh_z) @ mat4_rot_y(-s_col * sh_z * 2.4) @ mat4_rot_z(-s_col * (0.42 - sh_y * 2.5)), tex=tex_armor, emissive=0.08 + t_em)
+                draw(bk_pauldron_mid, u_torso_mat @ mat4_translate(s_col * 0.27, 0.63 + sh_y, sh_z) @ mat4_rot_y(-s_col * sh_z * 2.4) @ mat4_rot_z(-s_col * (0.48 - sh_y * 2.5)), emissive=0.10 + t_em)
                 # Flared Black Knight Side Hip Tassets flanking her chainmail skirt!
                 draw(bk_tasset, p_root @ mat4_translate(s_col * 0.22, 0.26, 0.0) @ mat4_rot_z(s_col * 0.34), tex=tex_armor, emissive=0.06 + t_em)
 
-            h_root = u_torso_mat @ mat4_translate(0, 0.88, 0)
+            # Articulated Neck with natural gaze stabilization (keeps eyes locked forward while torso leans & twists!)
+            auto_hp = 0.0 if is_rag else float(np.clip(-torso_lean * 0.48, -0.42, 0.42))
+            auto_hy = 0.0 if is_rag else float(np.clip(-torso_twist * 0.55, -0.48, 0.48))
+            h_root = u_torso_mat @ mat4_translate(0, 0.88, 0) @ mat4_rot_y(auto_hy + head_yaw) @ mat4_rot_x(auto_hp + head_pitch)
             draw(skin_head, h_root)
             draw(hair_back, h_root @ mat4_translate(0, 0.02, -0.14))
             draw(link_cap, h_root @ mat4_translate(0, 0.08, -0.01) @ mat4_rot_x(-0.10), tex_hat)
@@ -4452,7 +4508,7 @@ def main():
             if is_rolling:
                 draw(roll_dust, mat4_translate(px + np.sin(t * 15) * 0.3, terrain_h(px, pz) + 0.18, pz + np.cos(t * 15) * 0.3))
             r_elbow_local = (
-                mat4_translate(0.24, 0.64, sword_thrust_z)
+                mat4_translate(0.24, 0.64 + sh_r_y, sword_thrust_z + sh_r_z)
                 @ mat4_rot_y(sword_yaw_ang)
                 @ mat4_rot_x(-0.85 + sword_swing_ang)
                 @ mat4_rot_z(-0.25 + sword_roll_ang)
@@ -4461,27 +4517,29 @@ def main():
             )
             for side, sw in [(-1, swing), (1, -swing)]:
                 if side == 1 and sword_in_hand:
-                    ua_mat = u_torso_mat @ mat4_translate(0.24, 0.64, sword_thrust_z) @ mat4_rot_y(sword_yaw_ang) @ mat4_rot_x(-0.85 + sword_swing_ang) @ mat4_rot_z(-0.25 + sword_roll_ang)
+                    ua_mat = u_torso_mat @ mat4_translate(0.24, 0.64 + sh_r_y, sword_thrust_z + sh_r_z) @ mat4_rot_y(sword_yaw_ang) @ mat4_rot_x(-0.85 + sword_swing_ang) @ mat4_rot_z(-0.25 + sword_roll_ang)
                     draw(upper_arm_mesh, ua_mat)
                     fa_mat = u_torso_mat @ r_elbow_local
                     draw(elbow_joint, fa_mat)
                     draw(forearm_mesh, fa_mat)
-                    sw_mat = fa_mat @ mat4_translate(0.0, -0.19, 0.08) @ mat4_rot_x(1.35)
+                    sw_mat = fa_mat @ mat4_translate(0.0, -0.19, 0.08) @ mat4_rot_x(1.35 + wrist_pitch) @ mat4_rot_z(wrist_roll)
                     draw(gs_pommel, sw_mat @ mat4_translate(0, -0.18, 0))
                     draw(gs_grip, sw_mat)
                     draw(gs_guard, sw_mat @ mat4_translate(0, 0.19, 0))
                     draw(gs_blade, sw_mat @ mat4_translate(0, 0.22, 0))
                 elif side == -1 and sword_in_hand and t >= 8.05:
-                    # True 2-Bone Analytical IK for Left Arm (shoulder -> bent elbow -> greatsword hilt!)
+                    # True 2-Bone Analytical IK for Left Arm (articulated shoulder -> bent elbow -> greatsword hilt!)
                     grip_p = (r_elbow_local @ np.array([0.0, -0.21, 0.06, 1.0], dtype=np.float32))[:3]
-                    sh_l = np.array([-0.24, 0.64, 0.0], dtype=np.float32)
+                    sh_l = np.array([-0.24, 0.64 + sh_l_y, sh_l_z], dtype=np.float32)
                     elb_l = solve_2bone_ik(sh_l, grip_p, 0.22, 0.23, (-0.75, -0.35, -0.55))
                     draw(upper_arm_mesh, u_torso_mat @ make_limb_mat(sh_l, elb_l, 0.20))
                     draw(elbow_joint, u_torso_mat @ mat4_translate(elb_l[0], elb_l[1], elb_l[2]))
                     draw(forearm_mesh, u_torso_mat @ make_limb_mat(elb_l, grip_p, 0.21))
                 else:
                     arm_x_rot = rag_flail if (side == 1 and 7.6 <= t < 8.2) else (sw * 0.7)
-                    ua_mat = u_torso_mat @ mat4_translate(side * 0.24, 0.64, 0) @ mat4_rot_x(arm_x_rot)
+                    sh_y_o = sh_l_y if side == -1 else sh_r_y
+                    sh_z_o = sh_l_z if side == -1 else sh_r_z
+                    ua_mat = u_torso_mat @ mat4_translate(side * 0.24, 0.64 + sh_y_o, sh_z_o) @ mat4_rot_x(arm_x_rot)
                     draw(upper_arm_mesh, ua_mat)
                     fa_mat = ua_mat @ mat4_translate(0.0, -0.20, 0.0) @ mat4_rot_x(-0.35)
                     draw(elbow_joint, fa_mat)
@@ -4503,7 +4561,7 @@ def main():
                 draw(shin_boot_mesh, sh_mat)
 
             if show_slash:
-                sw_world = u_torso_mat @ r_elbow_local @ mat4_translate(0.0, -0.19, 0.08) @ mat4_rot_x(1.35)
+                sw_world = u_torso_mat @ r_elbow_local @ mat4_translate(0.0, -0.19, 0.08) @ mat4_rot_x(1.35 + wrist_pitch) @ mat4_rot_z(wrist_roll)
                 base_w = (sw_world @ np.array([0.0, 0.28, 0.0, 1.0], dtype=np.float32))[:3]
                 tip_w = (sw_world @ np.array([0.0, 1.96, 0.0, 1.0], dtype=np.float32))[:3]
                 trail_history.append([base_w, tip_w, 0.0])
