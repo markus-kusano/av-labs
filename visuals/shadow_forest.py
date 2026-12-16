@@ -2878,7 +2878,7 @@ def main():
                     # LEGENDARY DARK SOULS 1 2H BKGS HEAVY ATTACK:
                     # 1) Deep Crouch Ground-Drag Behind Right -> 2) Explosive Underhand Uppercut Carrying OVER Left Shoulder Behind Back
                     # -> 3) Lunged Momentum-Brake Dead-Stop Hold (sword stopped behind her left back, front leg lunged!) -> 4) Heave Back to Right Shoulder!
-                    w_end, s_end, h_end = 0.44, 0.60, 0.84
+                    w_end, s_end, h_end = 0.40, 0.62, 0.84
                     foot_lunge = True
                     if u_m < w_end:
                         # Phase 1: Ultra-low crouch & drag massive blade down-back into the dirt on her right side!
@@ -2900,7 +2900,7 @@ def main():
                         # Phase 2: DEVASTATING UNDERHAND GOLF-SWING UPPERCUT!
                         # Sweeps -2.75 -> -7.15 (== -0.8668 rad): scoops dirt -> launches skyward -> momentum carries blade OVER her left shoulder behind her!
                         sw_u = (u_m - w_end) / (s_end - w_end)
-                        accel = sw_u ** 3.4
+                        accel = sw_u ** 2.05
                         lunge_d = -0.32 + (1.0 - (1.0 - sw_u) ** 2.6) * 1.48
                         sword_swing_ang = -2.75 - accel * 4.40  # ends at -7.15 == -0.8668 rad (behind left shoulder!)
                         sword_yaw_ang = -0.65 + accel * 1.70    # swings across to +1.05 behind her left side!
@@ -2952,7 +2952,7 @@ def main():
                     ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * lunge_d)
                 elif ai_state == "LIGHT_VERTICAL":
                     # Clean Overhead Cleave (Exact world-pitch: shoulder -1.68 -> high overhead -0.18 -> dirt slam in front +1.22 -> shoulder -1.68!)
-                    w_end, s_end, h_end = 0.36, 0.49, 0.76
+                    w_end, s_end, h_end = 0.33, 0.52, 0.77
                     foot_lunge = True
                     if u_m < w_end:
                         cu = (u_m / w_end) ** 1.75
@@ -2969,7 +2969,7 @@ def main():
                         py_off = 0.62 - 0.14 * cu
                     elif u_m < s_end:
                         sw_u = (u_m - w_end) / (s_end - w_end)
-                        accel = sw_u ** 4.6
+                        accel = sw_u ** 2.15
                         lunge_d = -0.20 + (1.0 - (1.0 - sw_u) ** 2.8) * 0.90
                         sword_swing_ang = -0.18 + accel * 1.40  # slams cleanly down-forward into the dirt (+1.22)!
                         sword_yaw_ang, sword_roll_ang = 0.0, 0.0
@@ -3017,7 +3017,7 @@ def main():
                     ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * lunge_d)
                 elif ai_state == "LIGHT_HORIZONTAL":
                     # Dark Souls 1 2H Light Sweeping Cleave (exact reference rhythm!):
-                    w_end, s_end, h_end = 0.38, 0.51, 0.77
+                    w_end, s_end, h_end = 0.34, 0.54, 0.78
                     foot_lunge = True
                     yaw_coil, yaw_end = -2.10, 2.20
                     if u_m < w_end:
@@ -3035,7 +3035,7 @@ def main():
                         py_off = 0.62 - 0.14 * cu
                     elif u_m < s_end:
                         sw_u = (u_m - w_end) / (s_end - w_end)
-                        accel = sw_u ** 4.8
+                        accel = sw_u ** 2.10
                         step_d = -0.10 + (1.0 - (1.0 - sw_u) ** 2.6) * 0.78
                         sword_yaw_ang = yaw_coil + accel * (yaw_end - yaw_coil)
                         sword_swing_ang = 0.76 + sw_u * 0.86
@@ -3086,7 +3086,7 @@ def main():
                 elif ai_state == "RUNNING_ATTACK":
                     # Authentic DS1 2H BKGS Running Attack:
                     # Sprint forward with blade on shoulder -> Leaping wide sweeping ground-drag cleave -> Low crouched slide-stop -> Shoulder heave!
-                    w_end, s_end, h_end = 0.36, 0.50, 0.78
+                    w_end, s_end, h_end = 0.34, 0.54, 0.79
                     if u_m < w_end:
                         # Sprinting forward leaning low!
                         su_r = u_m / w_end
@@ -3103,7 +3103,7 @@ def main():
                         # Explosive wide sweeping horizontal cleave dragging the ground!
                         foot_lunge = True
                         sw_u = (u_m - w_end) / (s_end - w_end)
-                        accel = sw_u ** 4.4
+                        accel = sw_u ** 2.05
                         step_d = 2.25 + (1.0 - (1.0 - sw_u) ** 2.5) * 1.05
                         sword_yaw_ang = -2.15 + accel * 4.55
                         sword_swing_ang = 0.65 + sw_u * 1.05
@@ -3155,7 +3155,7 @@ def main():
                     ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * step_d)
                 elif ai_state == "BACKSTEP_ATTACK":
                     # Authentic DS1 2H BKGS Backstep Ground-Crush Slam (Exact world-pitch: -1.68 -> -0.22 overhead -> +1.10 flat ground crush -> -1.68 shoulder!)
-                    w_end, s_end, h_end = 0.34, 0.50, 0.78
+                    w_end, s_end, h_end = 0.32, 0.52, 0.79
                     foot_lunge = True
                     if u_m < w_end:
                         cu_b = (u_m / w_end) ** 1.35
@@ -3171,7 +3171,7 @@ def main():
                         py_off = 0.62 + np.sin(cu_b * np.pi) * 0.20
                     elif u_m < s_end:
                         sw_u = (u_m - w_end) / (s_end - w_end)
-                        accel = sw_u ** 4.6
+                        accel = sw_u ** 2.15
                         step_d = 0.85 + (1.0 - (1.0 - sw_u) ** 2.6) * 0.95
                         sword_swing_ang = -0.22 + accel * 1.32  # +1.10 + 0.95 torso_lean + 0.50 - 0.08 = +2.47 rad (flat into dirt!)
                         sword_yaw_ang, sword_roll_ang = 0.0, 0.0
@@ -3320,7 +3320,7 @@ def main():
                         if hu < 0.24:
                             # Explosive two-handed piercing thrust straight forward out of the roll!
                             sw_u = hu / 0.24
-                            accel = sw_u ** 3.6
+                            accel = sw_u ** 2.10
                             step_d = base_d + accel * 1.05
                             sword_swing_ang = 0.54
                             sword_yaw_ang = -0.25 * (1.0 - accel)
@@ -4315,7 +4315,7 @@ def main():
                         })
 
         # OoT Motion-Blur Black & Pink Action Trail Ribbon
-        trail_life = 0.22
+        trail_life = 0.28
         new_trail = []
         for tr in trail_history:
             tr[2] += dt_p
