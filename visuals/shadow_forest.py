@@ -2952,101 +2952,122 @@ def main():
                     ai_move_dir = np.array([np.sin(ai_yaw), np.cos(ai_yaw)], dtype=np.float32)
                 REST_SWING, REST_YAW, REST_ROLL, REST_ELBOW, REST_TWIST = -1.68, -0.18, 0.16, 0.78, -0.14
                 if ai_state in ("HEAVY_VERTICAL", "HEAVY_HORIZONTAL"):
-                    # LEGENDARY DARK SOULS 1 2H BKGS HEAVY ATTACK (exact ds1_heavy.mov choreography!):
-                    # 1a) 360-deg Body Spin + High Overhead Sword Flourish -> 1b) Wide Extended-Arm Ground-Drop & Dirt Drag
-                    # -> 2) Violent Wide Uppercut Whip -> 3) Exhausted Deep Lunge + Behind-Back Blade Hold + Knee Brace -> 4) Shoulder Heave!
-                    sp_end, w_end, s_end, h_end = 0.28, 0.48, 0.65, 0.85
+                    # LEGENDARY DARK SOULS 1 2H BKGS HEAVY ATTACK (exact gravity-driven weight!):
+                    # 1a) 360-deg Spin + Overhead Flourish (no slow-down!) -> 1b) Fast Gravity Slam-Drop onto Dirt (y=+0.02!)
+                    # -> 1c) Slow Heavy Ground-Scrape Drag -> 2) Violent Wide Uppercut Whip -> 3) Exhausted Lunge + Knee Brace -> 4) Heave!
+                    sp_end, dr_end, w_end, s_end, h_end = 0.27, 0.37, 0.51, 0.67, 0.86
                     foot_lunge = True
-                    SW_W, SY_W, SR_W = 1.52, -2.05, 1.55
+                    SW_DROP, SY_DROP, SR_DROP = 1.56, -2.12, 1.58   # tip at y=+0.02 kissing the dirt surface!
+                    SW_DRAG, SY_DRAG, SR_DRAG = 1.48, -1.82, 1.52   # scraped forward along dirt, ready to launch!
                     SW_E, SY_E, SR_E = -1.72, 0.22, -0.35
                     if u_m < sp_end:
-                        # Phase 1a: Iconic 360-deg body spin while whipping the heavy blade high & wide around her head!
+                        # Phase 1a: Iconic 360-deg body spin while whipping heavy blade around her head (keeps momentum into the drop!)
                         sp_u = u_m / sp_end
-                        sp_ease = sp_u * sp_u * (3.0 - 2.0 * sp_u)
+                        sp_lin = sp_u ** 1.05                       # NO slow-down at end — carries momentum straight into gravity drop!
                         arc_sp = np.sin(sp_u * np.pi)
-                        spin_yaw = -2.0 * np.pi * sp_ease          # full 360-deg clockwise spin!
-                        lunge_d = -0.18 * sp_ease
-                        # Sword rises from shoulder (-1.68) up high overhead (-0.45) mid-spin, then swings wide (+0.55) to drop!
-                        sword_swing_ang = REST_SWING * (1.0 - sp_ease) + 0.55 * sp_ease - 0.55 * arc_sp
-                        sword_yaw_ang = REST_YAW + (-1.15 - REST_YAW) * sp_ease
-                        sword_roll_ang = REST_ROLL + (0.95 - REST_ROLL) * sp_ease
-                        pelvis_pitch = -0.18 * sp_ease
+                        spin_yaw = -2.0 * np.pi * sp_lin            # full 360-deg clockwise spin!
+                        lunge_d = -0.18 * sp_lin
+                        sword_swing_ang = REST_SWING * (1.0 - sp_lin) + 0.55 * sp_lin - 0.55 * arc_sp
+                        sword_yaw_ang = REST_YAW + (-1.15 - REST_YAW) * sp_lin
+                        sword_roll_ang = REST_ROLL + (0.95 - REST_ROLL) * sp_lin
+                        pelvis_pitch = -0.18 * sp_lin
                         pelvis_roll = -0.16 * arc_sp
-                        waist_z_off = 0.025 * sp_ease
-                        torso_lean = 0.14 * sp_ease - 0.24 * arc_sp  # arches slightly back as blade sweeps over head!
-                        torso_twist = REST_TWIST + (-0.42 - REST_TWIST) * sp_ease
+                        waist_z_off = 0.025 * sp_lin
+                        torso_lean = 0.14 * sp_lin - 0.24 * arc_sp
+                        torso_twist = REST_TWIST + (-0.42 - REST_TWIST) * sp_lin
                         rag_roll = 0.18 * arc_sp
-                        sh_l_z, sh_r_z = 0.05 * sp_ease, -0.09 * sp_ease
+                        sh_l_z, sh_r_z = 0.05 * sp_lin, -0.09 * sp_lin
                         sh_l_y, sh_r_y = 0.04 * arc_sp, 0.055 * arc_sp
                         wrist_pitch = -0.14 * arc_sp
-                        # Dynamic spinning footwork stride!
-                        leg_l_ang = 0.42 * np.sin(sp_u * 2.0 * np.pi) + 0.22 * sp_ease
-                        leg_r_ang = -0.42 * np.sin(sp_u * 2.0 * np.pi) - 0.28 * sp_ease
-                        knee_l_ang = 0.22 + 0.48 * arc_sp + 0.35 * sp_ease
-                        knee_r_ang = 0.22 + 0.55 * arc_sp + 0.42 * sp_ease
-                        elbow_r_ang = REST_ELBOW + (0.24 - REST_ELBOW) * sp_ease  # extends arm wide away from body!
-                        py_off = 0.62 - 0.10 * sp_ease + 0.05 * arc_sp
-                    elif u_m < w_end:
-                        # Phase 1b: Heavy Ground-Drop & Long Dirt-Drag (arms extended FAR OUT so blade drags wide across the ground!)
-                        du_w = (u_m - sp_end) / (w_end - sp_end)
-                        cu = du_w ** 1.25
-                        lunge_d = -0.18 - 0.16 * cu                # plants low at -0.34, then begins forward drag!
-                        sword_swing_ang = 0.55 + (SW_W - 0.55) * cu
-                        sword_yaw_ang = -1.15 + (SY_W - (-1.15)) * cu
-                        sword_roll_ang = 0.95 + (SR_W - 0.95) * cu
-                        pelvis_pitch = -0.18 - 0.20 * cu           # -0.38 deep deadlift crouch!
-                        pelvis_roll = -0.24 * cu
-                        waist_z_off, waist_x_off = 0.025 + 0.035 * cu, 0.035 * cu
-                        torso_lean = 0.14 + 0.40 * cu              # +0.54 low forward crouch!
-                        torso_twist = -0.42 + (-0.72 - (-0.42)) * cu
-                        rag_roll = 0.26 * cu
-                        sh_l_z, sh_r_z = 0.05 + 0.05 * cu, -0.09 - 0.05 * cu
-                        sh_l_y, sh_r_y = -0.025 * cu, -0.05 * cu
-                        wrist_pitch = -0.18 * cu
-                        leg_l_ang = 0.22 + 0.32 * cu
-                        leg_r_ang = -0.28 - 0.32 * cu
-                        knee_l_ang = 0.57 + 0.48 * cu
-                        knee_r_ang = 0.64 + 0.55 * cu
-                        elbow_r_ang = 0.24 - 0.10 * cu             # 0.14 FULLY EXTENDED arm holding blade far out!
-                        py_off = 0.52 - 0.10 * cu                  # drops low to 0.42 dragging the dirt!
-                        if du_w > 0.35:
+                        leg_l_ang = 0.42 * np.sin(sp_u * 2.0 * np.pi) + 0.22 * sp_lin
+                        leg_r_ang = -0.42 * np.sin(sp_u * 2.0 * np.pi) - 0.28 * sp_lin
+                        knee_l_ang = 0.22 + 0.48 * arc_sp + 0.35 * sp_lin
+                        knee_r_ang = 0.22 + 0.55 * arc_sp + 0.42 * sp_lin
+                        elbow_r_ang = REST_ELBOW + (0.24 - REST_ELBOW) * sp_lin
+                        py_off = 0.62 - 0.10 * sp_lin + 0.05 * arc_sp
+                    elif u_m < dr_end:
+                        # Phase 1b: FAST GRAVITY DROP! Blade accelerates straight down onto the dirt with heavy weight!
+                        du_d = (u_m - sp_end) / (dr_end - sp_end)
+                        drop_u = du_d ** 1.45                       # accelerates under gravity (zero hovering!)
+                        lunge_d = -0.18 - 0.16 * drop_u             # drops to -0.34
+                        sword_swing_ang = 0.55 + (SW_DROP - 0.55) * drop_u
+                        sword_yaw_ang = -1.15 + (SY_DROP - (-1.15)) * drop_u
+                        sword_roll_ang = 0.95 + (SR_DROP - 0.95) * drop_u
+                        pelvis_pitch = -0.18 - 0.20 * drop_u        # -0.38 deep deadlift crouch!
+                        pelvis_roll = -0.24 * drop_u
+                        waist_z_off, waist_x_off = 0.025 + 0.035 * drop_u, 0.035 * drop_u
+                        torso_lean = 0.14 + 0.42 * drop_u           # +0.56 low crouch
+                        torso_twist = -0.42 + (-0.72 - (-0.42)) * drop_u
+                        rag_roll = 0.26 * drop_u
+                        sh_l_z, sh_r_z = 0.05 + 0.05 * drop_u, -0.09 - 0.05 * drop_u
+                        sh_l_y, sh_r_y = -0.025 * drop_u, -0.055 * drop_u
+                        wrist_pitch = -0.18 * drop_u
+                        leg_l_ang = 0.22 + 0.32 * drop_u
+                        leg_r_ang = -0.28 - 0.32 * drop_u
+                        knee_l_ang = 0.57 + 0.48 * drop_u
+                        knee_r_ang = 0.64 + 0.55 * drop_u
+                        elbow_r_ang = 0.24 - 0.10 * drop_u          # 0.14 fully extended arm!
+                        py_off = 0.52 - 0.14 * drop_u               # drops all the way down to 0.38!
+                        if du_d > 0.72:
                             ground_slam_dust = True
+                            cam_shake = max(cam_shake, 0.10)        # subtle ground-impact thud!
+                    elif u_m < w_end:
+                        # Phase 1c: SLOW, HEAVY GROUND-SCRAPE DRAG! Blade scrapes forward along the dirt kicking up dust!
+                        dg_u = (u_m - dr_end) / (w_end - dr_end)
+                        dg_ease = dg_u ** 1.35                      # heavy slow start straining to drag iron along the ground!
+                        lunge_d = -0.34 + 0.24 * dg_ease            # slowly drags forward (-0.34 -> -0.10)
+                        sword_swing_ang = SW_DROP + (SW_DRAG - SW_DROP) * dg_ease
+                        sword_yaw_ang = SY_DROP + (SY_DRAG - SY_DROP) * dg_ease
+                        sword_roll_ang = SR_DROP + (SR_DRAG - SR_DROP) * dg_ease
+                        pelvis_pitch = -0.38 - 0.04 * dg_ease       # -0.42 deep coil
+                        pelvis_roll = -0.24 + 0.04 * dg_ease
+                        waist_z_off, waist_x_off = 0.06, 0.035
+                        torso_lean = 0.56 + 0.06 * dg_ease          # +0.62 heavy strain
+                        torso_twist = -0.72 + 0.10 * dg_ease        # -0.62
+                        rag_roll = 0.26
+                        sh_l_z, sh_r_z = 0.10, -0.14
+                        sh_l_y, sh_r_y = -0.025, -0.055
+                        wrist_pitch = -0.18 - 0.04 * dg_ease        # -0.22 heavy tip dragging behind hands!
+                        leg_l_ang, leg_r_ang = 0.54 + 0.04 * dg_ease, -0.60 - 0.04 * dg_ease
+                        knee_l_ang, knee_r_ang = 1.05, 1.19 + 0.04 * dg_ease
+                        elbow_r_ang = 0.14
+                        py_off = 0.38 + 0.03 * dg_ease              # 0.38 -> 0.41 low scrape
+                        ground_slam_dust = True                     # continuous dirt-scrape puffs!
                     elif u_m < s_end:
-                        # Phase 2: VIOLENT WIDE EXTENDED-ARM UPPERCUT WHIP!
-                        # Arm stays extended wide (0.14 -> 0.24) during the scoop so blade carves a massive outer arc -> crashes behind back!
+                        # Phase 2: VIOLENT WIDE EXTENDED-ARM UPPERCUT WHIP straight off the ground!
                         sw_u = (u_m - w_end) / (s_end - w_end)
-                        accel = sw_u ** 1.85
+                        accel = sw_u ** 1.90
                         arc_u = np.sin(sw_u * np.pi)
-                        lunge_d = -0.34 + (1.0 - (1.0 - sw_u) ** 2.6) * 1.50
-                        sword_swing_ang = SW_W + (SW_E - SW_W) * accel
-                        sword_yaw_ang = SY_W + (SY_E - SY_W) * accel
-                        sword_roll_ang = SR_W + (SR_E - SR_W) * accel
-                        sword_thrust_z = 0.16 * arc_u              # pushes hands OUTWARD during mid-whip for huge outer arc!
-                        pelvis_pitch = -0.38 + 0.76 * arc_u + 0.10 * accel  # hips snap forward mid-launch, settle to -0.28!
-                        pelvis_roll = -0.24 + 0.60 * accel                  # +0.36 hip follow-through
+                        lunge_d = -0.10 + (1.0 - (1.0 - sw_u) ** 2.6) * 1.26
+                        sword_swing_ang = SW_DRAG + (SW_E - SW_DRAG) * accel
+                        sword_yaw_ang = SY_DRAG + (SY_E - SY_DRAG) * accel
+                        sword_roll_ang = SR_DRAG + (SR_E - SR_DRAG) * accel
+                        sword_thrust_z = 0.16 * arc_u               # pushes hands OUTWARD during mid-whip for huge outer arc!
+                        pelvis_pitch = -0.42 + 0.80 * arc_u + 0.14 * accel  # hips snap forward mid-launch, settle to -0.28!
+                        pelvis_roll = -0.20 + 0.56 * accel                  # +0.36 hip follow-through
                         waist_z_off = 0.06 * (1.0 - sw_u) - 0.055 * arc_u + 0.05 * accel
                         waist_x_off = 0.035 - 0.085 * accel                 # -0.05
-                        torso_lean = 0.54 - arc_u * 0.88 + 0.08 * accel     # arches back mid-launch, folds into deep +0.62 brake!
-                        torso_twist = -0.72 + accel * 2.04                  # full over-rotated follow-through (+1.32)!
+                        torso_lean = 0.62 - arc_u * 0.94                    # arches back mid-launch, folds into deep +0.62 brake!
+                        torso_twist = -0.62 + accel * 1.94                  # full over-rotated follow-through (+1.32)!
                         rag_roll = 0.26 - accel * 0.60                      # -0.34
                         sh_l_z = 0.10 - 0.16 * accel
                         sh_r_z = -0.14 + 0.22 * accel
                         sh_l_y = -0.025 - 0.015 * accel
-                        sh_r_y = -0.05 + 0.07 * arc_u - 0.005 * accel
-                        wrist_pitch = -0.18 + 0.03 * accel                  # -0.15 heavy downward droop behind back!
+                        sh_r_y = -0.055 + 0.075 * arc_u
+                        wrist_pitch = -0.22 + 0.07 * accel                  # -0.15 heavy downward droop behind back!
                         wrist_roll = -0.14 * accel
-                        leg_l_ang, leg_r_ang = 0.54 + sw_u * 0.56, -0.60 - sw_u * 0.65
-                        knee_l_ang, knee_r_ang = 1.05 - sw_u * 0.61, 1.19 + sw_u * 0.26
+                        leg_l_ang, leg_r_ang = 0.58 + sw_u * 0.52, -0.64 - sw_u * 0.61
+                        knee_l_ang, knee_r_ang = 1.05 - sw_u * 0.61, 1.23 + sw_u * 0.22
                         # Keep elbow extended straight/wide through 70% of the whip, then bend late to catch blade behind back!
                         elb_late = max(0.0, (sw_u - 0.55) / 0.45) ** 1.6
                         elbow_r_ang = 0.14 + 0.78 * elb_late                # 0.14 wide whip -> 0.92 behind-back catch!
-                        py_off = 0.42 + arc_u * 0.24 - 0.07 * accel         # drops deep to 0.35!
+                        py_off = 0.41 + arc_u * 0.25 - 0.06 * accel         # drops deep to 0.35!
                         if sw_u > 0.78:
                             left_hand_knee = (sw_u - 0.78) / 0.22           # left hand drops toward front knee!
                         show_slash = True
-                        if sw_u < 0.38:
+                        if sw_u < 0.35:
                             ground_slam_dust = True
-                        if sw_u > 0.30:
+                        if sw_u > 0.28:
                             cam_shake = max(cam_shake, 0.32)
                     elif u_m < h_end:
                         # Phase 3: DS1 HEAVY MOMENTUM-BRAKE HOLD (~0.49s!) — blade hanging low & heavy behind her back, left hand braced on front lunged knee!
