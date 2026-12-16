@@ -3315,29 +3315,41 @@ def main():
                     elbow_r_ang = 0.68
                 elif ai_state == "ROLL":
                     is_rolling = True
-                    r_ease = 1.0 - (1.0 - u_m) ** 2.2
-                    ai_px = float(ai_start_pos[0] + ai_move_dir[0] * 2.35 * r_ease)
-                    ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * 2.35 * r_ease)
-                    py_off = 0.42 + np.sin(u_m * np.pi) * 0.34
-                    rag_pitch = u_m * 2.0 * np.pi
-                    rag_flail = 0.95
+                    foot_lunge = True
+                    sword_swing_ang, sword_yaw_ang, sword_roll_ang = REST_SWING, REST_YAW, REST_ROLL
+                    # Synced grounded tumble roll: forward travel and 360-deg rotation stay 1:1 locked on the ground!
+                    r_prog = 1.0 - (1.0 - u_m) ** 1.45
+                    tuck = np.sin(u_m * np.pi)
+                    ai_px = float(ai_start_pos[0] + ai_move_dir[0] * 2.45 * r_prog)
+                    ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * 2.45 * r_prog)
+                    py_off = 0.62 - 0.30 * (tuck ** 0.55)  # Drops low onto the ground (0.32) for the entire roll!
+                    rag_pitch = r_prog * 2.0 * np.pi
+                    rag_roll = 0.22 * tuck  # Slight Dark Souls shoulder-roll diagonal tilt!
+                    leg_l_ang, leg_r_ang = -1.15 * tuck, -1.05 * tuck
+                    knee_l_ang, knee_r_ang = 0.22 + 1.48 * tuck, 0.22 + 1.40 * tuck
+                    elbow_r_ang = 0.85
                 elif ai_state == "ROLL_TO_SLASH":
                     # Authentic DS1 2H BKGS Rolling Attack (from reference video!):
-                    # Forward Tumble Roll -> Explosive Two-Handed Horizontal Thrust Poke -> Piercing Dead-Stop Hold -> Shoulder Heave!
-                    if u_m < 0.36:
+                    # Grounded Tumble Roll -> Explosive Two-Handed Horizontal Thrust Poke -> Piercing Dead-Stop Hold -> Shoulder Heave!
+                    if u_m < 0.38:
                         is_rolling = True
-                        ru = u_m / 0.36
-                        r_ease = 1.0 - (1.0 - ru) ** 2.3
-                        ai_px = float(ai_start_pos[0] + ai_move_dir[0] * 2.05 * r_ease)
-                        ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * 2.05 * r_ease)
-                        py_off = 0.42 + np.sin(ru * np.pi) * 0.34
-                        rag_pitch = ru * 2.0 * np.pi
-                        rag_flail = 0.95
+                        foot_lunge = True
+                        ru = u_m / 0.38
+                        r_prog = 1.0 - (1.0 - ru) ** 1.45
+                        tuck = np.sin(ru * np.pi)
+                        ai_px = float(ai_start_pos[0] + ai_move_dir[0] * 2.15 * r_prog)
+                        ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * 2.15 * r_prog)
+                        py_off = 0.62 - 0.30 * (tuck ** 0.55)
+                        rag_pitch = r_prog * 2.0 * np.pi
+                        rag_roll = 0.22 * tuck
+                        leg_l_ang, leg_r_ang = -1.15 * tuck, -1.05 * tuck
+                        knee_l_ang, knee_r_ang = 0.22 + 1.48 * tuck, 0.22 + 1.40 * tuck
+                        elbow_r_ang = 0.85
                         sword_swing_ang, sword_yaw_ang, sword_roll_ang = REST_SWING, REST_YAW, REST_ROLL
                     else:
-                        hu = (u_m - 0.36) / 0.64
+                        hu = (u_m - 0.38) / 0.62
                         foot_lunge = True
-                        base_d = 2.05
+                        base_d = 2.15
                         if hu < 0.32:
                             # Smoothly bring blade from right-shoulder rest into explosive two-handed piercing thrust (zero snap!)
                             sw_u = hu / 0.32
