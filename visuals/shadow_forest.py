@@ -15,7 +15,7 @@ import moderngl
 from PIL import Image, ImageDraw
 
 WAV_PATH = "/home/antigravity/av-labs/out/stage15_b_bukem_dnb_extended.wav"
-OUT_MP4 = "/home/antigravity/av-labs/out/stage17zw_clean_arcs.mp4"
+OUT_MP4 = "/home/antigravity/av-labs/out/stage17zx_heavy_ending_cam.mp4"
 
 W, H = 960, 720
 FPS = 30
@@ -1294,7 +1294,7 @@ def main():
             prog["u_use_tex"].value = 0
         vao.render()
 
-    ffmpeg_log = open("/tmp/ffmpeg_stage17zw.log", "wb")
+    ffmpeg_log = open("/tmp/ffmpeg_stage17zx.log", "wb")
     ffmpeg_cmd = [
         "ffmpeg", "-y",
         "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24",
@@ -1569,7 +1569,7 @@ def main():
 
     populate_forest_camps(ai_px, ai_pz)
 
-    print(f"Rendering {num_frames} frames (Stage 17ZW: Fixed Exact World-Pitch Sword Arcs (True Underhand Golf-Swing Uppercut + Clean Overhead Slams, Zero Wrap/Teleport))...", flush=True)
+    print(f"Rendering {num_frames} frames (Stage 17ZX: DS1 Heavy Attack Momentum-Brake Ending (Sword Behind Back + Deep Lunge Hold) + Higher Angled-Down Spacing Camera)...", flush=True)
 
     dt_p = 1.0 / FPS
     for i in range(num_frames):
@@ -2829,9 +2829,10 @@ def main():
                     ai_move_dir = np.array([np.sin(ai_yaw), np.cos(ai_yaw)], dtype=np.float32)
                 REST_SWING, REST_YAW, REST_ROLL, REST_ELBOW, REST_TWIST = -1.68, -0.18, 0.16, 0.78, -0.14
                 if ai_state in ("HEAVY_VERTICAL", "HEAVY_HORIZONTAL"):
-                    # LEGENDARY DARK SOULS 1 2H BKGS HEAVY ATTACK (Exact world-pitch verified: theta = 0.50 + swing - elbow + torso_lean):
-                    # Drop off right shoulder down-back into dirt (-2.13 rad) -> Underhand Golf-Swing Scoop through front -> High Skyward Uppercut (+0.36 rad) -> Smooth Shoulder Settle!
-                    w_end, s_end, h_end = 0.48, 0.61, 0.82
+                    # LEGENDARY DARK SOULS 1 2H BKGS HEAVY ATTACK:
+                    # 1) Deep Crouch Ground-Drag Behind Right -> 2) Explosive Underhand Uppercut Carrying OVER Left Shoulder Behind Back
+                    # -> 3) Lunged Momentum-Brake Dead-Stop Hold (sword stopped behind her left back, front leg lunged!) -> 4) Heave Back to Right Shoulder!
+                    w_end, s_end, h_end = 0.44, 0.60, 0.84
                     foot_lunge = True
                     if u_m < w_end:
                         # Phase 1: Ultra-low crouch & drag massive blade down-back into the dirt on her right side!
@@ -2851,55 +2852,56 @@ def main():
                             ground_slam_dust = True
                     elif u_m < s_end:
                         # Phase 2: DEVASTATING UNDERHAND GOLF-SWING UPPERCUT!
-                        # Monotonically sweeps -2.75 -> -5.75 (== +0.533): scrapes dirt -> scoops forward through enemy -> rockets straight up skyward!
+                        # Sweeps -2.75 -> -7.15 (== -0.8668 rad): scoops dirt -> launches skyward -> momentum carries blade OVER her left shoulder behind her!
                         sw_u = (u_m - w_end) / (s_end - w_end)
-                        accel = sw_u ** 3.8
-                        lunge_d = -0.32 + (1.0 - (1.0 - sw_u) ** 2.6) * 1.42
-                        sword_swing_ang = -2.75 - accel * 3.00  # ends at -5.75 == +0.5332 rad (skyward uppercut!)
-                        sword_yaw_ang = -0.65 + accel * 0.90
-                        sword_roll_ang = 0.0
-                        torso_lean = 0.42 - accel * 0.74  # rockets upright & arches back (-0.32)!
-                        torso_twist = -0.52 + accel * 1.18
-                        rag_roll = 0.18 - accel * 0.38
-                        leg_l_ang, leg_r_ang = 0.52 + sw_u * 0.48, -0.56 - sw_u * 0.54
-                        knee_l_ang, knee_r_ang = 1.04 - sw_u * 0.76, 1.17 - sw_u * 0.62
-                        elbow_r_ang = 0.30 + accel * 0.05
-                        py_off = 0.38 + accel * 0.28
+                        accel = sw_u ** 3.4
+                        lunge_d = -0.32 + (1.0 - (1.0 - sw_u) ** 2.6) * 1.48
+                        sword_swing_ang = -2.75 - accel * 4.40  # ends at -7.15 == -0.8668 rad (behind left shoulder!)
+                        sword_yaw_ang = -0.65 + accel * 1.70    # swings across to +1.05 behind her left side!
+                        sword_roll_ang = -0.24 * accel
+                        torso_lean = 0.42 - np.sin(sw_u * np.pi) * 0.68 - 0.08 * accel
+                        torso_twist = -0.52 + accel * 1.76      # full over-rotated follow-through twist (+1.24)!
+                        rag_roll = 0.18 - accel * 0.46
+                        leg_l_ang, leg_r_ang = 0.52 + sw_u * 0.56, -0.56 - sw_u * 0.64
+                        knee_l_ang, knee_r_ang = 1.04 - sw_u * 0.62, 1.17 + sw_u * 0.22
+                        elbow_r_ang = 0.30 + accel * 0.48       # catches heavy blade behind her back!
+                        py_off = 0.38 + np.sin(sw_u * np.pi) * 0.26 + 0.06 * accel
                         show_slash = True
                         if sw_u < 0.45:
                             ground_slam_dust = True
-                        if sw_u > 0.35:
+                        if sw_u > 0.32:
                             cam_shake = max(cam_shake, 0.30)
                     elif u_m < h_end:
-                        # Phase 3: Heavy skyward uppercut dead-stop delay (+0.5332 == -5.75 mod 2pi, zero jump!)
+                        # Phase 3: DS1 MOMENTUM-BRAKE HOLD (~0.46s!) — sword stopped behind her left back, front leg deeply lunged!
                         du_h = (u_m - s_end) / (h_end - s_end)
-                        quiv = np.exp(-du_h * 7.0) * np.sin(du_h * 24.0) * 0.06
-                        lunge_d = 1.10 + (1.0 - np.exp(-du_h * 6.0)) * 0.06
-                        sword_swing_ang = 0.5332 + quiv
-                        sword_yaw_ang = 0.25
-                        sword_roll_ang = 0.0
-                        torso_lean = -0.32 + quiv * 0.4
-                        torso_twist = 0.66
-                        rag_roll = -0.20
-                        leg_l_ang, leg_r_ang = 1.00, -1.10
-                        knee_l_ang, knee_r_ang = 0.28, 0.55
-                        elbow_r_ang = 0.35
-                        py_off = 0.66 - du_h * 0.04
+                        quiv = np.exp(-du_h * 6.5) * np.sin(du_h * 22.0) * 0.065
+                        lunge_d = 1.16 + (1.0 - np.exp(-du_h * 5.5)) * 0.08
+                        sword_swing_ang = -0.8668 + quiv  # exact match to -7.15 mod 2pi (zero jump!)
+                        sword_yaw_ang = 1.05 + quiv * 0.5
+                        sword_roll_ang = -0.24
+                        torso_lean = 0.34 + quiv * 0.4
+                        torso_twist = 1.24 + quiv * 0.4
+                        rag_roll = -0.28
+                        leg_l_ang, leg_r_ang = 1.08, -1.20
+                        knee_l_ang, knee_r_ang = 0.42, 1.39
+                        elbow_r_ang = 0.78
+                        py_off = 0.44
                     else:
-                        # Phase 4: Smoothly lowers blade from skyward (+0.5332) back onto right shoulder (-1.68)!
+                        # Phase 4: Un-lunge and heave the massive blade from behind her left back over to her right shoulder!
                         ru = (u_m - h_end) / (1.0 - h_end)
                         hs = ru * ru * (3.0 - 2.0 * ru)
-                        lunge_d = 1.16 * (1.0 - hs * 0.20)
-                        sword_swing_ang = 0.5332 * (1.0 - hs) + REST_SWING * hs
-                        sword_yaw_ang = 0.25 * (1.0 - hs) + REST_YAW * hs
-                        sword_roll_ang = REST_ROLL * hs
-                        torso_lean = -0.32 * (1.0 - hs)
-                        torso_twist = 0.66 * (1.0 - hs) + REST_TWIST * hs
-                        rag_roll = -0.20 * (1.0 - hs)
-                        leg_l_ang, leg_r_ang = 1.00 * (1.0 - hs), -1.10 * (1.0 - hs)
-                        knee_l_ang, knee_r_ang = 0.28 * (1.0 - hs) + 0.22 * hs, 0.55 * (1.0 - hs) + 0.22 * hs
-                        elbow_r_ang = 0.35 * (1.0 - hs) + REST_ELBOW * hs
-                        py_off = 0.62
+                        settle = np.sin(max(0.0, (ru - 0.75) / 0.25) * np.pi) * 0.08 if ru > 0.75 else 0.0
+                        lunge_d = 1.24 * (1.0 - hs * 0.22)
+                        sword_swing_ang = -0.8668 * (1.0 - hs) + (REST_SWING - settle) * hs
+                        sword_yaw_ang = 1.05 * (1.0 - hs) + REST_YAW * hs
+                        sword_roll_ang = -0.24 * (1.0 - hs) + REST_ROLL * hs
+                        torso_lean = 0.34 * (1.0 - hs)
+                        torso_twist = 1.24 * (1.0 - hs) + REST_TWIST * hs
+                        rag_roll = -0.28 * (1.0 - hs)
+                        leg_l_ang, leg_r_ang = 1.08 * (1.0 - hs), -1.20 * (1.0 - hs)
+                        knee_l_ang, knee_r_ang = 0.42 * (1.0 - hs) + 0.22 * hs, 1.39 * (1.0 - hs) + 0.22 * hs
+                        elbow_r_ang = 0.78 * (1.0 - hs) + REST_ELBOW * hs
+                        py_off = 0.44 * (1.0 - hs) + 0.62 * hs
                     ai_px = float(ai_start_pos[0] + ai_move_dir[0] * lunge_d)
                     ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * lunge_d)
                 elif ai_state == "LIGHT_VERTICAL":
@@ -3562,24 +3564,24 @@ def main():
 
             # Gently pull back slightly when tracking a wide fight or charging Stig
             has_stig_threat = any(s["state"] in ("CHARGE", "ROLL") and np.hypot(s["x"] - px, s["z"] - pz) < 14.0 for s in stigs)
-            des_dist = float(np.clip(4.65 + max(0.0, interest_dist - 3.2) * 0.22 + (0.65 if has_stig_threat else 0.0), 4.65, 5.95))
+            des_dist = float(np.clip(5.25 + max(0.0, interest_dist - 3.2) * 0.22 + (0.65 if has_stig_threat else 0.0), 5.25, 6.45))
             cam_dist_s += (des_dist - cam_dist_s) * 0.06
 
             cfx, cfz = float(np.sin(cam_yaw_s)), float(np.cos(cam_yaw_s))
-            # Over-the-right-shoulder framing so Mr. Teehee doesn't block the enemy in front of her
-            shoulder_off = 0.62
+            # Higher over-the-right-shoulder Dark Souls camera angled down at the ground for crystal-clear spacing!
+            shoulder_off = 0.88
             eye_x = px - cfx * cam_dist_s + (-cfz) * shoulder_off
             eye_z = pz - cfz * cam_dist_s + (cfx) * shoulder_off
-            eye_y = max(py + 2.05, terrain_h(eye_x, eye_z) + 1.15)
+            eye_y = max(py + 3.35, terrain_h(eye_x, eye_z) + 1.65)
             des_eye = np.array([eye_x, eye_y, eye_z], dtype=np.float32)
 
-            # Look 64% at Mr. Teehee + 36% toward the weighted focal point (clamped so she stays well-framed)
+            # Angle gaze downward toward the ground between Mr. Teehee and her target so spacing reads clearly!
             lx_vec, lz_vec = ix - px, iz - pz
             ld_vec = float(np.hypot(lx_vec, lz_vec)) + 1e-6
-            look_mag = min(2.25, ld_vec * 0.36)
+            look_mag = min(2.45, ld_vec * 0.40)
             des_tgt = np.array([
                 px + (lx_vec / ld_vec) * look_mag,
-                py + 0.84 + (iy - (py + 0.84)) * 0.25,
+                py + 0.36 + (iy - (py + 0.65)) * 0.20,
                 pz + (lz_vec / ld_vec) * look_mag
             ], dtype=np.float32)
 
@@ -4361,7 +4363,7 @@ def main():
     ret = proc.wait()
     ffmpeg_log.close()
     if ret != 0:
-        err = open("/tmp/ffmpeg_stage17zw.log", "r").read()
+        err = open("/tmp/ffmpeg_stage17zx.log", "r").read()
         raise RuntimeError(f"FFmpeg failed:\n{err}")
     print(f"Done in {time.time() - t0:.1f}s! Saved {OUT_MP4}", flush=True)
 
