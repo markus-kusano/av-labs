@@ -2610,7 +2610,7 @@ def main():
                     ai_dur = 1.38  # Heavy Vertical Slam off shoulder -> Deep Rounded Forward Lunge!
                     ai_move_dir = np.array([fx, fz], dtype=np.float32)
                 elif m_name == "HEAVY_SLAM_2":
-                    ai_dur = 1.62  # Optional Heavy Combo 2: DS2 Spring Stretch -> Heavy Coil Catch -> Controlled Uncoil!
+                    ai_dur = 1.54  # Optional Heavy Combo 2: Continuous Overlapping-Action DS2 Spring!
                     ai_move_dir = np.array([fx, fz], dtype=np.float32)
                 elif m_name in ("HEAVY_VERTICAL", "HEAVY_HORIZONTAL"):
                     ai_dur = 2.45  # Legendary DS1 BKGS 360-Spin -> Flat Dirt-Drag -> Wide Uppercut Launcher!
@@ -3250,134 +3250,59 @@ def main():
                     ai_px = float(ai_start_pos[0] + ai_move_dir[0] * lunge_d)
                     ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * lunge_d)
                 elif ai_state == "HEAVY_SLAM_2":
-                    # NEW 2-PART HEAVY VERTICAL COMBO (Hit 2 — DS2 2H Greatsword Spring Physics + Full Hip/Shoulder Counter-Twist):
-                    # 1. Wrench free from dirt (Left-Fwd +0.74) ->
-                    # 2. Explosive full-body spring STRETCH unwinding twist (+0.74 -> -0.38) as blade whips horizontally overhead ->
-                    # 3. Deep COIL / COMPACT BRACE driving all the way to Left-Back / Right-Forward (-0.68 twist, sh_l_z=-0.16, sh_r_z=+0.14!) ->
-                    # 4. Brief absorbed weight hold -> 5. Controlled UNCOIL back to neutral & shoulder rest!
-                    w_end, s_end, c_end, h_end = 0.11, 0.36, 0.62, 0.72
+                    # NEW 2-PART HEAVY VERTICAL COMBO (Hit 2 — Continuous C1 Overlapping-Action DS2 Spring):
+                    # Zero brick-wall stops & zero frozen holds! Hips/legs lead (apex 0.30, catch 0.56),
+                    # torso & counter-twist lag ~0.04 behind (apex 0.34, catch 0.60), and the heavy blade
+                    # whips overhead & lags into the behind-back catch at 0.63 — pulling her body organically into the crouch!
                     foot_lunge = True
-                    SW_PEAK = -1.65  # peak stretch: blade flying horizontally straight back overhead (tip_y=+1.58, tip_z=-1.40)
-                    SW_COIL = -1.72  # deep coil catch: blade heavy & low behind her back (tip_y=+0.11, tip_z=-0.77 — zero clip!)
-                    if u_m < w_end:
-                        # Phase 1: Brief heavy strain wrenching the sword free from the dirt (matches HEAVY_SLAM_1 end!)
-                        cu = u_m / w_end
-                        lunge_d = -0.08 * cu
-                        sword_swing_ang = 0.74 - 0.10 * cu
-                        sword_yaw_ang, sword_roll_ang = -0.22, 0.18
-                        sword_thrust_z = 0.12
-                        pelvis_pitch, pelvis_roll = -0.48 - 0.04 * cu, 0.18
-                        waist_z_off = 0.09
-                        torso_lean = 1.08 + 0.04 * cu
-                        torso_twist, rag_roll = 0.74 - 0.08 * cu, 0.16
-                        sh_l_z, sh_r_z = 0.16, -0.14
-                        sh_l_y, sh_r_y = -0.04, -0.08
-                        wrist_pitch = 0.10 + 0.04 * cu
-                        leg_l_ang, leg_r_ang = 1.06, -1.24
-                        knee_l_ang, knee_r_ang = 0.44, 1.44
-                        elbow_r_ang = 0.08
-                        py_off = 0.34 - 0.03 * cu
+                    def _heval(u, keys):
+                        if u <= keys[0][0]:
+                            return keys[0][1]
+                        if u >= keys[-1][0]:
+                            return keys[-1][1]
+                        for ki in range(len(keys) - 1):
+                            t0, v0, m0 = keys[ki]
+                            t1, v1, m1 = keys[ki + 1]
+                            if u <= t1:
+                                h = t1 - t0
+                                s = (u - t0) / h
+                                s2 = s * s
+                                s3 = s2 * s
+                                return (2.0*s3 - 3.0*s2 + 1.0)*v0 + (s3 - 2.0*s2 + s)*h*m0 + (-2.0*s3 + 3.0*s2)*v1 + (s3 - s2)*h*m1
+                        return keys[-1][1]
+                    # 1) LEGS & HIPS (LEAD: grounded athletic apex at u=0.30, deep catch compression at u=0.56, fluid rebound to 1.00)
+                    py_off       = _heval(u_m, [(0.00, 0.34, 0.0), (0.09, 0.32, 0.0), (0.30, 0.69, 0.0), (0.56, 0.39, 0.0), (1.00, 0.62, 0.0)])
+                    pelvis_pitch = _heval(u_m, [(0.00,-0.48, 0.0), (0.09,-0.52, 0.0), (0.30, 0.28, 0.0), (0.56,-0.42, 0.0), (1.00, 0.00, 0.0)])
+                    pelvis_roll  = _heval(u_m, [(0.00, 0.18, 0.0), (0.10, 0.18, 0.0), (0.32,-0.14,-0.8), (0.58,-0.20, 0.0), (1.00, 0.00, 0.0)])
+                    leg_l_ang    = _heval(u_m, [(0.00, 1.06, 0.0), (0.09, 1.06, 0.0), (0.30,-0.22, 0.0), (0.56,-0.62, 0.0), (1.00, 0.00, 0.0)])
+                    leg_r_ang    = _heval(u_m, [(0.00,-1.24, 0.0), (0.09,-1.24, 0.0), (0.30, 0.28, 0.0), (0.56, 0.54, 0.0), (1.00, 0.00, 0.0)])
+                    knee_l_ang   = _heval(u_m, [(0.00, 0.44, 0.0), (0.09, 0.48, 0.0), (0.30, 0.24, 0.0), (0.56, 1.14, 0.0), (1.00, 0.22, 0.0)])
+                    knee_r_ang   = _heval(u_m, [(0.00, 1.44, 0.0), (0.09, 1.46, 0.0), (0.30, 0.22, 0.0), (0.56, 1.10, 0.0), (1.00, 0.22, 0.0)])
+                    lunge_d      = _heval(u_m, [(0.00, 0.00, 0.0), (0.09,-0.07, 0.0), (0.34, 0.56, 0.2), (0.58, 0.46, 0.0), (1.00, 0.46, 0.0)])
+                    # 2) TORSO & SHOULDERS (LAG ~0.04 behind hips: apex at u=0.34, deep brace catch at u=0.60)
+                    torso_lean   = _heval(u_m, [(0.00, 1.08, 0.0), (0.10, 1.12, 0.0), (0.34,-0.38, 0.0), (0.60, 0.50, 0.0), (1.00, 0.00, 0.0)])
+                    waist_z_off  = _heval(u_m, [(0.00, 0.09, 0.0), (0.10, 0.09, 0.0), (0.34,-0.05, 0.0), (0.60, 0.07, 0.0), (1.00, 0.00, 0.0)])
+                    torso_twist  = _heval(u_m, [(0.00, 0.74, 0.0), (0.10, 0.72,-0.5), (0.34,-0.22,-3.2), (0.60,-0.64, 0.0), (1.00, REST_TWIST, 0.0)])
+                    rag_roll     = _heval(u_m, [(0.00, 0.16, 0.0), (0.10, 0.16, 0.0), (0.34,-0.12,-0.6), (0.60,-0.16, 0.0), (1.00, 0.00, 0.0)])
+                    sh_l_z       = _heval(u_m, [(0.00, 0.16, 0.0), (0.10, 0.16, 0.0), (0.34,-0.07,-0.6), (0.60,-0.15, 0.0), (1.00, 0.00, 0.0)])
+                    sh_r_z       = _heval(u_m, [(0.00,-0.14, 0.0), (0.10,-0.14, 0.0), (0.34, 0.08, 0.6), (0.60, 0.14, 0.0), (1.00, 0.00, 0.0)])
+                    sh_l_y       = _heval(u_m, [(0.00,-0.04, 0.0), (0.10,-0.04, 0.0), (0.33, 0.07, 0.0), (0.60,-0.07, 0.0), (1.00, 0.00, 0.0)])
+                    sh_r_y       = _heval(u_m, [(0.00,-0.08, 0.0), (0.10,-0.08, 0.0), (0.33, 0.08, 0.0), (0.60,-0.09, 0.0), (1.00, 0.00, 0.0)])
+                    # 3) SWORD & ARMS (EXPLOSIVE WHIP, LAGS INTO BEHIND-BACK CATCH at u=0.63 -> smooth lift to shoulder!)
+                    sword_swing_ang = _heval(u_m, [(0.00, 0.74, 0.0), (0.10, 0.66,-1.6), (0.36,-1.48,-4.0), (0.63,-1.74, 0.0), (1.00, REST_SWING, 0.0)])
+                    sword_yaw_ang   = _heval(u_m, [(0.00,-0.22, 0.0), (0.10,-0.22, 0.0), (0.36,-0.16,-0.2), (0.63,-0.26, 0.0), (1.00, REST_YAW, 0.0)])
+                    sword_roll_ang  = _heval(u_m, [(0.00, 0.18, 0.0), (0.10, 0.18, 0.0), (0.36, 0.16, 0.1), (0.63, 0.24, 0.0), (1.00, REST_ROLL, 0.0)])
+                    elbow_r_ang     = _heval(u_m, [(0.00, 0.08, 0.0), (0.10, 0.08, 0.0), (0.36, 0.20, 1.4), (0.63, 0.80, 1.2), (1.00, REST_ELBOW, 0.0)])
+                    wrist_pitch     = _heval(u_m, [(0.00, 0.10, 0.0), (0.10, 0.12, 0.0), (0.36,-0.08,-0.4), (0.63,-0.10, 0.0), (1.00, 0.00, 0.0)])
+                    sword_thrust_z  = _heval(u_m, [(0.00, 0.12, 0.0), (0.10, 0.12, 0.0), (0.32, 0.00, 0.0), (1.00, 0.00, 0.0)])
+                    if u_m < 0.20:
                         ground_slam_dust = True
-                    elif u_m < s_end:
-                        # Phase 2: EXPLOSIVE SPRING STRETCH! Unwinds Left-Forward (+0.66) -> Left-Back (-0.38) as blade rips up & overhead!
-                        sw_u = (u_m - w_end) / (s_end - w_end)
-                        accel = sw_u ** 1.85
-                        lunge_d = -0.08 + (1.0 - (1.0 - sw_u) ** 2.4) * 0.68
-                        sword_swing_ang = 0.64 + (SW_PEAK - 0.64) * accel
-                        sword_yaw_ang = -0.22 + (-0.16 - (-0.22)) * accel
-                        sword_roll_ang = 0.18 + (0.16 - 0.18) * accel
-                        sword_thrust_z = 0.12 * (1.0 - accel)
-                        pelvis_pitch = -0.52 + 1.04 * accel     # +0.52 hips thrust forward (full spring stretch!)
-                        pelvis_roll = 0.18 - 0.36 * accel       # -0.18 hips counter-tilt
-                        waist_z_off = 0.09 - 0.17 * accel       # -0.08 chest arches far back!
-                        torso_lean = 1.12 - 1.78 * accel        # -0.66 EXAGGERATED BACK ARCH!
-                        torso_twist = 0.66 - 1.04 * accel       # -0.38 unwinds Left-Fwd through neutral into Left-Back / Right-Fwd!
-                        rag_roll = 0.16 - 0.32 * accel          # -0.16
-                        sh_l_z = 0.16 - 0.24 * accel            # -0.08 LEFT shoulder pulls back
-                        sh_r_z = -0.14 + 0.26 * accel           # +0.12 RIGHT shoulder drives forward!
-                        sh_l_y = -0.04 + 0.12 * accel           # +0.08
-                        sh_r_y = -0.08 + 0.18 * accel           # +0.10
-                        wrist_pitch = 0.14 - 0.22 * accel       # -0.08
-                        leg_l_ang = 1.06 - sw_u * 1.34          # -0.28 tall stretched stance
-                        leg_r_ang = -1.24 + sw_u * 1.58         # +0.34
-                        knee_l_ang = 0.44 - sw_u * 0.26         # 0.18 legs nearly straight at peak!
-                        knee_r_ang = 1.44 - sw_u * 1.28         # 0.16
-                        elbow_r_ang = 0.08 + 0.08 * accel       # 0.16 arms extended overhead
-                        py_off = 0.31 + 0.47 * accel            # rises dramatically to 0.78 (tallest peak!)
+                    if 0.11 < u_m < 0.46:
                         show_slash = True
-                        if sw_u < 0.35:
-                            ground_slam_dust = True
-                        if sw_u > 0.35:
-                            cam_shake = max(cam_shake, 0.24)
-                    elif u_m < c_end:
-                        # Phase 3: HEAVY COIL / COMPACT CATCH! Left shoulder & hip pull WAY BACK (-0.68), Right drives FORWARD to brace heavy blade!
-                        cu = (u_m - s_end) / (c_end - s_end)
-                        cs = cu * cu * (3.0 - 2.0 * cu)
-                        cw = cu ** 1.25
-                        lunge_d = 0.60 - 0.12 * cs              # slight recoil step back as she catches the weight!
-                        sword_swing_ang = SW_PEAK + (SW_COIL - SW_PEAK) * cw
-                        sword_yaw_ang = -0.16 - 0.10 * cw       # -0.26
-                        sword_roll_ang = 0.16 + 0.08 * cw       # +0.24
-                        pelvis_pitch = 0.52 - 0.96 * cs         # -0.44 hips tuck deeply under!
-                        pelvis_roll = -0.18 - 0.04 * cs         # -0.22
-                        waist_z_off = -0.08 + 0.16 * cs         # +0.08 spine compresses & rounds forward!
-                        torso_lean = -0.66 + 1.24 * cs          # +0.58 torso tucks/hunches forward to counterbalance heavy blade!
-                        torso_twist = -0.38 - 0.30 * cs         # -0.68 MAX LEFT-BACK / RIGHT-FORWARD BRACE TWIST!
-                        rag_roll = -0.16 - 0.02 * cs            # -0.18
-                        sh_l_z = -0.08 - 0.08 * cs              # -0.16 LEFT shoulder braced FAR BACK!
-                        sh_r_z = 0.12 + 0.02 * cs               # +0.14 RIGHT shoulder braced FAR FORWARD!
-                        sh_l_y = 0.08 - 0.16 * cs               # -0.08 shoulders drop low under sword weight!
-                        sh_r_y = 0.10 - 0.20 * cs               # -0.10
-                        wrist_pitch = -0.08 - 0.02 * cw         # -0.10
-                        leg_l_ang = -0.28 - 0.40 * cs           # -0.68 deep braced squat
-                        leg_r_ang = 0.34 + 0.24 * cs            # +0.58
-                        knee_l_ang = 0.18 + 1.06 * cs           # 1.24 deep knee compression!
-                        knee_r_ang = 0.16 + 1.02 * cs           # 1.18
-                        elbow_r_ang = 0.16 + 0.66 * cw          # 0.82 arms tuck in to catch handle over back!
-                        py_off = 0.78 - 0.42 * cs               # 0.36 DRAMATIC SPRING COMPRESSION!
-                        if cu < 0.45:
-                            show_slash = True                   # trailing motion blur as blade whips behind back
-                        if cu > 0.75:
-                            cam_shake = max(cam_shake, 0.10)    # subtle thud as she absorbs the momentum!
-                    elif u_m < h_end:
-                        # Phase 4: Brief heavy compressed catch hold with damped weight-absorption shiver
-                        du_h = (u_m - c_end) / (h_end - c_end)
-                        quiv = np.exp(-du_h * 7.0) * np.sin(du_h * 22.0) * 0.055
-                        lunge_d = 0.48
-                        sword_swing_ang = SW_COIL + quiv
-                        sword_yaw_ang, sword_roll_ang = -0.26, 0.24
-                        pelvis_pitch, pelvis_roll = -0.44 + quiv * 0.3, -0.22
-                        waist_z_off = 0.08
-                        torso_lean = 0.58 + quiv * 0.5
-                        torso_twist, rag_roll = -0.68, -0.18
-                        sh_l_z, sh_r_z = -0.16, 0.14
-                        sh_l_y, sh_r_y = -0.08, -0.10
-                        wrist_pitch = -0.10 + quiv * 0.5
-                        leg_l_ang, leg_r_ang = -0.68, 0.58
-                        knee_l_ang, knee_r_ang = 1.24, 1.18
-                        elbow_r_ang = 0.82
-                        py_off = 0.36 + quiv * 0.08
-                    else:
-                        # Phase 5: Controlled UNCOIL back to neutral & shoulder rest (expands less than peak stretch: 0.36 -> 0.62)
-                        ru = (u_m - h_end) / (1.0 - h_end)
-                        hs = ru * ru * (3.0 - 2.0 * ru)
-                        settle = np.sin(max(0.0, (ru - 0.78) / 0.22) * np.pi) * 0.055 if ru > 0.78 else 0.0
-                        lunge_d = 0.48
-                        sword_swing_ang = SW_COIL * (1.0 - hs) + (REST_SWING - settle) * hs
-                        sword_yaw_ang = -0.26 * (1.0 - hs) + REST_YAW * hs
-                        sword_roll_ang = 0.24 * (1.0 - hs) + REST_ROLL * hs
-                        pelvis_pitch, pelvis_roll = -0.44 * (1.0 - hs), -0.22 * (1.0 - hs)
-                        waist_z_off = 0.08 * (1.0 - hs)
-                        torso_lean = 0.58 * (1.0 - hs)
-                        torso_twist = -0.68 * (1.0 - hs) + REST_TWIST * hs
-                        rag_roll = -0.18 * (1.0 - hs)
-                        sh_l_z, sh_r_z = -0.16 * (1.0 - hs), 0.14 * (1.0 - hs)
-                        sh_l_y, sh_r_y = -0.08 * (1.0 - hs), -0.10 * (1.0 - hs)
-                        wrist_pitch = -0.10 * (1.0 - hs)
-                        leg_l_ang, leg_r_ang = -0.68 * (1.0 - hs), 0.58 * (1.0 - hs)
-                        knee_l_ang, knee_r_ang = 1.24 * (1.0 - hs) + 0.22 * hs, 1.18 * (1.0 - hs) + 0.22 * hs
-                        elbow_r_ang = 0.82 * (1.0 - hs) + REST_ELBOW * hs
-                        py_off = 0.36 * (1.0 - hs) + 0.62 * hs
+                    if 0.20 < u_m < 0.36:
+                        cam_shake = max(cam_shake, 0.24)
+                    elif 0.54 < u_m < 0.64:
+                        cam_shake = max(cam_shake, 0.09)
                     ai_px = float(ai_start_pos[0] + ai_move_dir[0] * lunge_d)
                     ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * lunge_d)
                 elif ai_state == "LIGHT_HORIZONTAL":
