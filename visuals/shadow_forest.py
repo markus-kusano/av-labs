@@ -25,7 +25,7 @@ if "--out" in sys.argv:
 
 W, H = 960, 720
 FPS = 30
-DURATION = 21.2 if MOVESET_DEMO else 30.0
+DURATION = 25.5 if MOVESET_DEMO else 30.0
 SKIP_INTRO = True  # Set False to include the 7.6s fairy hallway + sky-fall intro
 
 
@@ -1455,11 +1455,12 @@ def main():
     ai_move_dir = np.array([0.0, 0.0], dtype=np.float32)
     ai_start_pos = np.array([ai_px, ai_pz], dtype=np.float32)
     ai_hit_done = False
+    combo_next = None
     move_idx = 0
     scripted_opening = []
     DEMO_MOVES = [
-        ("LIGHT_HORIZONTAL", "2H LIGHT HORIZONTAL"),
-        ("LIGHT_VERTICAL",   "2H LIGHT VERTICAL"),
+        ("LIGHT_HORIZONTAL", "2H R1 COMBO (3-HIT)"),
+        ("HEAVY_SLAM_1",     "2H HEAVY SLAM COMBO"),
         ("HEAVY_VERTICAL",   "2H HEAVY UPPERCUT"),
         ("RUNNING_ATTACK",   "2H RUNNING CLEAVE"),
         ("BACKSTEP_ATTACK",  "2H BACKSTEP CRUSH"),
@@ -1865,7 +1866,7 @@ def main():
                     e["y"] = terrain_h(e["x"], e["z"]) + 0.46 + abs(np.sin(t * wobble_f + e["x"])) * (0.28 + 0.24 * walk_ramp)
                     # Regenerate Crumbin stamina while chasing (prevents combo/dodge spam!)
                     e["stamina"] = min(e["max_stamina"], e["stamina"] + 24.0 * dt_p)
-                    if ai_state in ("LIGHT_VERTICAL", "HEAVY_VERTICAL", "LIGHT_HORIZONTAL", "HEAVY_HORIZONTAL") and ai_timer < 0.08 and dist_p < 2.95 and e["timer"] > 0.35 and e["dodge_cd"] <= 0.0 and e["stamina"] >= 35.0:
+                    if ai_state in ("LIGHT_HORIZONTAL", "LIGHT_COMBO_2", "LIGHT_COMBO_3", "HEAVY_SLAM_1", "HEAVY_SLAM_2", "HEAVY_VERTICAL", "HEAVY_HORIZONTAL") and ai_timer < 0.08 and dist_p < 2.95 and e["timer"] > 0.35 and e["dodge_cd"] <= 0.0 and e["stamina"] >= 35.0:
                         e["stamina"] -= 35.0
                         e["state"] = "DODGE"
                         e["timer"] = 0.0
@@ -2569,11 +2570,19 @@ def main():
 
             STAMINA_COSTS = {
                 "DODGE_LEFT": 24.0, "DODGE_RIGHT": 24.0, "DODGE_BACK": 24.0, "ROLL": 28.0,
-                "LIGHT_VERTICAL": 28.0, "LIGHT_HORIZONTAL": 28.0, "BACKSTEP_ATTACK": 28.0,
+                "LIGHT_HORIZONTAL": 24.0, "LIGHT_COMBO_2": 22.0, "LIGHT_COMBO_3": 24.0,
+                "HEAVY_SLAM_1": 38.0, "HEAVY_SLAM_2": 36.0, "BACKSTEP_ATTACK": 28.0,
                 "HEAVY_VERTICAL": 46.0, "HEAVY_HORIZONTAL": 46.0, "ROLL_TO_SLASH": 40.0, "RUNNING_ATTACK": 34.0,
             }
+            ALL_ATTACK_STATES = (
+                "LIGHT_HORIZONTAL", "LIGHT_COMBO_2", "LIGHT_COMBO_3",
+                "HEAVY_SLAM_1", "HEAVY_SLAM_2", "HEAVY_VERTICAL", "HEAVY_HORIZONTAL",
+                "BACKSTEP_ATTACK", "ROLL_TO_SLASH", "RUNNING_ATTACK",
+            )
+            HEAVY_ATTACK_STATES = ("HEAVY_VERTICAL", "HEAVY_HORIZONTAL", "HEAVY_SLAM_1", "HEAVY_SLAM_2", "ROLL_TO_SLASH")
+
             def start_ai_move(m_name):
-                nonlocal ai_state, ai_timer, ai_dur, ai_start_pos, ai_move_dir, ai_yaw, ai_hit_done, player_stamina, stamina_delay
+                nonlocal ai_state, ai_timer, ai_dur, ai_start_pos, ai_move_dir, ai_yaw, ai_hit_done, combo_next, player_stamina, stamina_delay
                 cost = STAMINA_COSTS.get(m_name, 0.0)
                 player_stamina = max(0.0, player_stamina - cost)
                 if cost > 0.0:
@@ -2581,26 +2590,33 @@ def main():
                 ai_state = m_name
                 ai_timer = 0.0
                 ai_hit_done = False
+                combo_next = None
                 ai_start_pos = np.array([ai_px, ai_pz], dtype=np.float32)
                 if target_e is not None:
                     ai_yaw = float(np.arctan2(target_e["x"] - ai_px, target_e["z"] - ai_pz))
                 fx, fz = np.sin(ai_yaw), np.cos(ai_yaw)
                 lx, lz = -fz, fx
                 rx, rz = fz, -fx
-                if m_name == "LIGHT_VERTICAL":
-                    ai_dur = 1.24
+                if m_name == "LIGHT_HORIZONTAL":
+                    ai_dur = 1.28  # Primary R1-1: Wide Diagonal-Downward Ring (Right -> Left)
                     ai_move_dir = np.array([fx, fz], dtype=np.float32)
-                elif m_name == "HEAVY_VERTICAL":
-                    ai_dur = 2.45  # Legendary DS1 BKGS 360-Spin -> Ground-Drag -> Wide Uppercut Launcher!
+                elif m_name == "LIGHT_COMBO_2":
+                    ai_dur = 1.22  # Primary R1-2: Reverse Wide Diagonal Ring off dirt (Left -> Right)
                     ai_move_dir = np.array([fx, fz], dtype=np.float32)
-                elif m_name == "LIGHT_HORIZONTAL":
-                    ai_dur = 1.34
+                elif m_name == "LIGHT_COMBO_3":
+                    ai_dur = 1.32  # Primary R1-3: Finisher Wide Diagonal Ring (Right -> Left)
                     ai_move_dir = np.array([fx, fz], dtype=np.float32)
-                elif m_name == "HEAVY_HORIZONTAL":
-                    ai_dur = 2.45  # Legendary DS1 BKGS 360-Spin -> Ground-Drag -> Wide Uppercut Launcher!
+                elif m_name == "HEAVY_SLAM_1":
+                    ai_dur = 1.38  # Heavy Vertical Slam off shoulder -> Deep Rounded Forward Lunge!
+                    ai_move_dir = np.array([fx, fz], dtype=np.float32)
+                elif m_name == "HEAVY_SLAM_2":
+                    ai_dur = 1.42  # Optional Heavy Combo 2: Reverse Overhead Whip-Back Arch!
+                    ai_move_dir = np.array([fx, fz], dtype=np.float32)
+                elif m_name in ("HEAVY_VERTICAL", "HEAVY_HORIZONTAL"):
+                    ai_dur = 2.45  # Legendary DS1 BKGS 360-Spin -> Flat Dirt-Drag -> Wide Uppercut Launcher!
                     ai_move_dir = np.array([fx, fz], dtype=np.float32)
                 elif m_name == "BACKSTEP_ATTACK":
-                    ai_dur = 1.68  # Authentic DS1 Low Leaping Ground-Crush Slam!
+                    ai_dur = 1.68  # Authentic DS1 Split-Stride Backstep -> Held-Lunge Ground-Crush Slam!
                     ai_move_dir = np.array([fx, fz], dtype=np.float32)
                 elif m_name == "RUNNING_ATTACK":
                     ai_dur = 1.54  # Authentic DS1 Sprinting Wide Ground-Drag Cleave!
@@ -2620,6 +2636,16 @@ def main():
                 elif m_name == "ROLL_TO_SLASH":
                     ai_dur = 1.46
                     ai_move_dir = np.array([fx, fz], dtype=np.float32)
+
+            def should_chain_combo(next_m):
+                """Return True at combo branch point if player/AI opts to press attack again instead of recovering to shoulder."""
+                if MOVESET_DEMO:
+                    return True
+                if target_e is None or target_e["state"] in ("DYING", "DEAD"):
+                    return False
+                d_t = float(np.hypot(target_e["x"] - ai_px, target_e["z"] - ai_pz))
+                need_st = STAMINA_COSTS.get(next_m, 24.0)
+                return (d_t <= 3.65 and player_stamina >= need_st and not any_imminent and (not mob_pressure or rng.random() < 0.45))
 
             if not ai_inited:
                 ai_inited = True
@@ -2829,7 +2855,7 @@ def main():
                         start_ai_move("BACKSTEP_ATTACK")
                     elif just_dodged_side and safe_commit and 1.85 <= dist_e <= 3.40 and not any_imminent and atk_cd <= 0.0 and player_stamina >= 30.0:
                         just_dodged_side = False
-                        start_ai_move(str(rng.choice(["LIGHT_HORIZONTAL", "LIGHT_VERTICAL"])))
+                        start_ai_move("LIGHT_HORIZONTAL")
                     elif seeking_heart and not urgent_threats:
                         just_dodged_side = False
                         just_dodged_back = False
@@ -2842,14 +2868,14 @@ def main():
                         ai_px += (mvx / mvl) * 4.3 * dt_p
                         ai_pz += (mvz / mvl) * 4.3 * dt_p
                         walk_phase = t * 8.4
-                    elif not recovering_stamina and safe_commit and target_e["state"] in ("FLINCH", "RECOVER") and 1.85 <= dist_e <= 3.50 and not any_imminent and atk_cd <= 0.0 and player_stamina >= (34.0 if mob_pressure else 44.0):
-                        # Punish open enemy! Use fast Light strike in a mob, Heavy strike when isolated!
+                    elif not recovering_stamina and safe_commit and target_e["state"] in ("FLINCH", "RECOVER") and 1.85 <= dist_e <= 3.50 and not any_imminent and atk_cd <= 0.0 and player_stamina >= (30.0 if mob_pressure else 42.0):
+                        # Punish open enemy! Primary R1 combo in a mob, Heavy Slam or 360 Uppercut when isolated!
                         just_dodged_side = False
                         just_dodged_back = False
                         if mob_pressure:
-                            start_ai_move(str(rng.choice(["LIGHT_VERTICAL", "LIGHT_HORIZONTAL"])))
+                            start_ai_move("LIGHT_HORIZONTAL")
                         else:
-                            start_ai_move(str(rng.choice(["HEAVY_VERTICAL", "HEAVY_HORIZONTAL"])))
+                            start_ai_move(str(rng.choice(["HEAVY_SLAM_1", "HEAVY_VERTICAL"])))
                     elif not recovering_stamina and safe_commit and target_e["state"] in ("RECOVER", "FLINCH", "SLINKY", "ZOMBIE_SHAMBLE", "SCUTTLE_BACK") and 4.35 <= dist_e <= 5.85 and not any_imminent and atk_cd <= 0.0 and player_stamina >= 38.0:
                         # Authentic DS1 Running Attack to sprint in and cleave open/mid-range enemies!
                         just_dodged_side = False
@@ -2860,11 +2886,11 @@ def main():
                         just_dodged_side = False
                         just_dodged_back = False
                         start_ai_move("ROLL_TO_SLASH")
-                    elif not mob_pressure and not recovering_stamina and safe_commit and 2.00 <= dist_e <= 3.40 and target_e["state"] in ("CHASE", "SLINKY", "STUMBLE", "ZOMBIE_SHAMBLE", "SCUTTLE_BACK", "HELI_WINDUP") and target_e["timer"] < 0.45 and not any_imminent and atk_cd <= 0.0 and player_stamina >= 36.0:
+                    elif not mob_pressure and not recovering_stamina and safe_commit and 2.00 <= dist_e <= 3.40 and target_e["state"] in ("CHASE", "SLINKY", "STUMBLE", "ZOMBIE_SHAMBLE", "SCUTTLE_BACK", "HELI_WINDUP") and target_e["timer"] < 0.45 and not any_imminent and atk_cd <= 0.0 and player_stamina >= 32.0:
                         # ONLY play proactively when the coast is clear (1v1 duel, no mob pressure)!
                         just_dodged_side = False
                         just_dodged_back = False
-                        start_ai_move(str(rng.choice(["LIGHT_VERTICAL", "LIGHT_HORIZONTAL"])))
+                        start_ai_move(str(rng.choice(["LIGHT_HORIZONTAL", "LIGHT_HORIZONTAL", "HEAVY_SLAM_1"])))
                     else:
                         # Calculated Reactive Footsies + Multi-Enemy Repulsion (never walk into enemies!)
                         just_dodged_side = False
@@ -2945,7 +2971,7 @@ def main():
                 u_m = min(1.0, ai_timer / max(0.01, ai_dur))
                 py_off = 0.62
                 # Dark Souls Lock-On Windup Tracking: smoothly track target during windup so strikes are surgical!
-                if target_e is not None and ai_state in ("LIGHT_VERTICAL", "HEAVY_VERTICAL", "LIGHT_HORIZONTAL", "HEAVY_HORIZONTAL", "BACKSTEP_ATTACK", "RUNNING_ATTACK") and u_m < 0.30:
+                if target_e is not None and ai_state in ALL_ATTACK_STATES and ai_state != "ROLL_TO_SLASH" and u_m < 0.30:
                     des_y = float(np.arctan2(target_e["x"] - ai_px, target_e["z"] - ai_pz))
                     diff_y = (des_y - ai_yaw + np.pi) % (2.0 * np.pi) - np.pi
                     ai_yaw += diff_y * 0.25
@@ -3118,186 +3144,511 @@ def main():
                         py_off = 0.35 * (1.0 - hs) + 0.62 * hs
                     ai_px = float(ai_start_pos[0] + ai_move_dir[0] * lunge_d)
                     ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * lunge_d)
-                elif ai_state == "LIGHT_VERTICAL":
-                    # Clean Overhead Cleave: subtle reverse-C overhead heave -> power-crunch C-fold dirt slam!
-                    w_end, s_end, h_end = 0.34, 0.48, 0.76
+                elif ai_state == "HEAVY_SLAM_1":
+                    # NEW 2-PART HEAVY VERTICAL COMBO (Hit 1):
+                    # Explodes straight off shoulder -> Devastating Vertical Slam into Deep Rounded Forward Lunge (tip buried in dirt!)
+                    # Optional branch at h_end: chains directly into HEAVY_SLAM_2 (Reverse Overhead Whip-Back) or recovers to shoulder!
+                    w_end, s_end, h_end = 0.28, 0.46, 0.74
                     foot_lunge = True
                     if u_m < w_end:
-                        cu = (u_m / w_end) ** 1.75
-                        lunge_d = -0.20 * cu
-                        sword_swing_ang = REST_SWING + (-0.18 - REST_SWING) * cu
+                        cu = (u_m / w_end) ** 1.65
+                        lunge_d = -0.22 * cu
+                        sword_swing_ang = REST_SWING + (-0.22 - REST_SWING) * cu
                         sword_yaw_ang = REST_YAW * (1.0 - cu)
                         sword_roll_ang = REST_ROLL * (1.0 - cu)
-                        pelvis_pitch = 0.26 * cu                # hips push slightly forward under overhead heave (reverse-C!)
-                        waist_z_off = -0.045 * cu
-                        torso_lean = -0.40 * cu
-                        torso_twist = REST_TWIST + 0.38 * cu
-                        rag_roll = -0.12 * cu
-                        sh_l_z, sh_r_z = -0.05 * cu, -0.09 * cu
-                        sh_l_y, sh_r_y = 0.05 * cu, 0.065 * cu
-                        wrist_pitch = -0.26 * cu
-                        leg_l_ang, leg_r_ang = 0.36 * cu, -0.42 * cu
-                        knee_l_ang, knee_r_ang = 0.22 + 0.50 * cu, 0.22 + 0.65 * cu
-                        elbow_r_ang = REST_ELBOW + (0.62 - REST_ELBOW) * cu
+                        pelvis_pitch = 0.28 * cu                # hips push forward under overhead heave (reverse-C!)
+                        waist_z_off = -0.05 * cu
+                        torso_lean = -0.44 * cu
+                        torso_twist = REST_TWIST + 0.34 * cu
+                        rag_roll = -0.10 * cu
+                        sh_l_z, sh_r_z = -0.06 * cu, -0.10 * cu
+                        sh_l_y, sh_r_y = 0.055 * cu, 0.07 * cu
+                        wrist_pitch = -0.28 * cu
+                        leg_l_ang, leg_r_ang = 0.38 * cu, -0.44 * cu
+                        knee_l_ang, knee_r_ang = 0.22 + 0.52 * cu, 0.22 + 0.68 * cu
+                        elbow_r_ang = REST_ELBOW + (0.58 - REST_ELBOW) * cu
                         py_off = 0.62 - 0.14 * cu
                     elif u_m < s_end:
                         sw_u = (u_m - w_end) / (s_end - w_end)
-                        accel = sw_u ** 2.65
-                        lunge_d = -0.20 + (1.0 - (1.0 - sw_u) ** 2.8) * 0.90
-                        sword_swing_ang = -0.18 + accel * 1.40  # slams cleanly down-forward into the dirt (+1.22)!
+                        accel = sw_u ** 2.55
+                        lunge_d = -0.22 + (1.0 - (1.0 - sw_u) ** 2.7) * 1.12
+                        sword_swing_ang = -0.22 + accel * 1.50  # slams violently down into the dirt (+1.28)!
                         sword_yaw_ang, sword_roll_ang = 0.0, 0.0
-                        pelvis_pitch = 0.26 - 0.76 * accel      # -0.50 hips hinge back into power crunch!
+                        sword_thrust_z = 0.12 * accel
+                        pelvis_pitch = 0.28 - 0.86 * accel      # -0.58 extreme hip hinge back!
                         pelvis_roll = -0.14 * accel
-                        waist_z_off = -0.045 + 0.115 * accel    # +0.07 ribcage folds forward over hips!
-                        torso_lean = -0.40 + accel * 1.24       # +0.84 forward slam!
-                        torso_twist = 0.24 - accel * 0.52
-                        rag_roll = -0.12 + accel * 0.22
-                        sh_l_z = -0.05 + 0.13 * accel           # +0.08 forward punch
-                        sh_r_z = -0.09 + 0.19 * accel           # +0.10 forward punch
-                        sh_l_y = 0.05 - 0.085 * accel           # -0.035 drop
-                        sh_r_y = 0.065 - 0.105 * accel          # -0.04 drop
-                        wrist_pitch = -0.26 + 0.48 * accel      # +0.22 whip follow-through!
-                        leg_l_ang, leg_r_ang = 0.36 + sw_u * 0.62, -0.42 - sw_u * 0.74
-                        knee_l_ang, knee_r_ang = 0.72 - sw_u * 0.28, 0.87 + sw_u * 0.46
-                        elbow_r_ang = 0.62 - accel * 0.52
-                        py_off = 0.48 - accel * 0.10
+                        waist_z_off = -0.05 + 0.14 * accel      # +0.09 torso rounded far forward over hips!
+                        torso_lean = -0.44 + accel * 1.59       # +1.15 deeply bent & rounded forward lunge!
+                        torso_twist = 0.20 - accel * 0.44
+                        rag_roll = -0.10 + accel * 0.18
+                        sh_l_z = -0.06 + 0.18 * accel           # +0.12 shoulders dropped forward
+                        sh_r_z = -0.10 + 0.24 * accel           # +0.14
+                        sh_l_y = 0.055 - 0.105 * accel          # -0.05
+                        sh_r_y = 0.07 - 0.13 * accel            # -0.06
+                        wrist_pitch = -0.28 + 0.50 * accel      # +0.22 tip driven into earth!
+                        leg_l_ang, leg_r_ang = 0.38 + sw_u * 0.68, -0.44 - sw_u * 0.80
+                        knee_l_ang, knee_r_ang = 0.74 - sw_u * 0.30, 0.90 + sw_u * 0.54
+                        elbow_r_ang = 0.58 - accel * 0.50       # 0.08 fully extended slam!
+                        py_off = 0.48 - accel * 0.14            # drops deep to 0.34!
                         show_slash = True
-                        if sw_u > 0.65:
+                        if sw_u > 0.60:
+                            ground_slam_dust = True
+                            cam_shake = max(cam_shake, 0.22)
+                    elif u_m < h_end:
+                        du_h = (u_m - s_end) / (h_end - s_end)
+                        quiv = np.exp(-du_h * 7.5) * np.sin(du_h * 26.0) * 0.055
+                        lunge_d = 0.90 + (1.0 - np.exp(-du_h * 6.0)) * 0.06
+                        sword_swing_ang = 1.28 + quiv
+                        sword_yaw_ang, sword_roll_ang = 0.0, 0.0
+                        sword_thrust_z = 0.12
+                        pelvis_pitch, pelvis_roll = -0.58 + quiv * 0.3, -0.14
+                        waist_z_off = 0.09
+                        torso_lean = 1.15 + quiv * 0.5          # deep bent & rounded forward lunge!
+                        torso_twist, rag_roll = -0.24, 0.08
+                        sh_l_z, sh_r_z = 0.12, 0.14
+                        sh_l_y, sh_r_y = -0.05, -0.06
+                        wrist_pitch = 0.22 + quiv * 0.8
+                        leg_l_ang, leg_r_ang = 1.06, -1.24
+                        knee_l_ang, knee_r_ang = 0.44, 1.44
+                        elbow_r_ang = 0.08
+                        py_off = 0.34
+                        if du_h < 0.22:
+                            ground_slam_dust = True
+                        if (u_m + dt_p / max(0.01, ai_dur)) >= h_end and should_chain_combo("HEAVY_SLAM_2"):
+                            ai_px = float(ai_start_pos[0] + ai_move_dir[0] * lunge_d)
+                            ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * lunge_d)
+                            start_ai_move("HEAVY_SLAM_2")
+                            if MOVESET_DEMO:
+                                demo_label = "2H HEAVY SLAM -> WHIP-BACK"
+                            lunge_d = 0.0
+                    else:
+                        # Optional stop (no 2nd button press): heave cleanly back up onto right shoulder!
+                        ru = (u_m - h_end) / (1.0 - h_end)
+                        hs = ru * ru * (3.0 - 2.0 * ru)
+                        settle = np.sin(max(0.0, (ru - 0.75) / 0.25) * np.pi) * 0.08 if ru > 0.75 else 0.0
+                        lunge_d = 0.96 * (1.0 - hs * 0.20)
+                        sword_swing_ang = 1.28 * (1.0 - hs) + (REST_SWING - settle) * hs
+                        sword_yaw_ang = REST_YAW * hs
+                        sword_roll_ang = REST_ROLL * hs
+                        sword_thrust_z = 0.12 * (1.0 - hs)
+                        pelvis_pitch, pelvis_roll = -0.58 * (1.0 - hs), -0.14 * (1.0 - hs)
+                        waist_z_off = 0.09 * (1.0 - hs)
+                        torso_lean = 1.15 * (1.0 - hs)
+                        torso_twist = -0.24 * (1.0 - hs) + REST_TWIST * hs
+                        rag_roll = 0.08 * (1.0 - hs)
+                        sh_l_z, sh_r_z = 0.12 * (1.0 - hs), 0.14 * (1.0 - hs)
+                        sh_l_y, sh_r_y = -0.05 * (1.0 - hs), -0.06 * (1.0 - hs)
+                        wrist_pitch = 0.22 * (1.0 - hs)
+                        leg_l_ang, leg_r_ang = 1.06 * (1.0 - hs), -1.24 * (1.0 - hs)
+                        knee_l_ang, knee_r_ang = 0.44 * (1.0 - hs) + 0.22 * hs, 1.44 * (1.0 - hs) + 0.22 * hs
+                        elbow_r_ang = 0.08 * (1.0 - hs) + REST_ELBOW * hs
+                        py_off = 0.34 * (1.0 - hs) + 0.62 * hs
+                    ai_px = float(ai_start_pos[0] + ai_move_dir[0] * lunge_d)
+                    ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * lunge_d)
+                elif ai_state == "HEAVY_SLAM_2":
+                    # NEW 2-PART HEAVY VERTICAL COMBO (Hit 2):
+                    # Explodes straight off the dirt in the REVERSE direction WAY OVER HER SHOULDER with dramatic arched-back reverse-C!
+                    w_end, s_end, h_end = 0.16, 0.44, 0.74
+                    foot_lunge = True
+                    if u_m < w_end:
+                        # Brief heavy strain wrenching the sword free from the dirt!
+                        cu = u_m / w_end
+                        lunge_d = -0.08 * cu
+                        sword_swing_ang = 1.28 - 0.10 * cu
+                        sword_yaw_ang, sword_roll_ang = 0.0, 0.0
+                        sword_thrust_z = 0.12
+                        pelvis_pitch, pelvis_roll = -0.58 - 0.04 * cu, -0.14
+                        waist_z_off = 0.09
+                        torso_lean = 1.15 + 0.06 * cu
+                        torso_twist, rag_roll = -0.24, 0.08
+                        sh_l_z, sh_r_z = 0.12, 0.14
+                        sh_l_y, sh_r_y = -0.05, -0.06
+                        wrist_pitch = 0.22 + 0.05 * cu
+                        leg_l_ang, leg_r_ang = 1.06, -1.24
+                        knee_l_ang, knee_r_ang = 0.44, 1.44
+                        elbow_r_ang = 0.08
+                        py_off = 0.34 - 0.02 * cu
+                        ground_slam_dust = True
+                    elif u_m < s_end:
+                        # EXPLOSIVE REVERSE OVERHEAD WHIP-BACK! Hips thrust forward (+0.52) while back arches WAY BACK (-0.76)!
+                        sw_u = (u_m - w_end) / (s_end - w_end)
+                        accel = sw_u ** 1.95
+                        lunge_d = -0.08 + (1.0 - (1.0 - sw_u) ** 2.4) * 0.68
+                        sword_swing_ang = 1.18 + (-2.18 - 1.18) * accel  # rips straight UP and WAY OVER HER SHOULDER (-2.18)!
+                        sword_yaw_ang = -0.24 * accel
+                        sword_roll_ang = 0.22 * accel
+                        sword_thrust_z = 0.12 * (1.0 - accel)
+                        pelvis_pitch = -0.62 + 1.14 * accel     # +0.52 hips thrust forward (dramatic reverse-C!)
+                        pelvis_roll = -0.14 + 0.28 * accel      # +0.14
+                        waist_z_off = 0.09 - 0.16 * accel       # -0.07 chest arches far back!
+                        torso_lean = 1.21 - 1.97 * accel        # -0.76 EXAGGERATED BACK ARCH!
+                        torso_twist = -0.24 + 0.06 * accel
+                        rag_roll = 0.08 - 0.22 * accel          # -0.14
+                        sh_l_z = 0.12 - 0.24 * accel            # -0.12 shoulders pull far back!
+                        sh_r_z = 0.14 - 0.28 * accel            # -0.14
+                        sh_l_y = -0.05 + 0.10 * accel           # +0.05
+                        sh_r_y = -0.06 + 0.12 * accel           # +0.06
+                        wrist_pitch = 0.27 - 0.55 * accel       # -0.28 whip-back lag!
+                        leg_l_ang = 1.06 - sw_u * 1.38          # -0.32 rises straight out of lunge!
+                        leg_r_ang = -1.24 + sw_u * 1.62         # +0.38 rear brace
+                        knee_l_ang = 0.44 + sw_u * 0.22
+                        knee_r_ang = 1.44 - sw_u * 0.92         # 0.52 front knee snaps straight!
+                        elbow_r_ang = 0.08 + 0.56 * accel       # 0.64 catches blade far behind shoulder!
+                        py_off = 0.32 + 0.36 * accel            # rises dramatically to 0.68!
+                        show_slash = True
+                        if sw_u < 0.35:
+                            ground_slam_dust = True
+                        if sw_u > 0.35:
+                            cam_shake = max(cam_shake, 0.24)
+                    elif u_m < h_end:
+                        # Dramatic arched-back whip-back momentum hold!
+                        du_h = (u_m - s_end) / (h_end - s_end)
+                        quiv = np.exp(-du_h * 6.5) * np.sin(du_h * 22.0) * 0.06
+                        lunge_d = 0.60
+                        sword_swing_ang = -2.18 + quiv
+                        sword_yaw_ang, sword_roll_ang = -0.24, 0.22
+                        pelvis_pitch, pelvis_roll = 0.52 + quiv * 0.3, 0.14
+                        waist_z_off = -0.07
+                        torso_lean = -0.76 + quiv * 0.5
+                        torso_twist, rag_roll = -0.18, -0.14
+                        sh_l_z, sh_r_z = -0.12, -0.14
+                        sh_l_y, sh_r_y = 0.05, 0.06
+                        wrist_pitch = -0.28 + quiv * 0.8
+                        leg_l_ang, leg_r_ang = -0.32, 0.38
+                        knee_l_ang, knee_r_ang = 0.66, 0.52
+                        elbow_r_ang = 0.64
+                        py_off = 0.68
+                    else:
+                        # Settle gracefully from arched whip-back down into neutral right-shoulder rest!
+                        ru = (u_m - h_end) / (1.0 - h_end)
+                        hs = ru * ru * (3.0 - 2.0 * ru)
+                        lunge_d = 0.60 * (1.0 - hs * 0.12)
+                        sword_swing_ang = -2.18 * (1.0 - hs) + REST_SWING * hs
+                        sword_yaw_ang = -0.24 * (1.0 - hs) + REST_YAW * hs
+                        sword_roll_ang = 0.22 * (1.0 - hs) + REST_ROLL * hs
+                        pelvis_pitch, pelvis_roll = 0.52 * (1.0 - hs), 0.14 * (1.0 - hs)
+                        waist_z_off = -0.07 * (1.0 - hs)
+                        torso_lean = -0.76 * (1.0 - hs)
+                        torso_twist = -0.18 * (1.0 - hs) + REST_TWIST * hs
+                        rag_roll = -0.14 * (1.0 - hs)
+                        sh_l_z, sh_r_z = -0.12 * (1.0 - hs), -0.14 * (1.0 - hs)
+                        sh_l_y, sh_r_y = 0.05 * (1.0 - hs), 0.06 * (1.0 - hs)
+                        wrist_pitch = -0.28 * (1.0 - hs)
+                        leg_l_ang, leg_r_ang = -0.32 * (1.0 - hs), 0.38 * (1.0 - hs)
+                        knee_l_ang, knee_r_ang = 0.66 * (1.0 - hs) + 0.22 * hs, 0.52 * (1.0 - hs) + 0.22 * hs
+                        elbow_r_ang = 0.64 * (1.0 - hs) + REST_ELBOW * hs
+                        py_off = 0.68 * (1.0 - hs) + 0.62 * hs
+                    ai_px = float(ai_start_pos[0] + ai_move_dir[0] * lunge_d)
+                    ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * lunge_d)
+                elif ai_state == "LIGHT_HORIZONTAL":
+                    # NEW PRIMARY R1 3-PART COMBO (Hit 1):
+                    # Whips off right shoulder in a WIDE diagonal-downward ring (Right -> Left) landing sword tip on dirt
+                    # with opposing shoulders & deep side-bend! Branches into LIGHT_COMBO_2 at h_end or recovers to shoulder!
+                    w_end, s_end, h_end = 0.25, 0.49, 0.72
+                    foot_lunge = True
+                    yaw_coil, yaw_end = -2.18, 2.25
+                    if u_m < w_end:
+                        cu = (u_m / w_end) ** 1.55
+                        step_d = -0.10 * cu
+                        sword_yaw_ang = REST_YAW + (yaw_coil - REST_YAW) * cu
+                        sword_swing_ang = REST_SWING + (0.68 - REST_SWING) * cu
+                        sword_roll_ang = REST_ROLL + (1.50 - REST_ROLL) * cu
+                        pelvis_pitch, pelvis_roll = -0.30 * cu, -0.32 * cu
+                        waist_z_off, waist_x_off = 0.045 * cu, 0.05 * cu
+                        torso_twist = REST_TWIST + (-1.18 - REST_TWIST) * cu
+                        torso_lean = 0.44 * cu
+                        rag_roll = 0.36 * cu
+                        sh_l_z, sh_r_z = 0.12 * cu, -0.14 * cu
+                        sh_l_y, sh_r_y = -0.015 * cu, 0.025 * cu
+                        wrist_pitch, wrist_roll = -0.22 * cu, 0.18 * cu
+                        leg_l_ang, leg_r_ang = 0.52 * cu, -0.52 * cu
+                        knee_l_ang, knee_r_ang = 0.22 + 0.44 * cu, 0.22 + 0.70 * cu
+                        elbow_r_ang = REST_ELBOW + (0.28 - REST_ELBOW) * cu
+                        py_off = 0.62 - 0.14 * cu
+                    elif u_m < s_end:
+                        sw_u = (u_m - w_end) / (s_end - w_end)
+                        accel = sw_u ** 2.00
+                        lead_u = sw_u ** 1.40                   # hips fire ahead of chest!
+                        arc_w = np.sin(sw_u * np.pi)
+                        step_d = -0.10 + (1.0 - (1.0 - sw_u) ** 2.6) * 0.82
+                        sword_yaw_ang = yaw_coil + accel * (yaw_end - yaw_coil)
+                        sword_swing_ang = 0.68 + sw_u * 0.96    # diagonal downward into dirt (+1.64)!
+                        sword_roll_ang = 1.50 - sw_u * 0.38     # +1.12
+                        sword_thrust_z = 0.15 * arc_w           # extends blade out in a WIDE ring around her!
+                        pelvis_pitch = -0.30 - 0.16 * accel     # -0.46
+                        pelvis_roll = -0.32 + 0.76 * lead_u     # +0.44
+                        waist_z_off = 0.045 + 0.025 * accel     # +0.07
+                        waist_x_off = 0.05 - 0.11 * lead_u      # -0.06
+                        torso_twist = -1.18 + accel * 2.54      # +1.36
+                        torso_lean = 0.44 + sw_u * 0.40         # +0.84
+                        rag_roll = 0.36 - sw_u * 0.84           # -0.48 deep side-bend!
+                        sh_l_z = 0.12 - 0.26 * accel            # -0.14
+                        sh_r_z = -0.14 + 0.28 * accel           # +0.14
+                        sh_l_y = -0.015 - 0.025 * accel         # -0.04
+                        sh_r_y = 0.025 - 0.085 * accel          # -0.06
+                        wrist_pitch = -0.22 + 0.42 * accel      # +0.20 tip hits dirt!
+                        wrist_roll = 0.18 - 0.36 * accel        # -0.18
+                        leg_l_ang, leg_r_ang = 0.52 + sw_u * 0.44, -0.52 - sw_u * 0.58
+                        knee_l_ang, knee_r_ang = 0.66 - sw_u * 0.24, 0.92 + sw_u * 0.44
+                        elbow_r_ang = 0.28 - accel * 0.20       # 0.08 wide extended outer ring!
+                        py_off = 0.48 - sw_u * 0.12             # 0.36
+                        show_slash = True
+                        if sw_u > 0.55:
+                            ground_slam_dust = True
+                            cam_shake = max(cam_shake, 0.12)
+                    elif u_m < h_end:
+                        du_h = (u_m - s_end) / (h_end - s_end)
+                        quiv = np.exp(-du_h * 7.0) * np.sin(du_h * 24.0) * 0.055
+                        step_d = 0.72 + (1.0 - np.exp(-du_h * 6.0)) * 0.05
+                        sword_yaw_ang = yaw_end + quiv
+                        sword_swing_ang = 1.64 + quiv * 0.5
+                        sword_roll_ang = 1.12
+                        pelvis_pitch, pelvis_roll = -0.46, 0.44
+                        waist_z_off, waist_x_off = 0.07, -0.06
+                        torso_twist = 1.36 + quiv * 0.5
+                        torso_lean, rag_roll = 0.84, -0.48
+                        sh_l_z, sh_r_z = -0.14, 0.14
+                        sh_l_y, sh_r_y = -0.04, -0.06
+                        wrist_pitch, wrist_roll = 0.20 + quiv, -0.18
+                        leg_l_ang, leg_r_ang = 0.96, -1.10
+                        knee_l_ang, knee_r_ang = 0.42, 1.36
+                        elbow_r_ang = 0.08
+                        py_off = 0.36
+                        if du_h < 0.22:
+                            ground_slam_dust = True
+                        if (u_m + dt_p / max(0.01, ai_dur)) >= h_end and should_chain_combo("LIGHT_COMBO_2"):
+                            ai_px = float(ai_start_pos[0] + ai_move_dir[0] * step_d)
+                            ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * step_d)
+                            start_ai_move("LIGHT_COMBO_2")
+                            if MOVESET_DEMO:
+                                demo_label = "2H R1 COMBO (HIT 2)"
+                            step_d = 0.0
+                    else:
+                        ru = (u_m - h_end) / (1.0 - h_end)
+                        hs = ru * ru * (3.0 - 2.0 * ru)
+                        settle = np.sin(max(0.0, (ru - 0.75) / 0.25) * np.pi) * 0.08 if ru > 0.75 else 0.0
+                        step_d = 0.77 * (1.0 - hs * 0.18)
+                        sword_yaw_ang = yaw_end * (1.0 - hs) + REST_YAW * hs
+                        sword_swing_ang = 1.64 * (1.0 - hs) + (REST_SWING - settle) * hs
+                        sword_roll_ang = 1.12 * (1.0 - hs) + REST_ROLL * hs
+                        pelvis_pitch, pelvis_roll = -0.46 * (1.0 - hs), 0.44 * (1.0 - hs)
+                        waist_z_off, waist_x_off = 0.07 * (1.0 - hs), -0.06 * (1.0 - hs)
+                        torso_twist = 1.36 * (1.0 - hs) + REST_TWIST * hs
+                        torso_lean = 0.84 * (1.0 - hs)
+                        rag_roll = -0.48 * (1.0 - hs)
+                        sh_l_z, sh_r_z = -0.14 * (1.0 - hs), 0.14 * (1.0 - hs)
+                        sh_l_y, sh_r_y = -0.04 * (1.0 - hs), -0.06 * (1.0 - hs)
+                        wrist_pitch, wrist_roll = 0.20 * (1.0 - hs), -0.18 * (1.0 - hs)
+                        leg_l_ang, leg_r_ang = 0.96 * (1.0 - hs), -1.10 * (1.0 - hs)
+                        knee_l_ang, knee_r_ang = 0.42 * (1.0 - hs) + 0.22 * hs, 1.36 * (1.0 - hs) + 0.22 * hs
+                        elbow_r_ang = 0.08 * (1.0 - hs) + REST_ELBOW * hs
+                        py_off = 0.36 * (1.0 - hs) + 0.62 * hs
+                    ai_px = float(ai_start_pos[0] + ai_move_dir[0] * step_d)
+                    ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * step_d)
+                elif ai_state == "LIGHT_COMBO_2":
+                    # NEW PRIMARY R1 3-PART COMBO (Hit 2):
+                    # Whips straight off the dirt on her left in a WIDE reverse diagonal-horizontal ring (Left -> Right)
+                    # landing on her right side with REVERSE shoulders & ab side-bend! Branches into LIGHT_COMBO_3 or recovers!
+                    w_end, s_end, h_end = 0.16, 0.46, 0.72
+                    foot_lunge = True
+                    if u_m < w_end:
+                        # Brief heavy strain lifting tip off the dirt on her left!
+                        cu = u_m / w_end
+                        step_d = -0.06 * cu
+                        sword_yaw_ang = 2.25 + 0.12 * cu
+                        sword_swing_ang = 1.64 - 0.16 * cu
+                        sword_roll_ang = 1.12
+                        pelvis_pitch, pelvis_roll = -0.46, 0.44
+                        waist_z_off, waist_x_off = 0.07, -0.06
+                        torso_twist = 1.36 + 0.08 * cu
+                        torso_lean, rag_roll = 0.84 - 0.06 * cu, -0.48
+                        sh_l_z, sh_r_z = -0.14, 0.14
+                        sh_l_y, sh_r_y = -0.04, -0.06
+                        wrist_pitch, wrist_roll = 0.20 - 0.26 * cu, -0.18
+                        leg_l_ang, leg_r_ang = 0.96, -1.10
+                        knee_l_ang, knee_r_ang = 0.42, 1.36
+                        elbow_r_ang = 0.08
+                        py_off = 0.36 + 0.04 * cu
+                        ground_slam_dust = True
+                    elif u_m < s_end:
+                        # EXPLOSIVE REVERSE WIDE RING (Left -> Right) landing on her right side!
+                        sw_u = (u_m - w_end) / (s_end - w_end)
+                        accel = sw_u ** 1.95
+                        lead_u = sw_u ** 1.40
+                        arc_w = np.sin(sw_u * np.pi)
+                        step_d = -0.06 + (1.0 - (1.0 - sw_u) ** 2.6) * 0.78
+                        sword_yaw_ang = 2.37 + (-2.25 - 2.37) * accel  # HUGE 265-deg reverse wide ring!
+                        sword_swing_ang = 1.48 - 0.48 * arc_w + 0.14 * sw_u  # rises off dirt -> whips diagonal down to +1.62!
+                        sword_roll_ang = 1.12 + 0.40 * accel           # +1.52
+                        sword_thrust_z = 0.16 * arc_w                  # pushed far out in a wide ring!
+                        pelvis_pitch = -0.46 + 0.14 * arc_w
+                        pelvis_roll = 0.44 - 0.88 * lead_u             # -0.44 reverse hip whip!
+                        waist_z_off = 0.07
+                        waist_x_off = -0.06 + 0.12 * lead_u            # +0.06
+                        torso_twist = 1.44 + (-1.28 - 1.44) * accel    # -1.28 full reverse twist!
+                        torso_lean = 0.78 - 0.14 * arc_w + 0.04 * sw_u # +0.82
+                        rag_roll = -0.48 + 0.96 * sw_u                 # +0.48 REVERSE ab side-bend!
+                        sh_l_z = -0.14 + 0.29 * accel                  # +0.15 left shoulder forward!
+                        sh_r_z = 0.14 - 0.29 * accel                   # -0.15 right shoulder back!
+                        sh_l_y = -0.04 - 0.01 * accel                  # -0.05
+                        sh_r_y = -0.06 - 0.01 * accel                  # -0.07
+                        wrist_pitch = -0.06 + 0.26 * accel             # +0.20 tip slams right dirt!
+                        wrist_roll = -0.18 + 0.36 * accel              # +0.18
+                        leg_l_ang = 0.96 + (-1.06 - 0.96) * sw_u       # left leg lunges forward (-1.06)!
+                        leg_r_ang = -1.10 + (0.94 - (-1.10)) * sw_u    # right leg braces back (+0.94)!
+                        knee_l_ang = 0.42 + 0.92 * sw_u                # 1.34
+                        knee_r_ang = 1.36 - 0.92 * sw_u                # 0.44
+                        elbow_r_ang = 0.08
+                        py_off = 0.40 + 0.08 * arc_w - 0.04 * sw_u     # 0.36
+                        show_slash = True
+                        if sw_u > 0.55:
                             ground_slam_dust = True
                             cam_shake = max(cam_shake, 0.13)
                     elif u_m < h_end:
                         du_h = (u_m - s_end) / (h_end - s_end)
-                        quiv = np.exp(-du_h * 7.5) * np.sin(du_h * 26.0) * 0.05
-                        lunge_d = 0.70 + (1.0 - np.exp(-du_h * 6.0)) * 0.05
-                        sword_swing_ang = 1.22 + quiv
-                        sword_yaw_ang, sword_roll_ang = 0.0, 0.0
-                        pelvis_pitch, pelvis_roll = -0.50 + quiv * 0.3, -0.14
-                        waist_z_off = 0.07
-                        torso_lean = 0.84 + quiv * 0.5
-                        torso_twist, rag_roll = -0.28, 0.10
-                        sh_l_z, sh_r_z = 0.08, 0.10
-                        sh_l_y, sh_r_y = -0.035, -0.04
-                        wrist_pitch = 0.22 + quiv * 0.8
-                        leg_l_ang, leg_r_ang = 0.98, -1.16
-                        knee_l_ang, knee_r_ang = 0.44, 1.33
-                        elbow_r_ang = 0.10
-                        py_off = 0.38
+                        quiv = np.exp(-du_h * 7.0) * np.sin(du_h * 24.0) * 0.055
+                        step_d = 0.72 + (1.0 - np.exp(-du_h * 6.0)) * 0.05
+                        sword_yaw_ang = -2.25 - quiv
+                        sword_swing_ang = 1.62 + quiv * 0.5
+                        sword_roll_ang = 1.52
+                        pelvis_pitch, pelvis_roll = -0.46, -0.44
+                        waist_z_off, waist_x_off = 0.07, 0.06
+                        torso_twist = -1.28 - quiv * 0.5
+                        torso_lean, rag_roll = 0.82, 0.48
+                        sh_l_z, sh_r_z = 0.15, -0.15
+                        sh_l_y, sh_r_y = -0.05, -0.07
+                        wrist_pitch, wrist_roll = 0.20 + quiv, 0.18
+                        leg_l_ang, leg_r_ang = -1.06, 0.94
+                        knee_l_ang, knee_r_ang = 1.34, 0.44
+                        elbow_r_ang = 0.08
+                        py_off = 0.36
                         if du_h < 0.22:
                             ground_slam_dust = True
+                        if (u_m + dt_p / max(0.01, ai_dur)) >= h_end and should_chain_combo("LIGHT_COMBO_3"):
+                            ai_px = float(ai_start_pos[0] + ai_move_dir[0] * step_d)
+                            ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * step_d)
+                            start_ai_move("LIGHT_COMBO_3")
+                            if MOVESET_DEMO:
+                                demo_label = "2H R1 COMBO (HIT 3)"
+                            step_d = 0.0
                     else:
                         ru = (u_m - h_end) / (1.0 - h_end)
                         hs = ru * ru * (3.0 - 2.0 * ru)
                         settle = np.sin(max(0.0, (ru - 0.75) / 0.25) * np.pi) * 0.08 if ru > 0.75 else 0.0
-                        lunge_d = 0.75 * (1.0 - hs * 0.22)
-                        sword_swing_ang = 1.22 * (1.0 - hs) + (REST_SWING - settle) * hs
-                        sword_yaw_ang = REST_YAW * hs
-                        sword_roll_ang = REST_ROLL * hs
-                        pelvis_pitch, pelvis_roll = -0.50 * (1.0 - hs), -0.14 * (1.0 - hs)
-                        waist_z_off = 0.07 * (1.0 - hs)
-                        torso_lean = 0.84 * (1.0 - hs)
-                        torso_twist = -0.28 * (1.0 - hs) + REST_TWIST * hs
-                        rag_roll = 0.10 * (1.0 - hs)
-                        sh_l_z, sh_r_z = 0.08 * (1.0 - hs), 0.10 * (1.0 - hs)
-                        sh_l_y, sh_r_y = -0.035 * (1.0 - hs), -0.04 * (1.0 - hs)
-                        wrist_pitch = 0.22 * (1.0 - hs)
-                        leg_l_ang, leg_r_ang = 0.98 * (1.0 - hs), -1.16 * (1.0 - hs)
-                        knee_l_ang, knee_r_ang = 0.44 * (1.0 - hs) + 0.22 * hs, 1.33 * (1.0 - hs) + 0.22 * hs
-                        elbow_r_ang = 0.10 * (1.0 - hs) + REST_ELBOW * hs
-                        py_off = 0.38 * (1.0 - hs) + 0.62 * hs
-                    ai_px = float(ai_start_pos[0] + ai_move_dir[0] * lunge_d)
-                    ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * lunge_d)
-                elif ai_state == "LIGHT_HORIZONTAL":
-                    # Dark Souls 1 2H Light Sweeping Cleave: right-hip coil -> hip-led lateral spiral whip!
-                    w_end, s_end, h_end = 0.34, 0.54, 0.78
+                        step_d = 0.77 * (1.0 - hs * 0.18)
+                        sword_yaw_ang = -2.25 * (1.0 - hs) + REST_YAW * hs
+                        sword_swing_ang = 1.62 * (1.0 - hs) + (REST_SWING - settle) * hs
+                        sword_roll_ang = 1.52 * (1.0 - hs) + REST_ROLL * hs
+                        pelvis_pitch, pelvis_roll = -0.46 * (1.0 - hs), -0.44 * (1.0 - hs)
+                        waist_z_off, waist_x_off = 0.07 * (1.0 - hs), 0.06 * (1.0 - hs)
+                        torso_twist = -1.28 * (1.0 - hs) + REST_TWIST * hs
+                        torso_lean = 0.82 * (1.0 - hs)
+                        rag_roll = 0.48 * (1.0 - hs)
+                        sh_l_z, sh_r_z = 0.15 * (1.0 - hs), -0.15 * (1.0 - hs)
+                        sh_l_y, sh_r_y = -0.05 * (1.0 - hs), -0.07 * (1.0 - hs)
+                        wrist_pitch, wrist_roll = 0.20 * (1.0 - hs), 0.18 * (1.0 - hs)
+                        leg_l_ang, leg_r_ang = -1.06 * (1.0 - hs), 0.94 * (1.0 - hs)
+                        knee_l_ang, knee_r_ang = 1.34 * (1.0 - hs) + 0.22 * hs, 0.44 * (1.0 - hs) + 0.22 * hs
+                        elbow_r_ang = 0.08 * (1.0 - hs) + REST_ELBOW * hs
+                        py_off = 0.36 * (1.0 - hs) + 0.62 * hs
+                    ai_px = float(ai_start_pos[0] + ai_move_dir[0] * step_d)
+                    ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * step_d)
+                elif ai_state == "LIGHT_COMBO_3":
+                    # NEW PRIMARY R1 3-PART COMBO (Hit 3 Finisher):
+                    # Whips straight off the dirt on her right in a final punishing WIDE diagonal-horizontal ring (Right -> Left) -> Shoulder Heave!
+                    w_end, s_end, h_end = 0.16, 0.45, 0.72
                     foot_lunge = True
-                    yaw_coil, yaw_end = -2.10, 2.20
                     if u_m < w_end:
-                        cu = (u_m / w_end) ** 1.65
-                        step_d = -0.10 * cu
-                        sword_yaw_ang = REST_YAW + (yaw_coil - REST_YAW) * cu
-                        sword_swing_ang = REST_SWING + (0.76 - REST_SWING) * cu
-                        sword_roll_ang = REST_ROLL + (1.48 - REST_ROLL) * cu
-                        pelvis_pitch, pelvis_roll = -0.28 * cu, -0.28 * cu
-                        waist_z_off, waist_x_off = 0.045 * cu, 0.045 * cu
-                        torso_twist = REST_TWIST + (-1.16 - REST_TWIST) * cu
-                        torso_lean = 0.44 * cu
-                        rag_roll = 0.30 * cu
-                        sh_l_z, sh_r_z = 0.09 * cu, -0.12 * cu
-                        sh_l_y, sh_r_y = -0.015 * cu, 0.02 * cu
-                        wrist_pitch, wrist_roll = -0.22 * cu, 0.16 * cu
-                        leg_l_ang, leg_r_ang = 0.52 * cu, -0.50 * cu
-                        knee_l_ang, knee_r_ang = 0.22 + 0.42 * cu, 0.22 + 0.68 * cu
-                        elbow_r_ang = REST_ELBOW + 0.18 * cu
-                        py_off = 0.62 - 0.14 * cu
+                        cu = u_m / w_end
+                        step_d = -0.06 * cu
+                        sword_yaw_ang = -2.25 - 0.12 * cu
+                        sword_swing_ang = 1.62 - 0.18 * cu
+                        sword_roll_ang = 1.52
+                        pelvis_pitch, pelvis_roll = -0.46, -0.44
+                        waist_z_off, waist_x_off = 0.07, 0.06
+                        torso_twist = -1.28 - 0.08 * cu
+                        torso_lean, rag_roll = 0.82 - 0.06 * cu, 0.48
+                        sh_l_z, sh_r_z = 0.15, -0.15
+                        sh_l_y, sh_r_y = -0.05, -0.07
+                        wrist_pitch, wrist_roll = 0.20 - 0.28 * cu, 0.18
+                        leg_l_ang, leg_r_ang = -1.06, 0.94
+                        knee_l_ang, knee_r_ang = 1.34, 0.44
+                        elbow_r_ang = 0.08
+                        py_off = 0.36 + 0.04 * cu
+                        ground_slam_dust = True
                     elif u_m < s_end:
                         sw_u = (u_m - w_end) / (s_end - w_end)
-                        accel = sw_u ** 2.10
-                        lead_u = sw_u ** 1.45                   # hips fire a split-second AHEAD of chest!
-                        step_d = -0.10 + (1.0 - (1.0 - sw_u) ** 2.6) * 0.78
-                        sword_yaw_ang = yaw_coil + accel * (yaw_end - yaw_coil)
-                        sword_swing_ang = 0.76 + sw_u * 0.86
-                        sword_roll_ang = 1.48 - sw_u * 0.36
-                        pelvis_pitch = -0.28 - 0.16 * accel     # -0.44
-                        pelvis_roll = -0.28 + 0.68 * lead_u     # +0.40 hip-led lateral whip!
-                        waist_z_off = 0.045 + 0.025 * accel     # +0.07
-                        waist_x_off = 0.045 - 0.105 * lead_u    # -0.06
-                        torso_twist = -1.16 + accel * 2.48
-                        torso_lean = 0.44 + sw_u * 0.38
-                        rag_roll = 0.30 - sw_u * 0.64
-                        sh_l_z = 0.09 - 0.20 * accel            # left shoulder snaps back (-0.11)
-                        sh_r_z = -0.12 + 0.23 * accel           # right shoulder drives forward (+0.11)
-                        sh_l_y = -0.015 - 0.005 * accel
-                        sh_r_y = 0.02 - 0.05 * accel            # -0.03
-                        wrist_pitch = -0.22 + 0.40 * accel      # +0.18 whip follow-through
-                        wrist_roll = 0.16 - 0.34 * accel        # -0.18
-                        leg_l_ang, leg_r_ang = 0.52 + sw_u * 0.42, -0.50 - sw_u * 0.56
-                        knee_l_ang, knee_r_ang = 0.64 - sw_u * 0.22, 0.90 + sw_u * 0.44
-                        elbow_r_ang = 0.96 - accel * 0.84
-                        py_off = 0.48 - sw_u * 0.08
+                        accel = sw_u ** 2.00
+                        lead_u = sw_u ** 1.40
+                        arc_w = np.sin(sw_u * np.pi)
+                        step_d = -0.06 + (1.0 - (1.0 - sw_u) ** 2.6) * 0.92
+                        sword_yaw_ang = -2.37 + (2.30 - (-2.37)) * accel  # HUGE punishing finisher ring!
+                        sword_swing_ang = 1.44 - 0.46 * arc_w + 0.22 * sw_u  # +1.66 tip slams dirt!
+                        sword_roll_ang = 1.52 - 0.40 * accel              # +1.12
+                        sword_thrust_z = 0.18 * arc_w                     # maximum outer ring!
+                        pelvis_pitch = -0.46 + 0.14 * arc_w - 0.04 * accel
+                        pelvis_roll = -0.44 + 0.92 * lead_u               # +0.48
+                        waist_z_off = 0.075
+                        waist_x_off = 0.06 - 0.13 * lead_u                # -0.07
+                        torso_twist = -1.36 + (1.42 - (-1.36)) * accel    # +1.42
+                        torso_lean = 0.76 - 0.14 * arc_w + 0.12 * sw_u    # +0.88
+                        rag_roll = 0.48 - 1.00 * sw_u                     # -0.52 deep finishing side-bend!
+                        sh_l_z = 0.15 - 0.30 * accel                      # -0.15
+                        sh_r_z = -0.15 + 0.30 * accel                     # +0.15
+                        sh_l_y = -0.05 + 0.01 * accel                     # -0.04
+                        sh_r_y = -0.07 + 0.01 * accel                     # -0.06
+                        wrist_pitch = -0.08 + 0.30 * accel                # +0.22
+                        wrist_roll = 0.18 - 0.36 * accel                  # -0.18
+                        leg_l_ang = -1.06 + (1.00 - (-1.06)) * sw_u
+                        leg_r_ang = 0.94 + (-1.16 - 0.94) * sw_u
+                        knee_l_ang = 1.34 - 0.92 * sw_u                   # 0.42
+                        knee_r_ang = 0.44 + 0.96 * sw_u                   # 1.40
+                        elbow_r_ang = 0.08
+                        py_off = 0.40 + 0.08 * arc_w - 0.06 * sw_u        # 0.34
                         show_slash = True
                         if sw_u > 0.52:
                             ground_slam_dust = True
-                            cam_shake = max(cam_shake, 0.11)
+                            cam_shake = max(cam_shake, 0.18)
                     elif u_m < h_end:
                         du_h = (u_m - s_end) / (h_end - s_end)
                         quiv = np.exp(-du_h * 7.0) * np.sin(du_h * 24.0) * 0.06
-                        step_d = 0.68 + (1.0 - np.exp(-du_h * 6.0)) * 0.05
-                        sword_yaw_ang = yaw_end + quiv
-                        sword_swing_ang = 1.62 + quiv * 0.5
+                        step_d = 0.86 + (1.0 - np.exp(-du_h * 6.0)) * 0.05
+                        sword_yaw_ang = 2.30 + quiv
+                        sword_swing_ang = 1.66 + quiv * 0.5
                         sword_roll_ang = 1.12
-                        pelvis_pitch, pelvis_roll = -0.44, 0.40
-                        waist_z_off, waist_x_off = 0.07, -0.06
-                        torso_twist = 1.32 + quiv * 0.5
-                        torso_lean, rag_roll = 0.82, -0.34
-                        sh_l_z, sh_r_z = -0.11, 0.11
-                        sh_l_y, sh_r_y = -0.02, -0.03
-                        wrist_pitch, wrist_roll = 0.18 + quiv, -0.18
-                        leg_l_ang, leg_r_ang = 0.94, -1.06
-                        knee_l_ang, knee_r_ang = 0.42, 1.34
-                        elbow_r_ang = 0.12
-                        py_off = 0.40
-                        if du_h < 0.20:
+                        pelvis_pitch, pelvis_roll = -0.50, 0.48
+                        waist_z_off, waist_x_off = 0.075, -0.07
+                        torso_twist = 1.42 + quiv * 0.5
+                        torso_lean, rag_roll = 0.88, -0.52
+                        sh_l_z, sh_r_z = -0.15, 0.15
+                        sh_l_y, sh_r_y = -0.04, -0.06
+                        wrist_pitch, wrist_roll = 0.22 + quiv, -0.18
+                        leg_l_ang, leg_r_ang = 1.00, -1.16
+                        knee_l_ang, knee_r_ang = 0.42, 1.40
+                        elbow_r_ang = 0.08
+                        py_off = 0.34
+                        if du_h < 0.25:
                             ground_slam_dust = True
                     else:
                         ru = (u_m - h_end) / (1.0 - h_end)
                         hs = ru * ru * (3.0 - 2.0 * ru)
                         settle = np.sin(max(0.0, (ru - 0.75) / 0.25) * np.pi) * 0.08 if ru > 0.75 else 0.0
-                        step_d = 0.73 * (1.0 - hs * 0.20)
-                        sword_yaw_ang = yaw_end * (1.0 - hs) + REST_YAW * hs
-                        sword_swing_ang = 1.62 * (1.0 - hs) + (REST_SWING - settle) * hs
+                        step_d = 0.91 * (1.0 - hs * 0.18)
+                        sword_yaw_ang = 2.30 * (1.0 - hs) + REST_YAW * hs
+                        sword_swing_ang = 1.66 * (1.0 - hs) + (REST_SWING - settle) * hs
                         sword_roll_ang = 1.12 * (1.0 - hs) + REST_ROLL * hs
-                        pelvis_pitch, pelvis_roll = -0.44 * (1.0 - hs), 0.40 * (1.0 - hs)
-                        waist_z_off, waist_x_off = 0.07 * (1.0 - hs), -0.06 * (1.0 - hs)
-                        torso_twist = 1.32 * (1.0 - hs) + REST_TWIST * hs
-                        torso_lean = 0.82 * (1.0 - hs)
-                        rag_roll = -0.34 * (1.0 - hs)
-                        sh_l_z, sh_r_z = -0.11 * (1.0 - hs), 0.11 * (1.0 - hs)
-                        sh_l_y, sh_r_y = -0.02 * (1.0 - hs), -0.03 * (1.0 - hs)
-                        wrist_pitch, wrist_roll = 0.18 * (1.0 - hs), -0.18 * (1.0 - hs)
-                        leg_l_ang, leg_r_ang = 0.94 * (1.0 - hs), -1.06 * (1.0 - hs)
-                        knee_l_ang, knee_r_ang = 0.42 * (1.0 - hs) + 0.22 * hs, 1.34 * (1.0 - hs) + 0.22 * hs
-                        elbow_r_ang = 0.12 * (1.0 - hs) + REST_ELBOW * hs
-                        py_off = 0.40 * (1.0 - hs) + 0.62 * hs
+                        pelvis_pitch, pelvis_roll = -0.50 * (1.0 - hs), 0.48 * (1.0 - hs)
+                        waist_z_off, waist_x_off = 0.075 * (1.0 - hs), -0.07 * (1.0 - hs)
+                        torso_twist = 1.42 * (1.0 - hs) + REST_TWIST * hs
+                        torso_lean = 0.88 * (1.0 - hs)
+                        rag_roll = -0.52 * (1.0 - hs)
+                        sh_l_z, sh_r_z = -0.15 * (1.0 - hs), 0.15 * (1.0 - hs)
+                        sh_l_y, sh_r_y = -0.04 * (1.0 - hs), -0.06 * (1.0 - hs)
+                        wrist_pitch, wrist_roll = 0.22 * (1.0 - hs), -0.18 * (1.0 - hs)
+                        leg_l_ang, leg_r_ang = 1.00 * (1.0 - hs), -1.16 * (1.0 - hs)
+                        knee_l_ang, knee_r_ang = 0.42 * (1.0 - hs) + 0.22 * hs, 1.40 * (1.0 - hs) + 0.22 * hs
+                        elbow_r_ang = 0.08 * (1.0 - hs) + REST_ELBOW * hs
+                        py_off = 0.34 * (1.0 - hs) + 0.62 * hs
                     ai_px = float(ai_start_pos[0] + ai_move_dir[0] * step_d)
                     ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * step_d)
                 elif ai_state == "RUNNING_ATTACK":
@@ -3826,7 +4177,7 @@ def main():
 
                 # Hit detection during active slash (Weapon Damage + Poise System!)
                 if show_slash and not ai_hit_done:
-                    is_hvy_atk = ai_state in ("HEAVY_VERTICAL", "HEAVY_HORIZONTAL", "ROLL_TO_SLASH")
+                    is_hvy_atk = ai_state in HEAVY_ATTACK_STATES
                     atk_dmg = equipped_weapon["heavy_dmg"] if is_hvy_atk else equipped_weapon["light_dmg"]
                     atk_poise = equipped_weapon["heavy_poise_dmg"] if is_hvy_atk else equipped_weapon["light_poise_dmg"]
                     atk_reach = equipped_weapon["poke_reach"] if ai_state == "ROLL_TO_SLASH" else (equipped_weapon["reach"] + (0.25 if ai_state in ("HEAVY_VERTICAL", "HEAVY_HORIZONTAL", "RUNNING_ATTACK") else 0.0))
@@ -3855,7 +4206,7 @@ def main():
                                 ck["knock_vx"], ck["knock_vz"] = (kx / kd) * 2.6, (kz / kd) * 2.6
                             break
                 if show_slash and not ai_hit_done:
-                    is_hvy_atk = ai_state in ("HEAVY_VERTICAL", "HEAVY_HORIZONTAL", "ROLL_TO_SLASH")
+                    is_hvy_atk = ai_state in HEAVY_ATTACK_STATES
                     atk_dmg = equipped_weapon["heavy_dmg"] if is_hvy_atk else equipped_weapon["light_dmg"]
                     atk_poise = equipped_weapon["heavy_poise_dmg"] if is_hvy_atk else equipped_weapon["light_poise_dmg"]
                     atk_reach = equipped_weapon["poke_reach"] if ai_state == "ROLL_TO_SLASH" else (equipped_weapon["reach"] + (0.25 if ai_state in ("HEAVY_VERTICAL", "HEAVY_HORIZONTAL", "RUNNING_ATTACK") else 0.0))
@@ -3884,7 +4235,7 @@ def main():
                                 bp["knock_vx"], bp["knock_vz"] = (kx / kd) * 4.5, (kz / kd) * 4.5
                             break
                 if show_slash and not ai_hit_done:
-                    is_hvy_atk = ai_state in ("HEAVY_VERTICAL", "HEAVY_HORIZONTAL", "ROLL_TO_SLASH")
+                    is_hvy_atk = ai_state in HEAVY_ATTACK_STATES
                     atk_dmg = equipped_weapon["heavy_dmg"] if is_hvy_atk else equipped_weapon["light_dmg"]
                     atk_poise = equipped_weapon["heavy_poise_dmg"] if is_hvy_atk else equipped_weapon["light_poise_dmg"]
                     atk_reach = equipped_weapon["poke_reach"] if ai_state == "ROLL_TO_SLASH" else (equipped_weapon["reach"] + (0.25 if ai_state in ("HEAVY_VERTICAL", "HEAVY_HORIZONTAL", "RUNNING_ATTACK") else 0.0))
@@ -3910,7 +4261,7 @@ def main():
                                 s["dur"] = 0.50
                             break
                 if show_slash and not ai_hit_done:
-                    is_hvy_atk = ai_state in ("HEAVY_VERTICAL", "HEAVY_HORIZONTAL", "ROLL_TO_SLASH")
+                    is_hvy_atk = ai_state in HEAVY_ATTACK_STATES
                     atk_dmg = equipped_weapon["heavy_dmg"] if is_hvy_atk else equipped_weapon["light_dmg"]
                     atk_poise = equipped_weapon["heavy_poise_dmg"] if is_hvy_atk else equipped_weapon["light_poise_dmg"]
                     atk_reach = equipped_weapon["poke_reach"] if ai_state == "ROLL_TO_SLASH" else (equipped_weapon["reach"] + (0.25 if ai_state in ("HEAVY_VERTICAL", "HEAVY_HORIZONTAL", "RUNNING_ATTACK") else 0.0))
@@ -3944,7 +4295,7 @@ def main():
 
                 # Transition to next AI move when current move completes
                 if ai_timer >= ai_dur:
-                    was_atk = ai_state in ("LIGHT_VERTICAL", "HEAVY_VERTICAL", "LIGHT_HORIZONTAL", "HEAVY_HORIZONTAL", "BACKSTEP_ATTACK", "ROLL_TO_SLASH", "RUNNING_ATTACK")
+                    was_atk = ai_state in ALL_ATTACK_STATES
                     if was_atk:
                         atk_cd = 0.35
                     if move_idx < len(scripted_opening):
