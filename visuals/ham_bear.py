@@ -480,35 +480,34 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.27, 0.40, -1.65),  # Gravity drop into hand contact
             (0.34, 0.28,  0.0),   # SPRING COMPRESSION bottom!
             (0.46, 1.13,  0.0),   # SINGLE SMOOTH PARABOLIC APEX!
-            (0.58, 1.06, -1.80),  # Hips tuck & lead downward cleanly (hand_r flush, head clear!)
+            (0.58, 1.08, -1.80),  # Hips tuck & fold deeply over planted hand_r (hand_r dead-flush, head clear!)
             (0.70, 0.54, -1.80),  # Foot_r catches ground first while hand_r is still planted!
             (0.83, 0.40,  0.0),   # VOLDO EXTREME BACK-BEND FOLD bottom
             (0.93, 0.45,  0.40),  # Creepy Voldo hip-thrust slither rise!
             (1.00, 0.47,  0.0),
         ])
-        # HIPS LEAD THE DESCENT: pelvis rolls over earlier (-2.42 -> -3.28 -> -4.25) pulling his feet closer to the dirt
-        # like a flexible gymnast, while spine lags slightly in a slithering S-curve!
         pelvis_pitch = heval(u, [
             (0.00, ARCH_PELVIS,          0.0),
             (0.13,  0.58,               -0.2),  # Hips thrust forward as upper back gives out
             (0.27, -0.52,               -6.6),  # Rapidly accelerating backward fall
             (0.34, -0.82,               -1.8),  # Spring compression
-            (0.46, -2.42,               -1.2),  # Smooth pendulum apex
-            (0.58, -3.26,               -7.8),  # HIPS LEAD OVER & TUCK DOWNWARD FIRST!
-            (0.70, -4.18,               -8.8),  # Foot_r planted -> leg_l whipping over like a wheel spoke!
+            (0.46, -2.42,               -1.4),  # Smooth pendulum apex
+            (0.58, -3.95,               -8.0),  # DEEP HIP TUCK: pelvis rolls way over pulling split legs close to dirt!
+            (0.70, -4.55,               -6.5),  # Hips tucked low as first wheel-spoke foot catches!
             (0.83,  0.76 - TWO_PI,      -2.0),  # VOLDO FOLD: hips thrust WAY forward (+0.76) with feet planted!
             (0.93,  0.62 - TWO_PI,       1.2),  # Undulating Voldo rise
             (1.00, ARCH_PELVIS - TWO_PI, 0.0),
         ])
-        # Spine lags behind the leading hips in a flexible, slithering gymnast wave -> deep Voldo fold!
+        # TRUE HIP-TUCK WAIST FOLD (+0.85 crunch toward thighs at u=0.58 keeps chest inverted over hand_r while hips fold over!)
+        # then whips smoothly into the deep -2.36 Voldo back-bend fold on landing!
         torso_lean = heval(u, [
             (0.00, ARCH_LEAN,  0.0),
             (0.13, -1.66,     -2.0),   # Back collapsing deeper as muscles give out!
             (0.22, -1.76,      0.0),   # MAX limp back-bend collapse
             (0.34, -1.04,      4.2),   # Spring compression
-            (0.46, -0.56,     -0.6),   # Smooth vertical apex
-            (0.58, -0.68,     -2.2),   # Torso stays supple while hips lead & tuck over!
-            (0.71, -1.38,     -5.6),   # Whipping through into deep back-bend as second foot lands!
+            (0.46, -0.56,      2.5),   # Smooth vertical apex -> starts tucking waist toward legs!
+            (0.58,  0.85,      0.0),   # DEEP TUCKED HIP FOLD (pelvis -3.95 + torso +0.85 = chest stays inverted over hand_r!)
+            (0.70, -0.55,     -12.0),  # Unfurling out of the hip tuck as foot_r catches!
             (0.83, -2.36,      0.0),   # ULTRA-FLEXIBLE VOLDO FOLD (head hanging down behind knees/heels!)
             (0.93, -1.85,      3.2),   # Slowly un-folding in a creepy back-bendy Voldo stand-up!
             (1.00, ARCH_LEAN,  0.0),
@@ -526,19 +525,19 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.13, -0.24, 0.0),
             (0.27, -0.38, 0.0),
             (0.46, -0.24, -0.4),
-            (0.62, -0.36, 0.0),  # Subtle slithering gymnast twist as wheel-spoke legs open!
+            (0.62, -0.38, 0.0),
             (0.74, -0.16, 0.0),
-            (0.85,  0.28, 0.0),  # Eerie Voldo shoulder-twist ripple as he rises out of the fold!
+            (0.85,  0.28, 0.0),
             (0.94, -0.18, 0.0),
             (1.00,  0.00, 0.0),
         ])
         pelvis_roll = heval(u, [
             (0.00,  0.00, 0.0),
             (0.34,  0.24, 0.0),
-            (0.46,  0.58, 0.0),   # Non-kicking hip dropped at apex
-            (0.59,  0.42, -1.8),  # Supple hip-sway leading the wheel-spoke descent!
+            (0.46,  0.58, 0.0),
+            (0.59,  0.44, -1.8),
             (0.72,  0.14, -1.0),
-            (0.85, -0.20, 0.0),   # Subtle Voldo hip-sway rising out of fold!
+            (0.85, -0.20, 0.0),
             (0.94,  0.12, 0.0),
             (1.00,  0.00, 0.0),
         ])
@@ -546,23 +545,23 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.00,  0.00, 0.0),
             (0.27, -0.26, 0.0),
             (0.34, -0.34, 0.0),
-            (0.46, -0.26, -0.4),
-            (0.62, -0.38, 0.0),   # Flexible slithering side-bend through descent
+            (0.46, -0.26, -0.5),
+            (0.62, -0.48, 0.0),   # Deeper flexible side-curve with hip tuck
             (0.74, -0.14, 0.0),
-            (0.85,  0.32, 0.0),   # Voldo side-bend undulation while rising out of the back-bend fold!
+            (0.85,  0.32, 0.0),
             (0.94, -0.18, 0.0),
             (1.00,  0.00, 0.0),
         ])
-        # Support arm (arm_r): stays planted on dirt through the hip-led wheel-spoke descent until foot_r catches!
+        # Support arm (arm_r): stays planted solidly on dirt while hips tuck deeply over chest!
         r_sw = heval(u, [
             (0.00, ARCH_SWING,          0.0),
             (0.13, 2.38,                1.8),
             (0.27, 2.95,                0.8),
             (0.34, 2.92,                0.6),
-            (0.46, 3.68,                1.2),   # Vertical apex pillar
-            (0.58, 4.95,                11.5),  # Pivoting smoothly as hips lead over!
-            (0.70, 6.95,                9.5),   # Still grounded as foot_r touches down first!
-            (0.83, 2.55 + TWO_PI,       0.0),   # Hanging limp behind his heels in Voldo fold!
+            (0.46, 3.68,                0.8),
+            (0.58, 4.10,                5.5),   # Chest stays inverted (-3.10), so hand_r stays dead-flush on dirt!
+            (0.70, 6.75,                11.0),
+            (0.83, 2.55 + TWO_PI,       0.0),
             (1.00, ARCH_SWING + TWO_PI, 0.0),
         ])
         r_elb = heval(u, [
