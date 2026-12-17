@@ -5166,10 +5166,11 @@ def main():
                             "vel": np.array([float(rng.uniform(-2.0, 2.0)), float(rng.uniform(0.6, 1.6)), float(rng.uniform(-2.0, 2.0))], dtype=np.float32),
                             "age": 0.0, "life": 0.55,
                         })
-            elif b_state == "CRAB_KICK" and ((0.30 < b_u < 0.37) or (0.75 < b_u < 0.81)):
-                if 0.30 < b_u < 0.37:
+            elif b_state == "CRAB_KICK" and ((0.29 < b_u < 0.36) or (0.65 < b_u < 0.71) or (0.78 < b_u < 0.85)):
+                if 0.29 < b_u < 0.36:
                     cam_shake = max(cam_shake, 0.14)
-                _hp = socket_world_pos(bj, "hand_r")
+                _dk = "hand_r" if b_u < 0.72 else "foot_r"
+                _hp = socket_world_pos(bj, _dk)
                 for _ in range(2):
                     dust_puffs.append({
                         "pos": np.array([_hp[0] + float(rng.uniform(-0.18, 0.18)), terrain_h(_hp[0], _hp[2]) + 0.10, _hp[2] + float(rng.uniform(-0.18, 0.18))], dtype=np.float32),
