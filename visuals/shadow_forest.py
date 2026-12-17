@@ -4468,7 +4468,8 @@ def main():
             bear_y = terrain_h(bear_x, bear_z) + b_py_off * HAM_BEAR_RIG.height_scale
             px, py, pz = bear_x, bear_y, bear_z  # Keep chunk loader centered on Ham-Bear!
             navi_pos = (bear_x, bear_y - 50.0, bear_z)  # Hide Navi offscreen during Ham-Bear solo showcase
-            des_eye = np.array([bear_x + np.sin(b_ang) * 4.4, bear_y + 1.55, bear_z - np.cos(b_ang) * 4.4], dtype=np.float32)
+            b_dist = 5.0 if b_state == "CRAB_KICK" else 4.4
+            des_eye = np.array([bear_x + np.sin(b_ang) * b_dist, bear_y + 1.55, bear_z - np.cos(b_ang) * b_dist], dtype=np.float32)
             des_tgt = np.array([bear_x, bear_y + 0.58, bear_z], dtype=np.float32)
 
         # Smooth camera interpolation
@@ -5165,9 +5166,9 @@ def main():
                             "vel": np.array([float(rng.uniform(-2.0, 2.0)), float(rng.uniform(0.6, 1.6)), float(rng.uniform(-2.0, 2.0))], dtype=np.float32),
                             "age": 0.0, "life": 0.55,
                         })
-            elif b_state == "CRAB_KICK" and ((0.35 < b_u < 0.41) or (0.71 < b_u < 0.77)):
-                if 0.35 < b_u < 0.41:
-                    cam_shake = max(cam_shake, 0.12)
+            elif b_state == "CRAB_KICK" and ((0.30 < b_u < 0.37) or (0.75 < b_u < 0.81)):
+                if 0.30 < b_u < 0.37:
+                    cam_shake = max(cam_shake, 0.14)
                 _hp = socket_world_pos(bj, "hand_r")
                 for _ in range(2):
                     dust_puffs.append({
