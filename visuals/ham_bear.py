@@ -574,11 +574,12 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
         draw_fn(meshes["foot_paw"], joints[f"foot_{k}"] @ mat4_translate(0.0, 0.03, 0.07), emissive=emissive)
 
     # 5b. RAW UNCOOKED TURKEY MAUL slid right over Ham-Bear's LEFT fist (joints["hand_l"])!
-    tk_m = joints["hand_l"] @ mat4_translate(0.0, 0.04, 0.02)
+    # Flipped 180 deg around Y so drumsticks stick out BEHIND him when his arm hangs at his side, and scaled slightly smaller (0.80x).
+    tk_m = joints["hand_l"] @ mat4_translate(0.0, 0.06, -0.01) @ mat4_rot_y(float(np.pi)) @ mat4_scale(0.80, 0.80, 0.80)
     draw_fn(meshes["turkey_body"], tk_m, emissive=emissive + 0.06)
     draw_fn(meshes["turkey_cavity_rim"], tk_m, emissive=emissive + 0.06)
     draw_fn(meshes["turkey_tail"], tk_m @ mat4_translate(0.0, 0.04, -0.14) @ mat4_rot_x(-0.9), emissive=emissive + 0.05)
-    # Two BIG, super distinctive drumsticks jutting outward & forward with ivory bone ends!
+    # Two distinctive drumsticks jutting outward & backward with ivory bone ends!
     for s_leg in (-1.0, 1.0):
         dm_m = (
             tk_m
