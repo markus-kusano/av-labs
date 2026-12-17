@@ -30,26 +30,26 @@ from rig import (
 # ---------------------------------------------------------------------------
 
 HAM_BEAR_RIG = RigSpec(
-    shoulder_x=0.36,
-    shoulder_y=0.77,
+    shoulder_x=0.31,
+    shoulder_y=0.79,
     upper_arm_len=0.34,
     forearm_len=0.33,
     ik_l1=0.35,
     ik_l2=0.34,
-    hip_x=0.185,
+    hip_x=0.14,
     hip_y=0.04,
-    thigh_len=0.33,
-    shin_len=0.34,
-    waist_y=0.44,
-    neck_y=0.96,
+    thigh_len=0.34,
+    shin_len=0.35,
+    waist_y=0.45,
+    neck_y=0.97,
     height_scale=1.22,
     hand_offset_y=-0.31,
     hand_offset_z=0.04,
     grip_offset_y=-0.30,
     grip_offset_z=0.04,
     weapon_base_pitch=0.0,
-    belly_pos=(0.0, 0.36, 0.36),
-    back_pos=(0.0, 0.72, -0.26),
+    belly_pos=(0.0, 0.46, 0.22),
+    back_pos=(0.0, 0.74, -0.20),
 )
 
 
@@ -86,7 +86,7 @@ def _sh_twitch(t: float, slot_dur: float = 0.24, prob: float = 0.48, seed: int =
 
 
 # ---------------------------------------------------------------------------
-# Procedural Low-Poly N64 Meshes (Fatter Eggplant Pastel Gray & Rosy Pink Bear)
+# Procedural Low-Poly N64 Meshes (Skinnier Decrepit ReDead Pastel Gray & Pink Bear)
 # ---------------------------------------------------------------------------
 
 def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> dict:
@@ -94,7 +94,7 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
     fur_light = (0.78, 0.76, 0.82)    # Pastel light gray with subtle lilac-pink warmth
     fur_mid   = (0.66, 0.63, 0.70)    # Muscular shadow gray
     fur_dark  = (0.50, 0.47, 0.55)    # Deep cool gray paws/joints
-    pink_soft = (0.96, 0.68, 0.78)    # Cute rosy-pink eggplant belly / inner ears / snout blush
+    pink_soft = (0.96, 0.68, 0.78)    # Cute rosy-pink belly remnant / inner ears / snout blush
     pink_snout = (0.90, 0.76, 0.80)   # Pastel gray-pink Banjo-Kazooie muzzle
     nose_blk  = (0.07, 0.06, 0.09)    # Shiny N64 black nose
     eye_wht   = (0.98, 0.96, 0.98)    # Big googly white sclera
@@ -109,67 +109,63 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
     blood_fresh = (0.68, 0.06, 0.14)  # Wet crimson blood stains & drips
     flesh_torn  = (0.58, 0.14, 0.22)  # Hanging ragged torn flesh tendrils (swamp-tree vines!)
 
-    # SPLIT BODY (Wind Waker ReDead silhouette + eaten-away hollow gut cavity from y=0.28..0.60!):
-    # Upper half: muscular pastel-gray gorilla chest/shoulders ending in a jagged hollowed bottom rim at y=0.58
+    # DECREPIT REDEAD SPLIT BODY (gaunt, lean upper chest + leaner bony pelvis, wide-open spine cavity y=0.28..0.62!):
     torso_upper = upload_mesh(make_lathe([
-        (0.28, 0.59), (0.33, 0.66), (0.32, 0.78), (0.24, 0.91), (0.13, 0.98)
-    ], segs=10, color=fur_light, rx_scale=1.10, rz_scale=0.98))
-    # Jagged bloody inner rim on bottom of upper chest
+        (0.20, 0.62), (0.25, 0.70), (0.26, 0.81), (0.20, 0.92), (0.11, 0.98)
+    ], segs=10, color=fur_light, rx_scale=1.06, rz_scale=0.90))
     chest_gore_rim = upload_mesh(make_lathe([
-        (0.26, 0.56), (0.30, 0.61), (0.24, 0.64)
-    ], segs=9, color=blood_dark, rx_scale=1.08, rz_scale=0.95))
+        (0.19, 0.59), (0.22, 0.63), (0.17, 0.66)
+    ], segs=9, color=blood_dark, rx_scale=1.04, rz_scale=0.88))
 
-    # Lower half: heavy bulbous eggplant pelvis/hips ending in a hollowed eaten-out rim at y=0.30
+    # Leaner decrepit ReDead pelvis (keeps subtle tapered pear shape without blocking arms!)
     torso_lower = upload_mesh(make_lathe([
-        (0.24, 0.00), (0.39, 0.13), (0.42, 0.24), (0.34, 0.30)
-    ], segs=10, color=fur_mid, rx_scale=1.08, rz_scale=1.06))
-    # Bloody hollowed-out bowl rim on top of pelvis
+        (0.16, 0.00), (0.24, 0.13), (0.26, 0.23), (0.21, 0.29)
+    ], segs=10, color=fur_mid, rx_scale=1.02, rz_scale=0.96))
     pelvis_gore_rim = upload_mesh(make_lathe([
-        (0.32, 0.27), (0.36, 0.31), (0.20, 0.25), (0.04, 0.22)
-    ], segs=9, color=blood_dark, rx_scale=1.06, rz_scale=1.04))
-    # Shredded remnant of cute rosy-pink belly patch on lower front pelvis + blood splatter streaks!
-    belly_patch = upload_mesh(make_octa_puff(0.18, pink_soft))
-    blood_stain = upload_mesh(make_octa_puff(0.085, blood_fresh))
-    blood_drip = upload_mesh(make_lathe([(0.028, 0.0), (0.018, -0.09), (0.005, -0.17)], segs=5, color=blood_fresh))
-    tail_puff = upload_mesh(make_octa_puff(0.115, fur_light))
+        (0.20, 0.26), (0.23, 0.30), (0.12, 0.24), (0.03, 0.21)
+    ], segs=9, color=blood_dark, rx_scale=1.00, rz_scale=0.94))
+    belly_patch = upload_mesh(make_octa_puff(0.12, pink_soft))
+    blood_stain = upload_mesh(make_octa_puff(0.062, blood_fresh))
+    blood_drip = upload_mesh(make_lathe([(0.022, 0.0), (0.014, -0.07), (0.004, -0.14)], segs=5, color=blood_fresh))
+    tail_puff = upload_mesh(make_octa_puff(0.095, fur_light))
 
     # Exposed Articulated Bony Spine (vertebrae discs + dorsal bone spikes!)
     spine_vert = upload_mesh(make_lathe([
-        (0.056, -0.045), (0.044, -0.015), (0.058, 0.025), (0.046, 0.052)
+        (0.052, -0.045), (0.040, -0.015), (0.054, 0.025), (0.042, 0.052)
     ], segs=7, color=bone_ivory))
-    spine_spike = upload_mesh(make_lathe([(0.026, 0.0), (0.014, 0.05), (0.004, 0.09)], segs=4, color=bone_shade))
+    spine_spike = upload_mesh(make_lathe([(0.024, 0.0), (0.013, 0.05), (0.004, 0.085)], segs=4, color=bone_shade))
     # Raw Bony Ribs (curved 2-segment arches + jagged broken tips!)
-    rib_back = upload_mesh(make_lathe([(0.026, 0.0), (0.022, 0.15), (0.017, 0.24)], segs=5, color=bone_ivory))
-    rib_front = upload_mesh(make_lathe([(0.019, 0.0), (0.014, 0.12), (0.005, 0.19)], segs=5, color=bone_shade))
-    # Hanging Torn Flesh Tendrils (swamp-tree / Spanish moss ragged strips hanging in the open cavity!)
+    rib_back = upload_mesh(make_lathe([(0.023, 0.0), (0.020, 0.14), (0.015, 0.22)], segs=5, color=bone_ivory))
+    rib_front = upload_mesh(make_lathe([(0.017, 0.0), (0.012, 0.11), (0.004, 0.17)], segs=5, color=bone_shade))
+    # Shorter Hanging Torn Flesh Tendrils (same 10-tendril fringe, shorter so exposed spine & open gap show clearly!)
     flesh_strip_long = upload_mesh(make_lathe([
-        (0.042, 0.0), (0.026, -0.09), (0.032, -0.17), (0.016, -0.25), (0.005, -0.32)
+        (0.036, 0.0), (0.022, -0.055), (0.026, -0.105), (0.012, -0.15), (0.004, -0.185)
     ], segs=5, color=flesh_torn, rz_scale=0.55))
     flesh_strip_short = upload_mesh(make_lathe([
-        (0.036, 0.0), (0.020, -0.07), (0.024, -0.13), (0.006, -0.20)
+        (0.030, 0.0), (0.018, -0.04), (0.020, -0.08), (0.005, -0.115)
     ], segs=5, color=blood_fresh, rz_scale=0.55))
 
     # Muscular gorilla shoulders (deltoids), thick biceps, strong forearms, chunky boxer fists!
-    shoulder_delt = upload_mesh(make_octa_puff(0.125, fur_light))
+    shoulder_delt = upload_mesh(make_octa_puff(0.115, fur_light))
     upper_arm = upload_mesh(make_lathe([
-        (0.102, 0.0), (0.115, -0.15), (0.085, -0.34)
+        (0.096, 0.0), (0.108, -0.15), (0.080, -0.34)
     ], segs=7, color=fur_light))
-    elbow = upload_mesh(make_octa_puff(0.080, fur_mid))
+    elbow = upload_mesh(make_octa_puff(0.075, fur_mid))
     forearm = upload_mesh(make_lathe([
-        (0.095, 0.0), (0.112, -0.16), (0.086, -0.33)
+        (0.090, 0.0), (0.106, -0.16), (0.082, -0.33)
     ], segs=7, color=fur_mid))
-    fist = upload_mesh(make_octa_puff(0.132, fur_dark))
-    fist_pad = upload_mesh(make_octa_puff(0.078, pink_soft))
+    fist = upload_mesh(make_octa_puff(0.128, fur_dark))
+    fist_pad = upload_mesh(make_octa_puff(0.074, pink_soft))
 
-    # Short, springy, athletic legs + chunky bear feet supporting the eggplant pelvis
+    # Leaner springy athletic legs + chunky bear feet
     thigh = upload_mesh(make_lathe([
-        (0.120, 0.0), (0.112, -0.16), (0.086, -0.34)
+        (0.102, 0.0), (0.095, -0.16), (0.074, -0.35)
     ], segs=7, color=fur_mid))
-    knee = upload_mesh(make_octa_puff(0.082, fur_light))
+    knee = upload_mesh(make_octa_puff(0.074, fur_light))
     shin = upload_mesh(make_lathe([
-        (0.092, 0.0), (0.096, -0.22), (0.084, -0.35)
+        (0.082, 0.0), (0.086, -0.22), (0.076, -0.36)
     ], segs=7, color=fur_dark))
-    foot_paw = upload_mesh(make_box(0.17, 0.09, 0.26, fur_dark))
+    foot_paw = upload_mesh(make_box(0.16, 0.09, 0.25, fur_dark))
 
     # Banjo-Kazooie polar bear inspired head: tapered snout, big googly eyes, tiny triangular ears, spooky grin!
     head_cranium = upload_mesh(make_lathe([
@@ -423,30 +419,29 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
     u_torso = joints["torso"]
     h_root = joints["head"]
 
-    # 1. Lower eggplant pelvis half + bloody hollowed-out rim + shredded pink belly remnant + blood drips + tail
+    # 1. Leaner decrepit pelvis half + bloody hollowed-out rim + shredded pink belly remnant + blood drips + tail
     draw_fn(meshes["torso_lower"], p_root, emissive=emissive)
     draw_fn(meshes["pelvis_gore_rim"], p_root, emissive=emissive + 0.06)
-    draw_fn(meshes["belly_patch"], p_root @ mat4_translate(0.0, 0.16, 0.30) @ mat4_scale(1.05, 0.72, 0.68), emissive=emissive + 0.03)
-    draw_fn(meshes["tail_puff"], p_root @ mat4_translate(0.0, 0.16, -0.38), emissive=emissive)
-    # Blood stains & dripping streaks around the eaten pelvis rim
+    draw_fn(meshes["belly_patch"], p_root @ mat4_translate(0.0, 0.15, 0.20) @ mat4_scale(1.00, 0.72, 0.62), emissive=emissive + 0.03)
+    draw_fn(meshes["tail_puff"], p_root @ mat4_translate(0.0, 0.15, -0.24), emissive=emissive)
+    # Blood stains & dripping streaks hugging the leaner eaten pelvis rim
     for bx_s, by_s, bz_s, bsc in (
-        (-0.22, 0.24, 0.32, 0.95), (0.19, 0.23, 0.33, 1.05), (0.02, 0.26, 0.37, 0.85),
-        (-0.34, 0.22, 0.12, 0.80), (0.33, 0.23, 0.14, 0.85), (0.0, 0.25, -0.34, 0.90),
+        (-0.14, 0.23, 0.20, 0.90), (0.13, 0.22, 0.21, 0.95), (0.01, 0.25, 0.23, 0.80),
+        (-0.21, 0.22, 0.08, 0.78), (0.21, 0.23, 0.09, 0.82), (0.0, 0.24, -0.21, 0.85),
     ):
         draw_fn(meshes["blood_stain"], p_root @ mat4_translate(bx_s, by_s, bz_s) @ mat4_scale(bsc, bsc * 0.65, bsc * 0.65), emissive=emissive + 0.08)
-        draw_fn(meshes["blood_drip"], p_root @ mat4_translate(bx_s, by_s, bz_s + (0.03 if bz_s > 0 else -0.03)), emissive=emissive + 0.08)
+        draw_fn(meshes["blood_drip"], p_root @ mat4_translate(bx_s, by_s, bz_s + (0.025 if bz_s > 0 else -0.025)), emissive=emissive + 0.08)
 
-    # 2. Upper muscular gorilla chest half + bloody hollowed-out bottom rim
+    # 2. Leaner upper muscular gorilla chest half + bloody hollowed-out bottom rim
     draw_fn(meshes["torso_upper"], u_torso, emissive=emissive)
     draw_fn(meshes["chest_gore_rim"], u_torso, emissive=emissive + 0.06)
 
-    # 3. Exposed Articulated 5-Vertebra Bony Spine connecting pelvis (y=0.26) -> chest (y=0.62)!
-    # Smoothly interpolates waist_x/z, torso_twist, torso_lean, and rag_roll so the spine physically bends & snakes!
+    # 3. Exposed Articulated 5-Vertebra Bony Spine connecting pelvis (y=0.25) -> chest (y=0.63)!
     for vi in range(5):
         fv = vi / 4.0
-        vy = 0.25 + fv * 0.37
+        vy = 0.25 + fv * 0.39
         vx = pose.waist_x_off * fv
-        vz = -0.09 + pose.waist_z_off * fv - 0.03 * float(np.sin(fv * np.pi))
+        vz = -0.06 + pose.waist_z_off * fv - 0.025 * float(np.sin(fv * np.pi))
         v_mat = (
             p_root
             @ mat4_translate(vx, vy, vz)
@@ -454,48 +449,46 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
             @ mat4_rot_x(pose.torso_lean * 0.78 * fv)
             @ mat4_rot_z(pose.rag_roll * 0.75 * fv)
         )
-        draw_fn(meshes["spine_vert"], v_mat, emissive=emissive + 0.05)
-        draw_fn(meshes["spine_spike"], v_mat @ mat4_translate(0.0, 0.0, -0.045) @ mat4_rot_x(-1.15), emissive=emissive + 0.04)
+        draw_fn(meshes["spine_vert"], v_mat, emissive=emissive + 0.06)
+        draw_fn(meshes["spine_spike"], v_mat @ mat4_translate(0.0, 0.0, -0.042) @ mat4_rot_x(-1.15), emissive=emissive + 0.05)
 
     # 4. 3 Rows of Raw Bony Ribs curving down & forward from the spine at the top of the eaten cavity!
-    for ri, (ry, rsc) in enumerate(((0.59, 1.00), (0.53, 0.90), (0.47, 0.76))):
+    for ri, (ry, rsc) in enumerate(((0.61, 0.84), (0.55, 0.76), (0.49, 0.64))):
         for side in (-1.0, 1.0):
-            # Back half of rib arching outward & slightly downward from spine
             rb_m = (
                 u_torso
-                @ mat4_translate(side * 0.04, ry, -0.09)
+                @ mat4_translate(side * 0.035, ry, -0.06)
                 @ mat4_rot_z(-side * 1.38)
                 @ mat4_rot_x(0.42 + ri * 0.06)
                 @ mat4_scale(rsc, rsc, rsc)
             )
-            draw_fn(meshes["rib_back"], rb_m, emissive=emissive + 0.06)
-            # Front broken rib half curving inward toward the hollow front cavity
+            draw_fn(meshes["rib_back"], rb_m, emissive=emissive + 0.07)
             rf_m = (
                 rb_m
-                @ mat4_translate(0.0, 0.23, 0.0)
+                @ mat4_translate(0.0, 0.21, 0.0)
                 @ mat4_rot_x(0.78)
                 @ mat4_rot_z(side * 0.85)
             )
-            draw_fn(meshes["rib_front"], rf_m, emissive=emissive + 0.05)
+            draw_fn(meshes["rib_front"], rf_m, emissive=emissive + 0.06)
 
-    # 5. Hanging Torn Flesh & Blood Tendrils ("swamp tree" ragged vines dangling from the upper torn rim!)
+    # 5. 10 Shorter Hanging Torn Flesh Tendrils (swamp-tree gore fringe on upper torn rim, leaving open spine gap below!)
     sway_inert = -pose.rag_roll * 0.55
     for ti, (ang_f, rad_f, is_long, ph_f) in enumerate((
-        (0.25, 0.27, True,  0.0), (0.85, 0.29, False, 1.1), (1.45, 0.29, True,  2.2),
-        (2.15, 0.27, False, 3.3), (2.85, 0.25, True,  4.1), (3.55, 0.25, False, 5.0),
-        (4.25, 0.28, True,  0.7), (4.95, 0.29, False, 1.9), (5.55, 0.28, True,  2.8),
-        (5.98, 0.26, False, 3.9),
+        (0.25, 0.20, True,  0.0), (0.85, 0.21, False, 1.1), (1.45, 0.21, True,  2.2),
+        (2.15, 0.20, False, 3.3), (2.85, 0.19, True,  4.1), (3.55, 0.19, False, 5.0),
+        (4.25, 0.20, True,  0.7), (4.95, 0.21, False, 1.9), (5.55, 0.21, True,  2.8),
+        (5.98, 0.20, False, 3.9),
     )):
-        fx = float(np.sin(ang_f)) * rad_f * 1.06
-        fz = float(np.cos(ang_f)) * rad_f * 0.92
+        fx = float(np.sin(ang_f)) * rad_f * 1.04
+        fz = float(np.cos(ang_f)) * rad_f * 0.88
         sw_z = sway_inert + 0.16 * float(np.sin(t * 5.2 + ph_f))
         sw_x = 0.14 * float(np.cos(t * 4.4 + ph_f)) - pose.torso_lean * 0.35
-        fm = u_torso @ mat4_translate(fx, 0.59, fz) @ mat4_rot_z(sw_z) @ mat4_rot_x(sw_x)
+        fm = u_torso @ mat4_translate(fx, 0.62, fz) @ mat4_rot_z(sw_z) @ mat4_rot_x(sw_x)
         draw_fn(meshes["flesh_strip_long" if is_long else "flesh_strip_short"], fm, emissive=emissive + 0.06)
 
     # Articulated gorilla deltoids / shoulders
     for s_col, sy, sz in ((-1.0, pose.sh_l_y, pose.sh_l_z), (1.0, pose.sh_r_y, pose.sh_r_z)):
-        draw_fn(meshes["shoulder_delt"], u_torso @ mat4_translate(s_col * 0.34, 0.77 + sy, sz), emissive=emissive)
+        draw_fn(meshes["shoulder_delt"], u_torso @ mat4_translate(s_col * 0.29, 0.79 + sy, sz), emissive=emissive)
 
     # Articulated 2-bone muscular arms, boxer fists, & springy athletic legs via rig.draw_limbs()
     draw_limbs(draw_fn, joints, meshes, emissive=emissive)
