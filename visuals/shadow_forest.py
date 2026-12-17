@@ -5138,7 +5138,7 @@ def main():
         if DEMO_BEAR:
             draw(shadow_mesh, mat4_translate(bear_x, terrain_h(bear_x, bear_z) + 0.03, bear_z) @ mat4_scale(1.45, 1.0, 1.45))
             bj = eval_skeleton(b_pose, HAM_BEAR_RIG, bear_x, bear_y, bear_z, bear_yaw, terrain_h_fn=terrain_h)
-            draw_ham_bear(draw, bj, ham_bear_meshes, b_pose)
+            draw_ham_bear(draw, bj, ham_bear_meshes, b_pose, t=bt)
             if b_state == "DOUBLE_SLAM" and 0.52 < b_u < 0.62:
                 cam_shake = max(cam_shake, 0.22)
                 for _hk in ("hand_r", "hand_l"):
