@@ -41,7 +41,7 @@ HAM_BEAR_RIG = RigSpec(
     thigh_len=0.34,
     shin_len=0.35,
     waist_y=0.45,
-    neck_y=0.97,
+    neck_y=1.16,
     height_scale=1.22,
     hand_offset_y=-0.31,
     hand_offset_z=0.04,
@@ -111,7 +111,7 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
 
     # DECREPIT REDEAD SPLIT BODY (gaunt, lean upper chest + leaner bony pelvis, wide-open spine cavity y=0.28..0.62!):
     torso_upper = upload_mesh(make_lathe([
-        (0.20, 0.62), (0.25, 0.70), (0.26, 0.81), (0.20, 0.92), (0.11, 0.98)
+        (0.20, 0.62), (0.25, 0.70), (0.26, 0.81), (0.19, 0.91), (0.09, 0.96)
     ], segs=10, color=fur_light, rx_scale=1.06, rz_scale=0.90))
     chest_gore_rim = upload_mesh(make_lathe([
         (0.19, 0.59), (0.22, 0.63), (0.17, 0.66)
@@ -129,11 +129,17 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
     blood_drip = upload_mesh(make_lathe([(0.022, 0.0), (0.014, -0.07), (0.004, -0.14)], segs=5, color=blood_fresh))
     tail_puff = upload_mesh(make_octa_puff(0.095, fur_light))
 
-    # Exposed Articulated Bony Spine (vertebrae discs + dorsal bone spikes!)
+    # Exposed Articulated Bony Spine + Spindly Cervical Neck Segments (matching his spine!)
     spine_vert = upload_mesh(make_lathe([
         (0.052, -0.045), (0.040, -0.015), (0.054, 0.025), (0.042, 0.052)
     ], segs=7, color=bone_ivory))
     spine_spike = upload_mesh(make_lathe([(0.024, 0.0), (0.013, 0.05), (0.004, 0.085)], segs=4, color=bone_shade))
+    neck_vert = upload_mesh(make_lathe([
+        (0.044, -0.042), (0.034, -0.012), (0.046, 0.022), (0.036, 0.046)
+    ], segs=7, color=bone_ivory))
+    neck_sinew = upload_mesh(make_lathe([
+        (0.058, -0.035), (0.042, 0.010), (0.050, 0.045)
+    ], segs=6, color=fur_mid))
     # Raw Bony Ribs (curved 2-segment arches + jagged broken tips!)
     rib_back = upload_mesh(make_lathe([(0.023, 0.0), (0.020, 0.14), (0.015, 0.22)], segs=5, color=bone_ivory))
     rib_front = upload_mesh(make_lathe([(0.017, 0.0), (0.012, 0.11), (0.004, 0.17)], segs=5, color=bone_shade))
@@ -167,10 +173,10 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
     ], segs=7, color=fur_dark))
     foot_paw = upload_mesh(make_box(0.16, 0.09, 0.25, fur_dark))
 
-    # Banjo-Kazooie polar bear inspired head: tapered snout, big googly eyes, tiny triangular ears, spooky grin!
+    # Wind Waker ReDead-tapered spindly-base bear head: narrow skull base flaring into cute Banjo-Kazooie face!
     head_cranium = upload_mesh(make_lathe([
-        (0.15, -0.04), (0.21, 0.08), (0.20, 0.22), (0.13, 0.31), (0.01, 0.34)
-    ], segs=9, color=fur_light, rx_scale=1.08, rz_scale=1.02))
+        (0.052, -0.04), (0.105, 0.03), (0.195, 0.13), (0.20, 0.24), (0.13, 0.32), (0.01, 0.35)
+    ], segs=9, color=fur_light, rx_scale=1.06, rz_scale=1.00))
     snout = upload_mesh(make_lathe([
         (0.13, 0.0), (0.115, 0.12), (0.080, 0.24), (0.035, 0.30)
     ], segs=7, color=pink_snout, rx_scale=1.15, rz_scale=0.92))
@@ -190,6 +196,7 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
         "chest_gore_rim": chest_gore_rim, "pelvis_gore_rim": pelvis_gore_rim,
         "blood_stain": blood_stain, "blood_drip": blood_drip, "tail_puff": tail_puff,
         "spine_vert": spine_vert, "spine_spike": spine_spike,
+        "neck_vert": neck_vert, "neck_sinew": neck_sinew,
         "rib_back": rib_back, "rib_front": rib_front,
         "flesh_strip_long": flesh_strip_long, "flesh_strip_short": flesh_strip_short,
         "shoulder_delt": shoulder_delt,
@@ -214,6 +221,12 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
     h_snap_y, h_shud_y = _sh_twitch(t, slot_dur=0.19, prob=0.50, seed=43)
     h_snap_p, h_shud_p = _sh_twitch(t, slot_dur=0.27, prob=0.44, seed=71)
 
+    # Independent Polyrhythmic Slinky-Spring Head Wave (1.37x off-cadence vs body -> elastic, unsettled, consistent!)
+    _ph_h = t * 8.9 + 0.85
+    _h_slink_r = float(np.tanh(1.80 * np.sin(_ph_h + 0.38 * np.sin(_ph_h * 1.91))))
+    _h_slink_y = float(np.tanh(1.65 * np.cos(_ph_h * 0.83 + 0.30 * np.cos(_ph_h * 2.33))))
+    _h_slink_p = float(np.tanh(1.55 * np.sin(_ph_h * 1.19 + 0.45)))
+
     # EXAGGERATED DEMONIC SILENT HILL BACK-BEND BASELINE:
     # Hips thrust WAY forward (+0.44), back arched ~60 deg backward (-1.32), shoulders retracted back & down,
     # arms hanging straight down toward the floor completely BEHIND his torso & hips!
@@ -224,7 +237,7 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
     ARCH_SH_Z   = -0.09
     ARCH_SWING  = 1.88
     ARCH_ELB    = 0.14
-    ARCH_HP     = 0.48
+    ARCH_HP     = 0.56
 
     if state == "HAM_WALK":
         # Exaggerated demonic Silent Hill back-bend walk + EXTREME rocking side bends + erratic twitches!
@@ -271,10 +284,10 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             rag_roll=0.64 * s1 + 0.18 * body_jerk,
             waist_x_off=0.115 * s1 + 0.03 * body_jerk,
             waist_z_off=ARCH_WZ,
-            # Chin tucked forward peering straight ahead out of the demonic arch + VIOLENT Silent Hill head snaps!
-            head_pitch=ARCH_HP + 0.10 * bounce + 0.24 * h_snap_p + 0.09 * h_shud_p,
-            head_yaw=-0.20 * c1 + 0.38 * h_snap_y + 0.14 * h_shud_y,
-            head_roll=-0.26 * s1 + 0.48 * h_snap_r + 0.16 * h_shud_r,
+            # Polyrhythmic slinky-spring head wave (off-cadence from body!) + VIOLENT Silent Hill snaps!
+            head_pitch=ARCH_HP + 0.24 * _h_slink_p + 0.10 * bounce + 0.22 * h_snap_p + 0.09 * h_shud_p,
+            head_yaw=0.34 * _h_slink_y - 0.14 * c1 + 0.34 * h_snap_y + 0.14 * h_shud_y,
+            head_roll=0.44 * _h_slink_r - 0.18 * s1 + 0.42 * h_snap_r + 0.16 * h_shud_r,
             sh_r_y=sh_r_y, sh_l_y=sh_l_y, sh_r_z=sh_r_z, sh_l_z=sh_l_z,
             foot_lunge=True,
             leg_l_ang=-0.58 - 0.48 * l_lift + 0.18 * r_lift,
@@ -530,7 +543,30 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
         draw_fn(meshes["fist_pad"], joints[f"hand_{k}"] @ mat4_translate(0.0, -0.02, 0.06), emissive=emissive)
         draw_fn(meshes["foot_paw"], joints[f"foot_{k}"] @ mat4_translate(0.0, 0.03, 0.07), emissive=emissive)
 
-    # Expressive Banjo-Kazooie polar bear head (tapered snout, shiny black nose, slightly demented googly eyes!)
+    # 6. Spindly Articulated 3-Vertebra Cervical Neck matching his exposed spine (prevents head clipping into chest!)
+    _nk0 = (u_torso @ np.array([0.0, 0.93, -0.02, 1.0], dtype=np.float32))[:3]
+    _nk1 = (h_root @ np.array([0.0, -0.02, 0.0, 1.0], dtype=np.float32))[:3]
+    _nk_rot = u_torso.copy()
+    _nk_rot[:3, 3] = 0.0
+    for ni in range(3):
+        fn = (ni + 0.5) / 3.0
+        # Subtle slinky-spring bow at the mid-neck following head_roll & head_pitch!
+        _bow = float(np.sin(fn * np.pi))
+        _bow_local = np.array([pose.head_roll * 0.045 * _bow, 0.0, pose.head_pitch * 0.035 * _bow, 0.0], dtype=np.float32)
+        _np = _nk0 * (1.0 - fn) + _nk1 * fn + (_nk_rot @ _bow_local)[:3]
+        n_mat = (
+            mat4_translate(float(_np[0]), float(_np[1]), float(_np[2]))
+            @ _nk_rot
+            @ mat4_rot_y(pose.head_yaw * fn)
+            @ mat4_rot_x(pose.head_pitch * fn)
+            @ mat4_rot_z(pose.head_roll * fn)
+        )
+        draw_fn(meshes["neck_vert"], n_mat, emissive=emissive + 0.06)
+        if ni == 0:
+            draw_fn(meshes["neck_sinew"], n_mat, emissive=emissive)
+        draw_fn(meshes["spine_spike"], n_mat @ mat4_translate(0.0, 0.0, -0.035) @ mat4_rot_x(-1.15) @ mat4_scale(0.8, 0.8, 0.8), emissive=emissive + 0.05)
+
+    # Expressive Wind Waker ReDead-tapered Banjo-Kazooie polar bear head
     draw_fn(meshes["head_cranium"], h_root, emissive=emissive)
     sn_m = h_root @ mat4_translate(0.0, 0.07, 0.12) @ mat4_rot_x(np.pi * 0.48)
     draw_fn(meshes["snout"], sn_m, emissive=emissive)
