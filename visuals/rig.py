@@ -232,6 +232,7 @@ class Pose:
     torso_twist: float = 0.0
     head_yaw: float = 0.0
     head_pitch: float = 0.0
+    head_roll: float = 0.0
     sh_l_y: float = 0.0
     sh_l_z: float = 0.0
     sh_r_y: float = 0.0
@@ -337,6 +338,7 @@ def eval_skeleton(
         @ mat4_translate(0.0, spec.neck_y, 0.0)
         @ mat4_rot_y(auto_hy + pose.head_yaw)
         @ mat4_rot_x(auto_hp + pose.head_pitch)
+        @ mat4_rot_z(pose.head_roll)
     )
 
     joints = {
