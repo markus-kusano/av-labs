@@ -214,18 +214,20 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
     h_snap_y, h_shud_y = _sh_twitch(t, slot_dur=0.19, prob=0.50, seed=43)
     h_snap_p, h_shud_p = _sh_twitch(t, slot_dur=0.27, prob=0.44, seed=71)
 
-    # Signature ab-less ReDead back-bend baseline (forward-tilted hips, arched back, retracted low shoulders, dangling rear arms!)
-    ARCH_LEAN   = -0.78
-    ARCH_PELVIS = 0.28
-    ARCH_WZ     = -0.05
-    ARCH_SH_Y   = -0.05
-    ARCH_SH_Z   = -0.07
-    ARCH_SWING  = 1.42
-    ARCH_ELB    = 0.34
-    ARCH_HP     = 0.22
+    # EXAGGERATED DEMONIC SILENT HILL BACK-BEND BASELINE:
+    # Hips thrust WAY forward (+0.44), back arched ~60 deg backward (-1.32), shoulders retracted back & down,
+    # arms hanging straight down toward the floor completely BEHIND his torso & hips!
+    ARCH_LEAN   = -1.32
+    ARCH_PELVIS = 0.44
+    ARCH_WZ     = -0.10
+    ARCH_SH_Y   = -0.06
+    ARCH_SH_Z   = -0.09
+    ARCH_SWING  = 1.88
+    ARCH_ELB    = 0.14
+    ARCH_HP     = 0.48
 
     if state == "HAM_WALK":
-        # Intense ab-less back-bend walk + EXTREME rocking side-to-side bends + Silent Hill twitches!
+        # Exaggerated demonic Silent Hill back-bend walk + EXTREME rocking side bends + erratic twitches!
         ph = walk_phase
         ph_w = ph + 0.42 * float(np.sin(ph * 1.63)) + 0.24 * float(np.cos(ph * 2.71))
         s1 = float(np.tanh(1.90 * np.sin(ph_w)))
@@ -235,52 +237,52 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
         arm_l_jerk, arm_l_shud = _sh_twitch(t, slot_dur=0.21, prob=0.46, seed=137)
         body_jerk, body_shud   = _sh_twitch(t, slot_dur=0.26, prob=0.40, seed=173)
 
-        # Shoulder blades pulled BACK & DOWN, rolling in irregular opposite circles with sudden violent shrugs
-        sh_r_y = ARCH_SH_Y + 0.105 * s1 + 0.050 * arm_r_jerk
-        sh_l_y = ARCH_SH_Y - 0.105 * s1 + 0.050 * arm_l_jerk
-        sh_r_z = ARCH_SH_Z + 0.085 * c1 + 0.040 * arm_r_shud
-        sh_l_z = ARCH_SH_Z - 0.085 * c1 + 0.040 * arm_l_shud
+        # Shoulder blades pulled WAY BACK & DOWN, rolling in irregular opposite circles with sudden violent shrugs
+        sh_r_y = ARCH_SH_Y + 0.10 * s1 + 0.050 * arm_r_jerk
+        sh_l_y = ARCH_SH_Y - 0.10 * s1 + 0.050 * arm_l_jerk
+        sh_r_z = ARCH_SH_Z + 0.075 * c1 + 0.040 * arm_r_shud
+        sh_l_z = ARCH_SH_Z - 0.075 * c1 + 0.040 * arm_l_shud
 
-        # Muscular arms hang BEHIND the arched body, swinging in wide irregular opposite circles + erratic elbow jerks!
+        # Arms hang straight DOWN toward the floor FAR BEHIND his arched torso, waving in creepy opposite circles!
         arm_r = ArmPose(
             mode="fk",
-            swing=ARCH_SWING - 0.42 * s1 + 0.32 * c1 + 0.30 * arm_r_jerk + 0.08 * arm_r_shud,
-            yaw=0.14 + 0.24 * c1 + 0.22 * arm_r_jerk,
-            roll=0.58 + 0.38 * s1 + 0.24 * arm_r_jerk,
-            elbow=float(np.clip(ARCH_ELB + 0.44 * max(0.0, s1) + 0.40 * arm_r_jerk + 0.12 * arm_r_shud, 0.08, 1.55)),
+            swing=ARCH_SWING - 0.34 * s1 + 0.26 * c1 + 0.26 * arm_r_jerk + 0.08 * arm_r_shud,
+            yaw=0.06 + 0.20 * c1 + 0.20 * arm_r_jerk,
+            roll=0.46 + 0.34 * s1 + 0.22 * arm_r_jerk,
+            elbow=float(np.clip(ARCH_ELB + 0.36 * max(0.0, s1) + 0.36 * arm_r_jerk + 0.12 * arm_r_shud, 0.05, 1.35)),
         )
         arm_l = ArmPose(
             mode="fk",
-            swing=ARCH_SWING + 0.42 * s1 - 0.32 * c1 + 0.30 * arm_l_jerk + 0.08 * arm_l_shud,
-            yaw=-0.14 - 0.24 * c1 - 0.22 * arm_l_jerk,
-            roll=-0.58 + 0.38 * s1 - 0.24 * arm_l_jerk,
-            elbow=float(np.clip(ARCH_ELB + 0.44 * max(0.0, -s1) + 0.40 * arm_l_jerk + 0.12 * arm_l_shud, 0.08, 1.55)),
+            swing=ARCH_SWING + 0.34 * s1 - 0.26 * c1 + 0.26 * arm_l_jerk + 0.08 * arm_l_shud,
+            yaw=-0.06 - 0.20 * c1 - 0.20 * arm_l_jerk,
+            roll=-0.46 + 0.34 * s1 - 0.22 * arm_l_jerk,
+            elbow=float(np.clip(ARCH_ELB + 0.36 * max(0.0, -s1) + 0.36 * arm_l_jerk + 0.12 * arm_l_shud, 0.05, 1.35)),
         )
 
-        # Forward-tilted hips + arched-back spine + EXTREME accordion rocking side-to-side bends!
+        # Forward-thrust hips + demonic arched spine + EXTREME accordion rocking side-to-side bends!
         l_lift = max(0.0, float(np.sin(ph_w)))
         r_lift = max(0.0, -float(np.sin(ph_w)))
         pose = Pose(
             py_off=0.46 + 0.085 * bounce + 0.025 * abs(body_jerk),
-            torso_lean=ARCH_LEAN - 0.08 * bounce + 0.14 * body_jerk,
+            torso_lean=ARCH_LEAN - 0.10 * bounce + 0.14 * body_jerk,
             torso_twist=0.40 * c1 + 0.18 * body_jerk + 0.06 * body_shud,
             pelvis_pitch=ARCH_PELVIS + 0.05 * bounce,
             pelvis_roll=-0.32 * s1 - 0.12 * body_jerk,
             rag_roll=0.64 * s1 + 0.18 * body_jerk,
             waist_x_off=0.115 * s1 + 0.03 * body_jerk,
             waist_z_off=ARCH_WZ,
-            # Chin tucked forward looking straight ahead out of the back-bend + VIOLENT Silent Hill head snaps!
+            # Chin tucked forward peering straight ahead out of the demonic arch + VIOLENT Silent Hill head snaps!
             head_pitch=ARCH_HP + 0.10 * bounce + 0.24 * h_snap_p + 0.09 * h_shud_p,
             head_yaw=-0.20 * c1 + 0.38 * h_snap_y + 0.14 * h_shud_y,
             head_roll=-0.26 * s1 + 0.48 * h_snap_r + 0.16 * h_shud_r,
             sh_r_y=sh_r_y, sh_l_y=sh_l_y, sh_r_z=sh_r_z, sh_l_z=sh_l_z,
             foot_lunge=True,
-            leg_l_ang=-0.48 - 0.52 * l_lift + 0.20 * r_lift,
-            leg_r_ang=-0.48 - 0.52 * r_lift + 0.20 * l_lift,
+            leg_l_ang=-0.58 - 0.48 * l_lift + 0.18 * r_lift,
+            leg_r_ang=-0.58 - 0.48 * r_lift + 0.18 * l_lift,
             leg_l_roll=-0.15,
             leg_r_roll=0.15,
-            knee_l_ang=0.78 + 0.68 * l_lift,
-            knee_r_ang=0.78 + 0.68 * r_lift,
+            knee_l_ang=0.84 + 0.65 * l_lift,
+            knee_r_ang=0.84 + 0.65 * r_lift,
             arm_r=arm_r,
             arm_l=arm_l,
         )
@@ -464,15 +466,19 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
     draw_fn(meshes["torso_upper"], u_torso, emissive=emissive)
     draw_fn(meshes["chest_gore_rim"], u_torso, emissive=emissive + 0.06)
 
-    # 3. Exposed Articulated 5-Vertebra Bony Spine connecting pelvis (y=0.25) -> chest (y=0.63)!
+    # 3. Exposed Articulated 5-Vertebra Bony Spine connecting pelvis (0, 0.25, -0.06) -> chest (0, 0.63, -0.06)!
+    # Uses exact world-space endpoints + mid-arch bow so the spine stays 100% connected even at a 60-deg demonic arch!
+    _sp0 = (p_root @ np.array([0.0, 0.25, -0.06, 1.0], dtype=np.float32))[:3]
+    _sp1 = (u_torso @ np.array([0.0, 0.63, -0.06, 1.0], dtype=np.float32))[:3]
+    _sp_dir = _sp1 - _sp0
+    _sp_rot_base = p_root.copy()
+    _sp_rot_base[:3, 3] = 0.0
     for vi in range(5):
         fv = vi / 4.0
-        vy = 0.25 + fv * 0.39
-        vx = pose.waist_x_off * fv
-        vz = -0.06 + pose.waist_z_off * fv - 0.025 * float(np.sin(fv * np.pi))
+        _vp = _sp0 * (1.0 - fv) + _sp1 * fv
         v_mat = (
-            p_root
-            @ mat4_translate(vx, vy, vz)
+            mat4_translate(float(_vp[0]), float(_vp[1]), float(_vp[2]))
+            @ _sp_rot_base
             @ mat4_rot_y(pose.torso_twist * 0.72 * fv)
             @ mat4_rot_x(pose.torso_lean * 0.78 * fv)
             @ mat4_rot_z(pose.rag_roll * 0.75 * fv)
