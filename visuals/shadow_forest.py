@@ -14,6 +14,15 @@ import time
 import numpy as np
 import moderngl
 from PIL import Image, ImageDraw, ImageFont
+from rig import (
+    ArmPose,
+    Pose,
+    TEEHEE_RIG,
+    draw_limbs,
+    eval_skeleton,
+    heval,
+    socket_world_pos,
+)
 
 DEMO_MOVE = None
 for _ai, _arg in enumerate(sys.argv[1:], 1):
@@ -4971,32 +4980,43 @@ def main():
                 for fi_o in (-0.045, 0.0, 0.045):
                     draw(eldritch_finger, a_hand @ mat4_translate(fi_o, 0.11, 0.0) @ mat4_rot_x(0.35 + 0.3 * np.sin(w_a * 2.0 + fi_o * 20.0)), emissive=em_c)
 
-                # 5. Curvey Pastel-Pink Link Mr. Teehee
-        bob = abs(np.sin(walk_phase)) * 0.06 if walk_phase > 0 else 0.0
+        # 5. Curvey Pastel-Pink Black Knight Mr. Teehee (driven by reusable visuals/rig.py!)
         if show_player:
             h_above = max(0.0, py - terrain_h(px, pz) - 0.30)
             sh_sc = max(0.12, 1.0 - h_above * 0.135)
             draw(shadow_mesh, mat4_translate(px, terrain_h(px, pz) + 0.03, pz) @ mat4_scale(sh_sc, 1.0, sh_sc))
-        # Pelvis / Hips root (independent pelvis_pitch & pelvis_roll enable dramatic C-curve arching!)
-        # Keep waist/spine curling active during rolls (is_rolling) so she curls into a tight ball instead of rolling like a stiff plank!
-        is_rag = (rag_pitch != 0.0 and not is_rolling)
-        w_walk_roll = np.sin(walk_phase) * 0.045 if walk_phase > 0 else 0.0
-        p_root = (
-            mat4_translate(px, py + bob, pz)
-            @ mat4_rot_y(yaw + spin_yaw + (0.0 if is_rag else torso_twist * 0.28))
-            @ mat4_rot_x(rag_pitch + (0.0 if is_rag else torso_lean * 0.22 + pelvis_pitch))
-            @ mat4_rot_z(rag_roll if is_rag else rag_roll * 0.25 + pelvis_roll + w_walk_roll)
+        swing = rag_flail if rag_flail != 0.0 else (np.sin(walk_phase) * 0.55 if walk_phase > 0 else 0.0)
+        if sword_in_hand:
+            _arm_r = ArmPose(
+                mode="fk", swing=sword_swing_ang, yaw=sword_yaw_ang, roll=sword_roll_ang,
+                elbow=elbow_r_ang, wrist_pitch=wrist_pitch, wrist_roll=wrist_roll, thrust_z=sword_thrust_z,
+            )
+        else:
+            _arm_r = ArmPose(mode="swing", swing_rot_x=(rag_flail if (7.6 <= t < 8.2) else (-swing * 0.7)))
+        if sword_in_hand and t >= 8.05:
+            if left_hand_knee > 0.0:
+                _l_blend, _l_btgt = left_hand_knee, (-0.14, 0.20, 0.30)
+            elif left_hand_release > 0.0:
+                _l_blend, _l_btgt = left_hand_release, (-0.32, 0.36, 0.26)
+            else:
+                _l_blend, _l_btgt = 0.0, None
+            _arm_l = ArmPose(mode="ik", ik_follow_other_hand=True, ik_blend=_l_blend, ik_blend_target=_l_btgt)
+        else:
+            _arm_l = ArmPose(mode="swing", swing_rot_x=swing * 0.7)
+        teehee_pose = Pose(
+            spin_yaw=spin_yaw, rag_pitch=rag_pitch, rag_roll=rag_roll, is_rolling=is_rolling,
+            pelvis_pitch=pelvis_pitch, pelvis_roll=pelvis_roll, waist_x_off=waist_x_off, waist_z_off=waist_z_off,
+            torso_lean=torso_lean, torso_twist=torso_twist, head_yaw=head_yaw, head_pitch=head_pitch,
+            sh_l_y=sh_l_y, sh_l_z=sh_l_z, sh_r_y=sh_r_y, sh_r_z=sh_r_z,
+            walk_phase=walk_phase, rag_flail=rag_flail, foot_lunge=foot_lunge,
+            leg_l_ang=leg_l_ang, leg_r_ang=leg_r_ang, leg_l_roll=leg_l_roll, leg_r_roll=leg_r_roll,
+            knee_l_ang=knee_l_ang, knee_r_ang=knee_r_ang,
+            arm_r=_arm_r, arm_l=_arm_l, clamp_weapon_r_ground=is_rolling,
         )
-        # Articulated Waist Pivot at y = 0.44 (upper torso, head, & arms bend/twist fluidly at the waist!)
-        w_walk_twist = np.sin(walk_phase) * 0.10 if walk_phase > 0 else 0.0
-        u_torso_mat = (
-            p_root
-            @ mat4_translate(waist_x_off, 0.44, waist_z_off)
-            @ mat4_rot_y((0.0 if is_rag else torso_twist * 0.72) + w_walk_twist)
-            @ mat4_rot_x(0.0 if is_rag else torso_lean * 0.78)
-            @ mat4_rot_z(0.0 if is_rag else rag_roll * 0.75 - w_walk_roll * 0.85)
-            @ mat4_translate(0.0, -0.44, 0.0)
-        )
+        tj = eval_skeleton(teehee_pose, TEEHEE_RIG, px, py, pz, yaw, terrain_h_fn=terrain_h)
+        p_root = tj["pelvis"]
+        u_torso_mat = tj["torso"]
+        h_root = tj["head"]
         if show_player:
             t_em = 0.75 if player_hit_flash > 0.0 else 0.0
             draw(lower_skirt, p_root, tex=tex_chain, emissive=t_em)
@@ -5017,10 +5037,6 @@ def main():
                 # Flared Black Knight Side Hip Tassets flanking her chainmail skirt!
                 draw(bk_tasset, p_root @ mat4_translate(s_col * 0.18, 0.26, 0.0) @ mat4_rot_z(s_col * 0.28), tex=tex_armor, emissive=0.06 + t_em)
 
-            # Articulated Neck with natural gaze stabilization (disabled during tucked rolls so chin tucks cleanly!)
-            auto_hp = 0.0 if (is_rag or is_rolling) else float(np.clip(-(torso_lean + pelvis_pitch) * 0.52, -0.45, 0.45))
-            auto_hy = 0.0 if (is_rag or is_rolling) else float(np.clip(-torso_twist * 0.55, -0.48, 0.48))
-            h_root = u_torso_mat @ mat4_translate(0, 0.96, 0) @ mat4_rot_y(auto_hy + head_yaw) @ mat4_rot_x(auto_hp + head_pitch)
             draw(skin_head, h_root)
             draw(hair_back, h_root @ mat4_translate(0, 0.015, -0.11))
             draw(link_cap, h_root @ mat4_translate(0, 0.065, -0.01) @ mat4_rot_x(-0.10), tex_hat)
@@ -5049,97 +5065,21 @@ def main():
             draw(glow_quad, mat4_translate(lan_w[0], lan_w[1], lan_w[2]) @ bb_rot_l @ mat4_scale(0.62, 0.62, 1.0), alpha=0.45, is_glow=1, glow_col=(1.0, 0.72, 0.28))
             ctx.depth_mask = True
 
-        swing = rag_flail if rag_flail != 0.0 else (np.sin(walk_phase) * 0.55 if walk_phase > 0 else 0.0)
-        if show_player:
-            r_elbow_local = (
-                mat4_translate(0.24, 0.72 + sh_r_y, sword_thrust_z + sh_r_z)
-                @ mat4_rot_y(sword_yaw_ang)
-                @ mat4_rot_x(-0.85 + sword_swing_ang)
-                @ mat4_rot_z(-0.25 + sword_roll_ang)
-                @ mat4_translate(0.0, -0.27, 0.0)
-                @ mat4_rot_x(-elbow_r_ang)
-            )
-            for side, sw in [(-1, swing), (1, -swing)]:
-                if side == 1 and sword_in_hand:
-                    ua_mat = u_torso_mat @ mat4_translate(0.24, 0.72 + sh_r_y, sword_thrust_z + sh_r_z) @ mat4_rot_y(sword_yaw_ang) @ mat4_rot_x(-0.85 + sword_swing_ang) @ mat4_rot_z(-0.25 + sword_roll_ang)
-                    draw(upper_arm_mesh, ua_mat)
-                    fa_mat = u_torso_mat @ r_elbow_local
-                    draw(elbow_joint, fa_mat)
-                    draw(forearm_mesh, fa_mat)
-                    sw_mat = fa_mat @ mat4_translate(0.0, -0.26, 0.08) @ mat4_rot_x(1.35 + wrist_pitch) @ mat4_rot_z(wrist_roll)
-                    if is_rolling:
-                        # Clean ground-plane clamp: sample base, midpoint, & tip terrain so blade never dips into rolling hills!
-                        _sb = (sw_mat @ np.array([0.0, 0.0, 0.0, 1.0], dtype=np.float32))[:3]
-                        _sm = (sw_mat @ np.array([0.0, 0.98, 0.0, 1.0], dtype=np.float32))[:3]
-                        _st = (sw_mat @ np.array([0.0, 1.96, 0.0, 1.0], dtype=np.float32))[:3]
-                        _gb = max(terrain_h(float(_sb[0]), float(_sb[2])), terrain_h(float(_sm[0]), float(_sm[2]))) + 0.24
-                        _gy = max(terrain_h(float(_st[0]), float(_st[2])), terrain_h(float(_sm[0]), float(_sm[2]))) + 0.26
-                        if _sb[1] < _gb:
-                            _sb[1] = _gb
-                        if _st[1] < _gy:
-                            _d = _st - _sb
-                            _d[1] = max(0.0, _gy - _sb[1])
-                            _dn = float(np.linalg.norm(_d))
-                            if _dn > 1e-4:
-                                _y = _d / _dn
-                                _x = np.cross(_y, np.array([0.0, 1.0, 0.0], dtype=np.float32))
-                                if float(np.linalg.norm(_x)) < 1e-4:
-                                    _x = np.array([1.0, 0.0, 0.0], dtype=np.float32)
-                                _x = _x / float(np.linalg.norm(_x))
-                                _z = np.cross(_x, _y)
-                                _m = np.eye(4, dtype=np.float32)
-                                _m[:3, 0], _m[:3, 1], _m[:3, 2], _m[:3, 3] = _x, _y, _z, _sb
-                                sw_mat = _m
-                    draw(gs_pommel, sw_mat @ mat4_translate(0, -0.18, 0))
-                    draw(gs_grip, sw_mat)
-                    draw(gs_guard, sw_mat @ mat4_translate(0, 0.19, 0))
-                    draw(gs_blade, sw_mat @ mat4_translate(0, 0.22, 0))
-                elif side == -1 and sword_in_hand and t >= 8.05:
-                    # True 2-Bone Analytical IK for Left Arm (hilt grip, knee brace, or momentary roll release!)
-                    grip_p = (r_elbow_local @ np.array([0.0, -0.27, 0.06, 1.0], dtype=np.float32))[:3]
-                    if left_hand_knee > 0.0:
-                        knee_p = np.array([-0.14, 0.20, 0.30], dtype=np.float32)
-                        l_tgt = grip_p * (1.0 - left_hand_knee) + knee_p * left_hand_knee
-                    elif left_hand_release > 0.0:
-                        free_p = np.array([-0.32, 0.36, 0.26], dtype=np.float32)
-                        l_tgt = grip_p * (1.0 - left_hand_release) + free_p * left_hand_release
-                    else:
-                        l_tgt = grip_p
-                    sh_l = np.array([-0.24, 0.72 + sh_l_y, sh_l_z], dtype=np.float32)
-                    _pole_z = -0.55 + 1.35 * float(np.clip(l_tgt[2] / 0.26, 0.0, 1.0))
-                    elb_l = solve_2bone_ik(sh_l, l_tgt, 0.29, 0.30, (-0.75, -0.35, _pole_z))
-                    draw(upper_arm_mesh, u_torso_mat @ make_limb_mat(sh_l, elb_l, 0.27))
-                    draw(elbow_joint, u_torso_mat @ mat4_translate(elb_l[0], elb_l[1], elb_l[2]))
-                    draw(forearm_mesh, u_torso_mat @ make_limb_mat(elb_l, l_tgt, 0.28))
-                else:
-                    arm_x_rot = rag_flail if (side == 1 and 7.6 <= t < 8.2) else (sw * 0.7)
-                    sh_y_o = sh_l_y if side == -1 else sh_r_y
-                    sh_z_o = sh_l_z if side == -1 else sh_r_z
-                    ua_mat = u_torso_mat @ mat4_translate(side * 0.24, 0.72 + sh_y_o, sh_z_o) @ mat4_rot_x(arm_x_rot)
-                    draw(upper_arm_mesh, ua_mat)
-                    fa_mat = ua_mat @ mat4_translate(0.0, -0.27, 0.0) @ mat4_rot_x(-0.35)
-                    draw(elbow_joint, fa_mat)
-                    draw(forearm_mesh, fa_mat)
-
-                # Articulated 2-bone Leg (Tall athletic Dark Souls Cuisses + Knee Poleyn + Greaves!)
-                l_ang = (leg_l_ang if side == -1 else leg_r_ang) if foot_lunge else (-sw)
-                l_roll = (leg_l_roll if side == -1 else leg_r_roll) if foot_lunge else 0.0
-                if foot_lunge:
-                    k_ang = knee_l_ang if side == -1 else knee_r_ang
-                elif walk_phase > 0:
-                    k_ang = 0.20 + max(0.0, sw) * 0.78
-                else:
-                    k_ang = 0.22
-                th_mat = p_root @ mat4_translate(side * 0.105, 0.04, 0) @ mat4_rot_z(l_roll) @ mat4_rot_x(l_ang)
-                draw(thigh_mesh, th_mat)
-                sh_mat = th_mat @ mat4_translate(0.0, -0.42, 0.0) @ mat4_rot_x(k_ang)
-                draw(knee_joint, sh_mat)
-                draw(shin_boot_mesh, sh_mat)
+            # Articulated 2-bone Arms & Legs via rig.draw_limbs() + Greatsword on weapon_r socket!
+            draw_limbs(draw, tj, {
+                "upper_arm": upper_arm_mesh, "elbow": elbow_joint, "forearm": forearm_mesh,
+                "thigh": thigh_mesh, "knee": knee_joint, "shin": shin_boot_mesh,
+            })
+            if sword_in_hand:
+                sw_mat = tj["weapon_r"]
+                draw(gs_pommel, sw_mat @ mat4_translate(0, -0.18, 0))
+                draw(gs_grip, sw_mat)
+                draw(gs_guard, sw_mat @ mat4_translate(0, 0.19, 0))
+                draw(gs_blade, sw_mat @ mat4_translate(0, 0.22, 0))
 
             if show_slash:
-                sw_world = u_torso_mat @ r_elbow_local @ mat4_translate(0.0, -0.26, 0.08) @ mat4_rot_x(1.35 + wrist_pitch) @ mat4_rot_z(wrist_roll)
-                base_w = (sw_world @ np.array([0.0, 0.28, 0.0, 1.0], dtype=np.float32))[:3]
-                tip_w = (sw_world @ np.array([0.0, 1.96, 0.0, 1.0], dtype=np.float32))[:3]
+                base_w = socket_world_pos(tj, "weapon_r_raw", (0.0, 0.28, 0.0))
+                tip_w = socket_world_pos(tj, "weapon_r_raw", (0.0, 1.96, 0.0))
                 trail_history.append([base_w, tip_w, 0.0])
                 if ground_slam_dust:
                     for _ in range(3):
