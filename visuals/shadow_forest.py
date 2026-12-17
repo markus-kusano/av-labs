@@ -23,16 +23,28 @@ from rig import (
     heval,
     socket_world_pos,
 )
+from ham_bear import (
+    HAM_BEAR_RIG,
+    build_ham_bear_meshes,
+    draw_ham_bear,
+    eval_ham_bear_pose,
+)
 
 DEMO_MOVE = None
+DEMO_BEAR = ("--demo-bear" in sys.argv)
 for _ai, _arg in enumerate(sys.argv[1:], 1):
     if _arg.startswith("--demo="):
         DEMO_MOVE = _arg.split("=", 1)[1].strip().upper()
     elif _arg == "--move" and _ai + 1 < len(sys.argv):
         DEMO_MOVE = sys.argv[_ai + 1].strip().upper()
-MOVESET_DEMO = ("--demo" in sys.argv) or (DEMO_MOVE is not None)
+MOVESET_DEMO = ("--demo" in sys.argv) or (DEMO_MOVE is not None) or DEMO_BEAR
 WAV_PATH = "/home/antigravity/av-labs/out/stage15_b_bukem_dnb_extended.wav"
-OUT_MP4 = "/home/antigravity/av-labs/out/moveset_demo.mp4" if MOVESET_DEMO else "/home/antigravity/av-labs/out/stage17zz_full_articulated_combat.mp4"
+if DEMO_BEAR:
+    OUT_MP4 = "/home/antigravity/av-labs/out/ham_bear_demo.mp4"
+elif MOVESET_DEMO:
+    OUT_MP4 = "/home/antigravity/av-labs/out/moveset_demo.mp4"
+else:
+    OUT_MP4 = "/home/antigravity/av-labs/out/stage17zz_full_articulated_combat.mp4"
 if "--out" in sys.argv:
     _oi = sys.argv.index("--out")
     if _oi + 1 < len(sys.argv):
@@ -40,7 +52,7 @@ if "--out" in sys.argv:
 
 W, H = 960, 720
 FPS = 30
-DURATION = (4.6 if DEMO_MOVE else 25.5) if MOVESET_DEMO else 30.0
+DURATION = (13.5 if DEMO_BEAR else (4.6 if DEMO_MOVE else 25.5)) if MOVESET_DEMO else 30.0
 SKIP_INTRO = True  # Set False to include the 7.6s fairy hallway + sky-fall intro
 
 
@@ -1305,6 +1317,7 @@ def main():
     navi_wing_top = upload_mesh(make_fairy_wing_mesh(0.27, 0.11, (1.0, 0.88, 0.96)))
     navi_wing_bot = upload_mesh(make_fairy_wing_mesh(0.18, 0.08, (1.0, 0.82, 0.94)))
     heart_drop_mesh = upload_mesh(make_heart_drop_mesh())
+    ham_bear_meshes = build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
     if MOVESET_DEMO:
         hud_quad = upload_mesh(np.array([
             -0.78, 0.77, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
@@ -4409,6 +4422,39 @@ def main():
                 des_eye = np.array([px + np.sin(d_ang) * 5.2, py + 2.10, pz + np.cos(d_ang) * 5.2], dtype=np.float32)
                 des_tgt = np.array([px, py + 0.62, pz - 0.35], dtype=np.float32)
 
+        if DEMO_BEAR:
+            show_player = False
+            bt = i / FPS
+            if bt < 4.2:
+                b_state, b_u, demo_label = "HAM_WALK", (bt / 4.2), "HAM-BEAR: WAVY WALK"
+                bear_x, bear_z, bear_yaw = 0.0, -18.0 - bt * 1.15, np.pi
+                b_wph = bt * 6.8
+                # Front-facing camera slowly sweeping to 3/4 so you clearly see ham walk.mov opposite-circle groove!
+                b_ang = -0.05 + 0.68 * (bt / 4.2)
+            elif bt < 6.8:
+                b_state, b_u, demo_label = "BELLY_PAT", (bt - 4.2) / 2.6, "HAM-BEAR: BELLY PAT"
+                bear_x, bear_z, bear_yaw, b_wph = 0.0, -22.8, np.pi, 0.0
+                b_ang = 0.42
+            elif bt < 9.0:
+                b_state, b_u, demo_label = "JAB_CROSS", (bt - 6.8) / 2.2, "HAM-BEAR: BOXING 1-2"
+                bear_x, bear_z, bear_yaw, b_wph = 0.0, -22.8, np.pi, 0.0
+                b_ang = 0.88
+            elif bt < 11.2:
+                b_state, b_u, demo_label = "GORILLA_HOOK", (bt - 9.0) / 2.2, "HAM-BEAR: GORILLA HOOK"
+                bear_x, bear_z, bear_yaw, b_wph = 0.0, -22.8, np.pi, 0.0
+                b_ang = 0.88
+            else:
+                b_state, b_u, demo_label = "DOUBLE_SLAM", min(1.0, (bt - 11.2) / 2.3), "HAM-BEAR: DOUBLE SLAM"
+                bear_x, bear_z, bear_yaw, b_wph = 0.0, -22.8, np.pi, 0.0
+                b_ang = 0.82
+            b_pose, b_py_off, b_step, b_hit = eval_ham_bear_pose(b_state, b_u, b_wph, bt)
+            bear_z -= b_step  # Facing -Z (bear_yaw=pi)
+            bear_y = terrain_h(bear_x, bear_z) + b_py_off * HAM_BEAR_RIG.height_scale
+            px, py, pz = bear_x, bear_y, bear_z  # Keep chunk loader centered on Ham-Bear!
+            navi_pos = (bear_x, bear_y - 50.0, bear_z)  # Hide Navi offscreen during Ham-Bear solo showcase
+            des_eye = np.array([bear_x + np.sin(b_ang) * 4.4, bear_y + 1.55, bear_z - np.cos(b_ang) * 4.4], dtype=np.float32)
+            des_tgt = np.array([bear_x, bear_y + 0.58, bear_z], dtype=np.float32)
+
         # Smooth camera interpolation
         if i == 0:
             cam_eye_s[:] = des_eye
@@ -5086,6 +5132,21 @@ def main():
                         dust_puffs.append({
                             "pos": np.array([tip_w[0] + float(rng.uniform(-0.22, 0.22)), terrain_h(tip_w[0], tip_w[2]) + 0.14, tip_w[2] + float(rng.uniform(-0.22, 0.22))], dtype=np.float32),
                             "vel": np.array([float(rng.uniform(-1.6, 1.6)), float(rng.uniform(0.5, 1.4)), float(rng.uniform(-1.6, 1.6))], dtype=np.float32),
+                            "age": 0.0, "life": 0.55,
+                        })
+
+        if DEMO_BEAR:
+            draw(shadow_mesh, mat4_translate(bear_x, terrain_h(bear_x, bear_z) + 0.03, bear_z) @ mat4_scale(1.45, 1.0, 1.45))
+            bj = eval_skeleton(b_pose, HAM_BEAR_RIG, bear_x, bear_y, bear_z, bear_yaw, terrain_h_fn=terrain_h)
+            draw_ham_bear(draw, bj, ham_bear_meshes, b_pose)
+            if b_state == "DOUBLE_SLAM" and 0.52 < b_u < 0.62:
+                cam_shake = max(cam_shake, 0.22)
+                for _hk in ("hand_r", "hand_l"):
+                    _hp = socket_world_pos(bj, _hk)
+                    for _ in range(2):
+                        dust_puffs.append({
+                            "pos": np.array([_hp[0] + float(rng.uniform(-0.25, 0.25)), terrain_h(_hp[0], _hp[2]) + 0.12, _hp[2] + float(rng.uniform(-0.25, 0.25))], dtype=np.float32),
+                            "vel": np.array([float(rng.uniform(-2.0, 2.0)), float(rng.uniform(0.6, 1.6)), float(rng.uniform(-2.0, 2.0))], dtype=np.float32),
                             "age": 0.0, "life": 0.55,
                         })
 
