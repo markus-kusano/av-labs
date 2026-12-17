@@ -511,11 +511,12 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.14, -1.60,     -1.2),
             (0.30, -1.04,      2.5),
             (0.37, -0.94,      0.5),
-            (0.46, -0.54,      0.0),   # Vertical pillar
-            (0.55, -0.58,     -0.5),   # Slight arch as he tips over
-            (0.66, -0.82,     -1.5),   # Back-walkover arch through bail
-            (0.78, -0.45,      2.0),   # Tucking torso upright as feet land
-            (0.86, -0.95,     -2.5),
+            (0.46, -0.54,      0.0),   # Vertical pillar at vertex
+            (0.55, -0.62,     -1.2),   # Starts curving into back-walkover arch as balance tips!
+            (0.65, -1.36,     -2.0),   # Deep fluid acrobatic arch through first half of descent!
+            (0.75, -1.05,      3.0),   # Whipping through into cat-like catch
+            (0.84, -0.52,      1.2),   # Absorbing landing upright
+            (0.92, -1.08,     -2.5),
             (1.00, ARCH_LEAN,  0.0),
         ])
         # Off-axis single-arm bail rotation! Because he's only on ONE arm (hand_r), as he loses balance
@@ -523,8 +524,8 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
         spin_yaw = heval(u, [
             (0.00,  0.00,  0.0),
             (0.54,  0.00,  0.0),
-            (0.66, -0.52, -3.5),  # Pivoting off-axis around planted right hand!
-            (0.76, -0.62,  1.0),  # Half-sideways bail orientation as feet whip over
+            (0.66, -0.58, -3.8),  # Pivoting off-axis around planted right hand!
+            (0.76, -0.66,  1.0),  # Half-sideways bail orientation as feet whip over
             (0.86, -0.10,  2.5),  # Untwists cleanly back to facing target on landing!
             (1.00,  0.00,  0.0),
         ])
@@ -533,8 +534,8 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.14, -0.22, 0.0),
             (0.30, -0.38, 0.0),
             (0.46, -0.22, 0.0),
-            (0.55, -0.26, 0.0),
-            (0.68, -0.58, 0.0),  # Shoulder twisting off single support arm!
+            (0.55, -0.28, 0.0),
+            (0.66, -0.68, 0.0),  # Fluid shoulder twist off single support arm!
             (0.80, -0.28, 0.0),
             (1.00,  0.00, 0.0),
         ])
@@ -543,8 +544,8 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.37, 0.24, 0.0),
             (0.46, 0.56, 0.0),  # Non-kicking hip dropped toward ground at vertical vertex!
             (0.55, 0.54, 0.0),  # Hold hip drop through slight pause
-            (0.66, 0.72, 0.0),  # Rolling sideways off single arm as he bails!
-            (0.78, 0.32, 0.0),  # Leveling hips as feet catch ground
+            (0.66, 0.78, 0.0),  # Rolling fluidly sideways off single arm as he bails!
+            (0.78, 0.34, 0.0),  # Leveling hips as feet catch ground
             (0.88, 0.00, 0.0),
             (1.00, 0.00, 0.0),
         ]) + strain_q
@@ -553,9 +554,9 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.30, -0.26, 0.0),
             (0.37, -0.34, 0.0),
             (0.46, -0.22, 0.0),
-            (0.55, -0.28, 0.0),
-            (0.67, -0.68, 0.0),  # Off-axis cartwheel tilt over hand_r!
-            (0.79, -0.28, 0.0),
+            (0.55, -0.30, 0.0),
+            (0.66, -0.84, 0.0),  # Deep fluid side-curve through single-arm bail!
+            (0.78, -0.34, 0.0),
             (0.90,  0.00, 0.0),
             (1.00,  0.00, 0.0),
         ])
@@ -580,9 +581,9 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.37, 0.98,     0.0),      # MAX SPRING COMPRESSION!
             (0.46, 0.05,    -2.8),      # Locked vertical rebound!
             (0.55, 0.06,     0.3),      # Pause at vertex
-            (0.65, 0.34,     2.5),      # Slight bend absorbing off-axis tip before bail push!
-            (0.72, 0.06,    -3.5),      # Snappy bail push-off off dirt!
-            (0.85, 0.45,     0.0),
+            (0.65, 0.42,     2.8),      # Softer elbow bend absorbing off-axis tip before bail push!
+            (0.72, 0.08,    -3.5),      # Snappy bail push-off off dirt!
+            (0.85, 0.48,     0.0),
             (1.00, ARCH_ELB, 0.0),
         ])
         arm_r = ArmPose(
@@ -592,7 +593,7 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             roll=heval(u, [(0.00, 0.52, 0.0), (0.30, 0.26, 0.0), (0.37, 0.44, 0.0), (0.46, 0.12, 0.0), (0.66, 0.35, 0.0), (1.00, 0.52, 0.0)]),
             elbow=r_elb,
         )
-        # Turkey arm (arm_l): flares wide in vertical handstand -> whips around for counterbalance during bail flip!
+        # Turkey arm (arm_l): flares wide in vertical handstand -> whips fluidly for counterbalance during bail flip!
         arm_l = ArmPose(
             mode="fk",
             swing=heval(u, [
@@ -601,13 +602,13 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
                 (0.30, -0.35,     -2.5),
                 (0.46,  1.15,      0.0),  # Flared wide out & high in vertical handstand!
                 (0.55,  1.15,      0.0),
-                (0.68,  0.40,     -2.5),  # Windmilling counterbalance as he bails over!
+                (0.68,  0.35,     -2.5),  # Windmilling counterbalance as he bails over!
                 (0.82,  0.85,      3.0),  # Catching balance on landing
                 (1.00, ARCH_SWING, 0.0),
             ]),
             yaw=heval(u, [(0.00, -0.12, 0.0), (0.46, -0.25, 0.0), (0.68, -0.50, 0.0), (1.00, -0.12, 0.0)]),
             roll=heval(u, [(0.00, -0.52, 0.0), (0.30, -0.62, 0.0), (0.46, -1.25, 0.0), (0.68, -1.15, 0.0), (1.00, -0.52, 0.0)]),
-            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.30, 0.50, 0.0), (0.46, 0.42, 0.0), (0.68, 0.60, 0.0), (1.00, ARCH_ELB, 0.0)]),
+            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.30, 0.50, 0.0), (0.46, 0.42, 0.0), (0.68, 0.72, 0.0), (1.00, ARCH_ELB, 0.0)]),
         )
         sh_r_y = heval(u, [
             (0.00, ARCH_SH_Y, 0.0),
@@ -615,21 +616,21 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.37, -0.15,     0.0),
             (0.46,  0.04,     0.0),
             (0.55,  0.04,     0.0),
-            (0.66, -0.06,     0.0),
+            (0.66, -0.08,     0.0),
             (0.73,  0.08,     0.0),  # Bail push-off!
             (1.00, ARCH_SH_Y, 0.0),
         ])
-        # Balance leg (leg_r): tucked b-boy style at vertical vertex -> WHIPS OVER FIRST reaching for the ground
-        # behind him as he bails out of the handstand, landing first at u=0.78!
+        # Balance leg (leg_r): tucked b-boy style at vertical vertex -> stays ATHLETICALLY BENT (cat-like!)
+        # as it reaches down toward the dirt behind him, catching the ground first at u=0.78!
         leg_r_ang = heval(u, [
             (0.00, -0.46, 0.0),
             (0.14, -0.52, 0.0),
             (0.30, -0.54, 0.0),
             (0.37, -0.68, 0.0),
             (0.46,  0.55, 0.0),  # Tucked balance leg at vertical vertex
-            (0.55,  0.60, 0.8),  # Begins reaching over past vertical!
-            (0.68,  0.88, 0.5),  # Leading leg reaching down toward the dirt behind him!
-            (0.78, -0.30, -5.0), # FOOT_R CATCHES THE GROUND FIRST!
+            (0.55,  0.62, 0.8),  # Begins reaching over past vertical
+            (0.66,  0.96, 0.6),  # Curved reach down toward dirt (not a stiff board!)
+            (0.78, -0.34, -5.0), # FOOT_R CATCHES THE GROUND FIRST!
             (0.85, -0.78, 0.0),  # Deep landing absorption bend
             (1.00, -0.46, 0.0),
         ])
@@ -639,23 +640,23 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.30, 1.44, 0.0),
             (0.37, 1.72, 0.0),
             (0.46, 1.72, 0.0),   # Tight b-boy tuck at vertex
-            (0.55, 1.55, -2.0),
-            (0.68, 0.42, -3.5),  # Extending down to catch the ground!
-            (0.78, 0.65,  3.0),  # Touchdown -> absorbs impact!
+            (0.55, 1.62, -1.2),
+            (0.66, 1.05, -2.5),  # Keeps athletic cat-like knee bend on descent (never stiff/straight!)
+            (0.78, 0.82,  2.5),  # Touchdown -> absorbs impact!
             (0.85, 1.28,  0.0),  # Deep springy knee absorption
             (1.00, 0.76,  0.0),
         ])
-        # Main attacking leg (leg_l): spears vertical (>2.0m) -> holds slight pause -> trails in a dramatic
-        # scissor/split arc over the top of the bail flip, landing second right after foot_r (u=0.83)!
+        # Main attacking leg (leg_l): spears vertical (>2.0m) -> holds slight pause -> RELAXES & WHIPS
+        # with a fluid trailing knee bend as his hips curve over, landing second right after foot_r!
         leg_l_ang = heval(u, [
             (0.00, -0.46,  0.0),
             (0.14, -0.58, -0.8),
             (0.30, -1.25, -3.6),
             (0.37, -1.48, -1.2),
             (0.46, -0.42,  0.0),  # DEAD VERTICAL >2.0m KICK!
-            (0.55, -0.36,  0.8),  # Slight pause -> starts tipping over!
-            (0.68, -0.18,  2.5),  # Trailing leg in dramatic scissor-split over the top!
-            (0.78,  0.22, -1.5),  # Whipping down behind foot_r!
+            (0.55, -0.34,  1.0),  # Slight pause -> starts tipping over!
+            (0.66,  0.08,  3.2),  # Trailing leg curving gracefully behind his arched back!
+            (0.78,  0.22, -1.8),  # Whipping down behind foot_r!
             (0.85, -0.72, -3.5),  # FOOT_L CATCHES THE GROUND SECOND!
             (1.00, -0.46,  0.0),
         ])
@@ -664,9 +665,10 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.14, 0.92,  0.0),
             (0.36, 1.54,  0.0),
             (0.46, 0.03, -6.0),   # Razor-straight vertical spear!
-            (0.55, 0.04,  0.0),   # Held straight through pause
-            (0.70, 0.14,  1.2),   # Straight split arc over the top!
-            (0.84, 1.22,  2.5),   # Absorbs landing!
+            (0.55, 0.06,  1.5),   # Relaxes out of locked freeze as balance tips!
+            (0.66, 0.92,  4.5),   # Fluid martial-arts trailing knee bend (eliminates rigid flagpole look!)
+            (0.76, 1.15,  1.2),   # Cat-like coil coming down
+            (0.84, 1.22,  0.5),   # Absorbs landing!
             (1.00, 0.76,  0.0),
         ])
         pose = Pose(
