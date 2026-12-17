@@ -173,23 +173,49 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
     ], segs=7, color=fur_dark))
     foot_paw = upload_mesh(make_box(0.16, 0.09, 0.25, fur_dark))
 
-    # Wind Waker ReDead-tapered spindly-base bear head: narrow skull base flaring into cute Banjo-Kazooie face!
+    # Wind Waker ReDead-tapered spindly-base bear head with MAULED / EATEN-OFF BLOODY SNOUT HOLE!
     head_cranium = upload_mesh(make_lathe([
         (0.052, -0.04), (0.105, 0.03), (0.195, 0.13), (0.20, 0.24), (0.13, 0.32), (0.01, 0.35)
     ], segs=9, color=fur_light, rx_scale=1.06, rz_scale=1.00))
-    snout = upload_mesh(make_lathe([
-        (0.13, 0.0), (0.115, 0.12), (0.080, 0.24), (0.035, 0.30)
-    ], segs=7, color=pink_snout, rx_scale=1.15, rz_scale=0.92))
-    nose = upload_mesh(make_octa_puff(0.068, nose_blk))
-    mouth_dark = upload_mesh(make_box(0.15, 0.062, 0.08, (0.12, 0.05, 0.09)))
-    tongue = upload_mesh(make_octa_puff(0.052, tongue_c))
-    tooth = upload_mesh(make_box(0.026, 0.036, 0.02, (0.98, 0.96, 0.95)))
+    snout_hole_void = upload_mesh(make_lathe([
+        (0.01, 0.0), (0.088, 0.02), (0.108, 0.055), (0.072, 0.065)
+    ], segs=8, color=(0.07, 0.01, 0.02), rx_scale=1.12, rz_scale=0.92))
+    snout_gore_rim = upload_mesh(make_lathe([
+        (0.118, 0.0), (0.132, 0.04), (0.095, 0.075)
+    ], segs=8, color=blood_fresh, rx_scale=1.14, rz_scale=0.95))
+    snout_remnant = upload_mesh(make_octa_puff(0.055, pink_snout))
+    face_flesh_bit = upload_mesh(make_lathe([
+        (0.022, 0.0), (0.014, -0.045), (0.004, -0.095)
+    ], segs=4, color=blood_fresh))
+    tooth = upload_mesh(make_box(0.022, 0.036, 0.02, bone_ivory))
     eye_white = upload_mesh(make_octa_puff(0.068, eye_wht))
     eye_ring = upload_mesh(make_octa_puff(0.040, eye_iris))
     eye_dot = upload_mesh(make_octa_puff(0.025, eye_pupil))
     brow = upload_mesh(make_box(0.115, 0.034, 0.05, fur_dark))
     ear_outer = upload_mesh(make_lathe([(0.085, 0.0), (0.055, 0.09), (0.01, 0.14)], segs=5, color=fur_light, rz_scale=0.55))
     ear_inner = upload_mesh(make_lathe([(0.055, 0.01), (0.035, 0.07), (0.008, 0.11)], segs=5, color=pink_soft, rz_scale=0.45))
+
+    # RAW UNCOOKED TURKEY MAUL (slid over Ham-Bear's LEFT fist like a massive raw poultry boxing glove!)
+    tk_skin  = (0.97, 0.85, 0.84)   # Raw uncooked pinkish-white turkey skin
+    tk_blush = (0.93, 0.72, 0.75)   # Subtle raw pink poultry flesh undertone
+    tk_cav   = (0.56, 0.10, 0.16)   # Hollow raw cavity opening where left fist enters!
+    turkey_body = upload_mesh(make_lathe([
+        (0.135, 0.06), (0.185, -0.04), (0.205, -0.17), (0.170, -0.30), (0.095, -0.39), (0.015, -0.43)
+    ], segs=10, color=tk_skin, rx_scale=0.96, rz_scale=1.12))
+    turkey_cavity_rim = upload_mesh(make_lathe([
+        (0.142, 0.04), (0.155, 0.08), (0.110, 0.06)
+    ], segs=9, color=tk_cav, rx_scale=0.96, rz_scale=1.08))
+    turkey_drum_meat = upload_mesh(make_lathe([
+        (0.048, 0.0), (0.088, 0.07), (0.082, 0.16), (0.042, 0.23), (0.022, 0.26)
+    ], segs=8, color=tk_blush, rx_scale=1.05, rz_scale=1.0))
+    turkey_drum_bone = upload_mesh(make_lathe([
+        (0.022, 0.0), (0.019, 0.08), (0.024, 0.13)
+    ], segs=6, color=bone_ivory))
+    turkey_knuckle = upload_mesh(make_octa_puff(0.030, bone_ivory))
+    turkey_wing = upload_mesh(make_lathe([
+        (0.042, 0.0), (0.060, -0.07), (0.044, -0.15), (0.016, -0.20)
+    ], segs=6, color=tk_skin, rx_scale=0.55, rz_scale=1.15))
+    turkey_tail = upload_mesh(make_lathe([(0.055, 0.0), (0.038, 0.05), (0.008, 0.09)], segs=5, color=tk_blush))
 
     return {
         "torso_upper": torso_upper, "torso_lower": torso_lower, "belly_patch": belly_patch,
@@ -203,10 +229,14 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
         "upper_arm": upper_arm, "elbow": elbow, "forearm": forearm,
         "hand": fist, "fist_pad": fist_pad,
         "thigh": thigh, "knee": knee, "shin": shin, "foot_paw": foot_paw,
-        "head_cranium": head_cranium, "snout": snout, "nose": nose,
-        "mouth_dark": mouth_dark, "tongue": tongue, "tooth": tooth,
+        "head_cranium": head_cranium,
+        "snout_hole_void": snout_hole_void, "snout_gore_rim": snout_gore_rim,
+        "snout_remnant": snout_remnant, "face_flesh_bit": face_flesh_bit, "tooth": tooth,
         "eye_white": eye_white, "eye_ring": eye_ring, "eye_dot": eye_dot, "brow": brow,
         "ear_outer": ear_outer, "ear_inner": ear_inner,
+        "turkey_body": turkey_body, "turkey_cavity_rim": turkey_cavity_rim,
+        "turkey_drum_meat": turkey_drum_meat, "turkey_drum_bone": turkey_drum_bone,
+        "turkey_knuckle": turkey_knuckle, "turkey_wing": turkey_wing, "turkey_tail": turkey_tail,
     }
 
 
@@ -539,9 +569,31 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
 
     # Articulated 2-bone muscular arms, boxer fists, & springy athletic legs via rig.draw_limbs()
     draw_limbs(draw_fn, joints, meshes, emissive=emissive)
+    draw_fn(meshes["fist_pad"], joints["hand_r"] @ mat4_translate(0.0, -0.02, 0.06), emissive=emissive)
     for k in ("r", "l"):
-        draw_fn(meshes["fist_pad"], joints[f"hand_{k}"] @ mat4_translate(0.0, -0.02, 0.06), emissive=emissive)
         draw_fn(meshes["foot_paw"], joints[f"foot_{k}"] @ mat4_translate(0.0, 0.03, 0.07), emissive=emissive)
+
+    # 5b. RAW UNCOOKED TURKEY MAUL slid right over Ham-Bear's LEFT fist (joints["hand_l"])!
+    tk_m = joints["hand_l"] @ mat4_translate(0.0, 0.04, 0.02)
+    draw_fn(meshes["turkey_body"], tk_m, emissive=emissive + 0.06)
+    draw_fn(meshes["turkey_cavity_rim"], tk_m, emissive=emissive + 0.06)
+    draw_fn(meshes["turkey_tail"], tk_m @ mat4_translate(0.0, 0.04, -0.14) @ mat4_rot_x(-0.9), emissive=emissive + 0.05)
+    # Two BIG, super distinctive drumsticks jutting outward & forward with ivory bone ends!
+    for s_leg in (-1.0, 1.0):
+        dm_m = (
+            tk_m
+            @ mat4_translate(s_leg * 0.145, -0.06, 0.06)
+            @ mat4_rot_z(-s_leg * 0.72)
+            @ mat4_rot_x(0.88)
+        )
+        draw_fn(meshes["turkey_drum_meat"], dm_m, emissive=emissive + 0.05)
+        db_m = dm_m @ mat4_translate(0.0, 0.23, 0.0)
+        draw_fn(meshes["turkey_drum_bone"], db_m, emissive=emissive + 0.08)
+        draw_fn(meshes["turkey_knuckle"], db_m @ mat4_translate(-0.018, 0.13, 0.0), emissive=emissive + 0.08)
+        draw_fn(meshes["turkey_knuckle"], db_m @ mat4_translate(0.018, 0.13, 0.0), emissive=emissive + 0.08)
+        # Tucked little raw poultry wings on upper sides of turkey breast
+        wg_m = tk_m @ mat4_translate(s_leg * 0.175, -0.20, -0.02) @ mat4_rot_z(s_leg * 0.25) @ mat4_rot_x(0.35)
+        draw_fn(meshes["turkey_wing"], wg_m, emissive=emissive + 0.05)
 
     # 6. Spindly Articulated 3-Vertebra Cervical Neck matching his exposed spine (prevents head clipping into chest!)
     _nk0 = (u_torso @ np.array([0.0, 0.93, -0.02, 1.0], dtype=np.float32))[:3]
@@ -550,7 +602,6 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
     _nk_rot[:3, 3] = 0.0
     for ni in range(3):
         fn = (ni + 0.5) / 3.0
-        # Subtle slinky-spring bow at the mid-neck following head_roll & head_pitch!
         _bow = float(np.sin(fn * np.pi))
         _bow_local = np.array([pose.head_roll * 0.045 * _bow, 0.0, pose.head_pitch * 0.035 * _bow, 0.0], dtype=np.float32)
         _np = _nk0 * (1.0 - fn) + _nk1 * fn + (_nk_rot @ _bow_local)[:3]
@@ -566,22 +617,35 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
             draw_fn(meshes["neck_sinew"], n_mat, emissive=emissive)
         draw_fn(meshes["spine_spike"], n_mat @ mat4_translate(0.0, 0.0, -0.035) @ mat4_rot_x(-1.15) @ mat4_scale(0.8, 0.8, 0.8), emissive=emissive + 0.05)
 
-    # Expressive Wind Waker ReDead-tapered Banjo-Kazooie polar bear head
+    # 7. Wind Waker ReDead-tapered bear head with MAULED / EATEN-OFF BLOODY SNOUT CAVITY!
     draw_fn(meshes["head_cranium"], h_root, emissive=emissive)
-    sn_m = h_root @ mat4_translate(0.0, 0.07, 0.12) @ mat4_rot_x(np.pi * 0.48)
-    draw_fn(meshes["snout"], sn_m, emissive=emissive)
-    draw_fn(meshes["nose"], h_root @ mat4_translate(0.0, 0.08, 0.41) @ mat4_scale(1.15, 0.90, 1.0), emissive=emissive + 0.05)
-    draw_fn(meshes["mouth_dark"], h_root @ mat4_translate(0.0, -0.005, 0.24), emissive=emissive)
-    draw_fn(meshes["tongue"], h_root @ mat4_translate(0.015, -0.032, 0.27) @ mat4_scale(1.1, 0.65, 1.2), emissive=emissive + 0.08)
-    draw_fn(meshes["tooth"], h_root @ mat4_translate(-0.042, 0.018, 0.28), emissive=emissive + 0.08)
-    draw_fn(meshes["tooth"], h_root @ mat4_translate(0.042, 0.018, 0.28), emissive=emissive + 0.08)
+    # Jagged crimson rim + deep dark-red bloody cavity hole where his snout used to be
+    _hole_m = h_root @ mat4_translate(0.0, 0.075, 0.145) @ mat4_rot_x(np.pi * 0.50)
+    draw_fn(meshes["snout_gore_rim"], _hole_m, emissive=emissive + 0.08)
+    draw_fn(meshes["snout_hole_void"], _hole_m @ mat4_translate(0.0, 0.025, 0.0), emissive=emissive)
+    # Shredded pastel-pink snout remnants clinging to the torn wound edges
+    for rx_r, ry_r, rz_r, rsc_r in ((-0.105, 0.095, 0.17, 0.85), (0.100, 0.105, 0.165, 0.78), (0.01, 0.145, 0.175, 0.70)):
+        draw_fn(meshes["snout_remnant"], h_root @ mat4_translate(rx_r, ry_r, rz_r) @ mat4_scale(rsc_r, rsc_r * 0.75, rsc_r * 0.70), emissive=emissive)
+    # Exposed crooked jaw/snout bone shards & teeth inside the mauled bloody hole
+    for tx_b, ty_b, tz_b, trz_b in (
+        (-0.055, 0.115, 0.20, 0.28), (0.048, 0.112, 0.20, -0.22),
+        (-0.038, 0.030, 0.195, -0.18), (0.042, 0.032, 0.195, 0.24),
+    ):
+        draw_fn(meshes["tooth"], h_root @ mat4_translate(tx_b, ty_b, tz_b) @ mat4_rot_z(trz_b), emissive=emissive + 0.08)
+    # Swaying ragged bloody flesh bits dripping from the lower torn jaw rim
+    for fi_b, (fx_b, fy_b, fz_b, fph_b) in enumerate((
+        (-0.075, 0.025, 0.185, 0.3), (-0.022, 0.005, 0.195, 1.5),
+        (0.030, 0.008, 0.195, 2.7), (0.078, 0.028, 0.185, 4.0),
+    )):
+        _fsw = 0.18 * float(np.sin(t * 6.2 + fph_b)) - pose.head_roll * 0.45
+        draw_fn(meshes["face_flesh_bit"], h_root @ mat4_translate(fx_b, fy_b, fz_b) @ mat4_rot_z(_fsw), emissive=emissive + 0.08)
 
     for s_eye, sc_e, px_off in ((-1.0, 1.06, -0.008), (1.0, 0.92, 0.012)):
-        ey_m = h_root @ mat4_translate(s_eye * 0.085, 0.185, 0.185) @ mat4_scale(sc_e, sc_e * 1.15, sc_e)
+        ey_m = h_root @ mat4_translate(s_eye * 0.085, 0.195, 0.185) @ mat4_scale(sc_e, sc_e * 1.15, sc_e)
         draw_fn(meshes["eye_white"], ey_m, emissive=emissive + 0.18)
         draw_fn(meshes["eye_ring"], ey_m @ mat4_translate(px_off, -0.005, 0.048), emissive=emissive + 0.28)
         draw_fn(meshes["eye_dot"], ey_m @ mat4_translate(px_off * 1.2, -0.008, 0.068), emissive=emissive)
-        draw_fn(meshes["brow"], h_root @ mat4_translate(s_eye * 0.095, 0.255, 0.175) @ mat4_rot_z(s_eye * -0.22), emissive=emissive)
+        draw_fn(meshes["brow"], h_root @ mat4_translate(s_eye * 0.095, 0.265, 0.175) @ mat4_rot_z(s_eye * -0.22), emissive=emissive)
 
     for s_ear in (-1.0, 1.0):
         er_m = h_root @ mat4_translate(s_ear * 0.155, 0.27, -0.01) @ mat4_rot_z(-s_ear * 0.42)
