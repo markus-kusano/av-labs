@@ -4429,8 +4429,8 @@ def main():
                 b_state, b_u, demo_label = "HAM_WALK", (bt / 4.2), "HAM-BEAR: WAVY WALK"
                 bear_x, bear_z, bear_yaw = 0.0, -18.0 - bt * 1.15, np.pi
                 b_wph = bt * 6.8
-                # Front-facing camera slowly sweeping to 3/4 so you clearly see ham walk.mov opposite-circle groove!
-                b_ang = -0.05 + 0.68 * (bt / 4.2)
+                # Front-facing camera sweeping smoothly to full side profile so both wavy walk & intense back-bend read!
+                b_ang = -0.05 + 1.40 * (bt / 4.2)
             elif bt < 6.8:
                 b_state, b_u, demo_label = "BELLY_PAT", (bt - 4.2) / 2.6, "HAM-BEAR: BELLY PAT"
                 bear_x, bear_z, bear_yaw, b_wph = 0.0, -22.8, np.pi, 0.0
