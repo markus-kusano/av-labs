@@ -452,173 +452,181 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
         return pose, py_off, step_d, hit
 
     elif state == "CRAB_KICK":
-        # Breakdancing / crab-walk back-bend kick:
-        # 1. 0.00-0.18: Arches back even further past tipping point, extending non-turkey hand (hand_r) back.
-        # 2. 0.18-0.36: Rapid accelerating gravity fall backwards onto non-turkey hand (hand_r).
-        # 3. 0.36-0.48: Impact + rapid deceleration + SPRING COMPRESSION (elbow/shoulder/pelvis absorb weight & rebound).
-        # 4. 0.40-0.62: Crab-walk high martial-arts kick with opposite leg (leg_l) while hand_r + foot_r form tripod!
-        # 5. 0.62-0.72: Pre-push spring compression into hand_r.
-        # 6. 0.72-1.00: Explosive uncoiling press-up launching off hand_r -> airborne spring pop -> back-bend standing!
+        # Back-bend -> ONE-HANDED HANDSTAND devastating short-range face kick!
+        # 1. 0.00-0.16: Arches back even further past tipping point, reaching non-turkey hand (hand_r) back.
+        # 2. 0.16-0.33: Rapid accelerating gravity fall backwards onto non-turkey hand (hand_r).
+        # 3. 0.33-0.40: Impact + rapid deceleration + SPRING COMPRESSION (elbow/shoulder/pelvis absorb fall).
+        # 4. 0.40-0.58: EXPLOSIVE SPRING REBOUND into a ONE-HANDED HANDSTAND! Both feet fly off the ground;
+        #               opposite leg (leg_l) spears sky-high & forward into the face; balance leg (leg_r) tucks b-boy style!
+        # 5. 0.58-0.72: Drops back onto feet + hand_r into PRE-PUSH SPRING COMPRESSION.
+        # 6. 0.72-1.00: Explosive uncoiling press-up launching off hand_r -> airborne pop -> back-bend standing!
         step_d = heval(u, [
             (0.00,  0.00,  0.0),
-            (0.18, -0.06, -0.6),
-            (0.36, -0.36, -2.4),  # Accelerating backward fall into hand plant
-            (0.42, -0.44, -0.2),  # Rapid deceleration on hand catch
-            (0.62, -0.42,  0.1),  # Planted during kick
-            (0.72, -0.44,  0.0),  # Pre-push coil
-            (0.86, -0.02,  2.2),  # Explosive press-up forward launch!
+            (0.16, -0.06, -0.6),
+            (0.33, -0.36, -2.6),  # Rapidly accelerating backward fall into hand plant
+            (0.40, -0.44, -0.2),  # Rapid deceleration on hand catch
+            (0.52, -0.34,  0.4),  # Hips stack up over planted hand_r in one-handed handstand!
+            (0.60, -0.36, -0.2),
+            (0.72, -0.44,  0.0),  # Pre-push spring compression coil
+            (0.86, -0.02,  2.4),  # Explosive press-up forward launch!
             (1.00,  0.04,  0.0),
         ])
         py_off = heval(u, [
             (0.00, 0.47,  0.0),
-            (0.18, 0.45, -0.30),  # Slow tipping point
-            (0.36, 0.34, -1.55),  # Rapidly accelerating gravity drop into hand contact!
-            (0.42, 0.25,  0.0),   # SPRING COMPRESSION bottom (resisting fall!)
-            (0.50, 0.33,  0.20),  # Spring rebound up during kick!
-            (0.60, 0.34,  0.0),   # Hold crab-kick extension
-            (0.71, 0.25,  0.0),   # Pre-push spring compression coil!
-            (0.84, 0.60,  1.30),  # EXPLOSIVE uncoiling press-up (flies airborne off hand!)
+            (0.16, 0.45, -0.30),  # Slow tipping point
+            (0.33, 0.34, -1.75),  # Rapidly accelerating gravity drop into hand contact!
+            (0.40, 0.25,  0.0),   # SPRING COMPRESSION bottom (resisting fall!)
+            (0.52, 0.80,  0.40),  # ONE-HANDED HANDSTAND APEX (hips stacked ~1m high over hand_r!)
+            (0.60, 0.76, -0.60),  # Brief freeze at devastating face-kick apex
+            (0.72, 0.25,  0.0),   # Pre-push spring compression coil!
+            (0.85, 0.62,  1.35),  # EXPLOSIVE uncoiling press-up (flies airborne off hand!)
             (0.93, 0.44, -0.25),  # Soft landing settle
             (1.00, 0.47,  0.0),
         ])
         pelvis_pitch = heval(u, [
             (0.00, ARCH_PELVIS,  0.0),
-            (0.18,  0.54,       -0.4),   # Hips thrust even further before tipping
-            (0.36, -0.64,       -5.6),   # Accelerating backward tip!
-            (0.42, -0.82,        0.0),   # Spring compression dip
-            (0.52, -0.68,        0.3),   # Hip drive upward into crab kick
-            (0.64, -0.72,       -0.2),
-            (0.71, -0.84,        0.0),   # Pre-push coil
-            (0.85,  0.54,        3.8),   # Uncoiling snap back upright!
+            (0.16,  0.54,       -0.4),   # Hips thrust even further before tipping
+            (0.33, -0.66,       -6.0),   # Accelerating backward fall!
+            (0.40, -0.84,       -1.5),   # Spring compression dip
+            (0.52, -1.76,        0.0),   # INVERTED ONE-HANDED HANDSTAND!
+            (0.60, -1.68,        1.5),   # Hold inverted apex
+            (0.72, -0.84,        2.0),   # Pre-push coil back down
+            (0.85,  0.54,        4.0),   # Uncoiling snap back upright!
             (1.00, ARCH_PELVIS,  0.0),
         ])
         torso_lean = heval(u, [
             (0.00, ARCH_LEAN,  0.0),
-            (0.18, -1.58,     -1.2),     # Deeper demonic back-bend!
-            (0.36, -1.06,      2.5),     # Total torso pitch = pelvis + lean ≈ -1.70 rad
-            (0.42, -0.94,      0.0),     # Compressed into hand_r
-            (0.54, -1.00,      0.0),
-            (0.71, -0.90,      0.0),     # Pre-push compression
+            (0.16, -1.60,     -1.2),     # Deeper demonic back-bend!
+            (0.33, -1.04,      2.5),
+            (0.40, -0.94,      0.5),     # Compressed into hand_r
+            (0.52, -0.74,      0.0),     # Straightened strong handstand line (total pitch = -2.50 rad!)
+            (0.60, -0.78,      0.0),
+            (0.72, -0.90,      0.0),     # Pre-push compression
             (0.85, -1.44,     -1.2),     # Whipping back into arch
             (1.00, ARCH_LEAN,  0.0),
         ])
-        # Twist & roll slightly toward support hand (hand_r, +X) so right shoulder stacks over planted hand!
+        # Twist & roll toward support hand (hand_r, +X) so right shoulder stacks cleanly over planted hand!
         torso_twist = heval(u, [
             (0.00,  0.00, 0.0),
-            (0.18, -0.22, 0.0),
-            (0.36, -0.38, 0.0),
-            (0.52, -0.46, 0.0),
-            (0.71, -0.40, 0.0),
+            (0.16, -0.22, 0.0),
+            (0.33, -0.38, 0.0),
+            (0.52, -0.35, 0.0),
+            (0.72, -0.40, 0.0),
             (0.86, -0.06, 0.0),
             (1.00,  0.00, 0.0),
         ])
         rag_roll = heval(u, [
             (0.00,  0.00, 0.0),
-            (0.36, -0.26, 0.0),
-            (0.42, -0.34, 0.0),  # Lean weight into hand_r on spring compression
-            (0.52, -0.30, 0.0),  # Open left hip high for leg_l kick!
-            (0.71, -0.34, 0.0),
+            (0.33, -0.26, 0.0),
+            (0.40, -0.34, 0.0),
+            (0.52, -0.28, 0.0),
+            (0.72, -0.34, 0.0),
             (0.86,  0.04, 0.0),
             (1.00,  0.00, 0.0),
         ])
-        # Support arm (arm_r, non-turkey hand): reaches back straight -> catches ground -> COMPRESSES -> UNCOILS!
-        # Pitch compensates during elbow bend so hand_r stays pinned to the same spot on the dirt!
+        # Support arm (arm_r, non-turkey hand): reaches back -> catches ground -> COMPRESSES ->
+        # EXTENDS LOCKED-STRONG into one-handed handstand -> PRE-PUSH COILS -> EXPLOSIVE UNCOIL!
         r_sw = heval(u, [
             (0.00, ARCH_SWING,  0.0),
-            (0.18, 2.25,        1.5),   # Reaching back toward the dirt
-            (0.36, 2.48,        0.6),   # Hand_r plants behind torso!
-            (0.42, 2.74,        0.0),   # Compensates for elbow compression so fist stays pinned!
-            (0.52, 2.50,        0.0),   # Rebounds firm during kick
-            (0.71, 2.76,        0.0),   # Pre-push coil compression (pinned on dirt!)
-            (0.81, 2.58,       -0.8),   # Explosive push-off extension!
+            (0.16, 2.25,        1.5),   # Reaching back toward dirt
+            (0.33, 2.48,        0.6),   # Hand_r plants behind torso!
+            (0.40, 2.74,        0.8),   # Elbow compression (fist stays pinned!)
+            (0.52, 3.35,        0.0),   # Straight overhead handstand pillar!
+            (0.60, 3.30,       -0.4),
+            (0.72, 2.76,        0.0),   # Pre-push coil compression (pinned on dirt!)
+            (0.82, 2.58,       -0.8),   # Explosive push-off extension!
             (0.92, 2.08,       -1.5),
             (1.00, ARCH_SWING,  0.0),
         ])
         r_elb = heval(u, [
             (0.00, ARCH_ELB, 0.0),
-            (0.18, 0.12,     0.0),      # Extended reaching for ground
-            (0.36, 0.16,     3.5),      # Contact! Rapidly bending into spring absorption
-            (0.42, 0.96,     0.0),      # MAX SPRING COMPRESSION on landing!
-            (0.50, 0.34,    -1.2),      # Spring rebound firm support during kick
-            (0.62, 0.40,     0.4),
-            (0.71, 1.04,     0.0),      # MAX PRE-PUSH SPRING COIL!
-            (0.81, 0.06,    -3.5),      # EXPLOSIVE UNCOIL pushing off the ground!
+            (0.16, 0.12,     0.0),      # Extended reaching for ground
+            (0.33, 0.16,     4.2),      # Contact! Rapidly bending into spring absorption
+            (0.40, 0.98,     0.0),      # MAX SPRING COMPRESSION on landing!
+            (0.51, 0.08,    -2.5),      # LOCKED-STRONG SPRING REBOUND into one-handed handstand!
+            (0.60, 0.12,     0.6),
+            (0.72, 1.04,     0.0),      # MAX PRE-PUSH SPRING COIL!
+            (0.82, 0.06,    -3.8),      # EXPLOSIVE UNCOIL pushing off the ground!
             (0.92, 0.24,     0.0),
             (1.00, ARCH_ELB, 0.0),
         ])
         arm_r = ArmPose(
             mode="fk",
             swing=r_sw,
-            yaw=heval(u, [(0.00, 0.12, 0.0), (0.36, -0.18, 0.0), (0.71, -0.18, 0.0), (1.00, 0.12, 0.0)]),
-            roll=heval(u, [(0.00, 0.52, 0.0), (0.36, 0.26, 0.0), (0.42, 0.44, 0.0), (0.71, 0.44, 0.0), (1.00, 0.52, 0.0)]),
+            yaw=heval(u, [(0.00, 0.12, 0.0), (0.33, -0.18, 0.0), (0.52, -0.15, 0.0), (0.72, -0.18, 0.0), (1.00, 0.12, 0.0)]),
+            roll=heval(u, [(0.00, 0.52, 0.0), (0.33, 0.26, 0.0), (0.40, 0.44, 0.0), (0.52, 0.20, 0.0), (0.72, 0.44, 0.0), (1.00, 0.52, 0.0)]),
             elbow=r_elb,
         )
-        # Turkey arm (arm_l): flung UP & OUT clearly off the ground (~0.76m high!) as breakdance counterbalance!
+        # Turkey arm (arm_l): flares wide & UP for breakdance handstand balance (turkey clearly off the ground!)
         arm_l = ArmPose(
             mode="fk",
             swing=heval(u, [
                 (0.00, ARCH_SWING, 0.0),
-                (0.18, 1.25,      -2.0),
-                (0.36, -0.35,     -2.5),
-                (0.52, -0.55,      0.0),  # Raw turkey held HIGH in the air (~0.76m) clear of the dirt!
-                (0.71, -0.25,      1.5),
+                (0.16, 1.25,      -2.0),
+                (0.33, -0.35,     -2.5),
+                (0.52,  0.45,      0.0),  # Flared out & up during inverted handstand (clear of ground!)
+                (0.72, -0.25,      1.5),
                 (0.85,  1.25,      3.0),
                 (1.00, ARCH_SWING, 0.0),
             ]),
-            yaw=heval(u, [(0.00, -0.12, 0.0), (0.52, -0.25, 0.0), (1.00, -0.12, 0.0)]),
-            roll=heval(u, [(0.00, -0.52, 0.0), (0.36, -0.62, 0.0), (0.52, -0.65, 0.0), (0.71, -0.60, 0.0), (1.00, -0.52, 0.0)]),
-            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.36, 0.50, 0.0), (0.52, 0.45, 0.0), (0.71, 0.55, 0.0), (1.00, ARCH_ELB, 0.0)]),
+            yaw=heval(u, [(0.00, -0.12, 0.0), (0.52, -0.35, 0.0), (1.00, -0.12, 0.0)]),
+            roll=heval(u, [(0.00, -0.52, 0.0), (0.33, -0.62, 0.0), (0.52, -1.25, 0.0), (0.72, -0.60, 0.0), (1.00, -0.52, 0.0)]),
+            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.33, 0.50, 0.0), (0.52, 0.55, 0.0), (0.72, 0.55, 0.0), (1.00, ARCH_ELB, 0.0)]),
         )
-        # Support shoulder (sh_r_y) compresses into socket on impact & pre-push, then drives down on push-off!
+        # Support shoulder (sh_r_y) compresses into socket on impact & pre-push, then drives strong on handstand & uncoil!
         sh_r_y = heval(u, [
             (0.00, ARCH_SH_Y, 0.0),
-            (0.36, -0.02,     0.0),
-            (0.42, -0.14,     0.0),  # Shoulder spring compression!
-            (0.52, -0.04,     0.0),
-            (0.71, -0.15,     0.0),  # Pre-push shoulder compression!
+            (0.33, -0.02,     0.0),
+            (0.40, -0.15,     0.0),  # Shoulder spring compression!
+            (0.52,  0.02,     0.0),  # Driven strong into handstand!
+            (0.72, -0.15,     0.0),  # Pre-push shoulder compression!
             (0.82,  0.08,     0.0),  # Explosive uncoil!
             (1.00, ARCH_SH_Y, 0.0),
         ])
-        # Planted right leg (leg_r, same side as planted hand_r) stays flush on ground in crab tripod;
-        # Opposite left leg (leg_l) chambers tightly as he falls -> WHIPS SKY-HIGH in a breakdance crab-kick!
+        # Balance leg (leg_r, same side as planted hand_r): pushes off ground on spring rebound into a crisp
+        # airborne b-boy tucked counterbalance bend, then lands back down for the pre-push coil!
         leg_r_ang = heval(u, [
             (0.00, -0.46, 0.0),
-            (0.18, -0.52, 0.0),
-            (0.36, -0.54, 0.0),  # Thigh angled forward in crab stance (foot_r flush on ground!)
-            (0.42, -0.68, 0.0),  # Absorbs spring dip without sinking foot_r!
-            (0.52, -0.52, 0.0),  # Firm tripod during kick
-            (0.71, -0.68, 0.0),  # Pre-push compression
+            (0.16, -0.52, 0.0),
+            (0.33, -0.54, 0.0),  # Grounded on impact
+            (0.40, -0.68, 0.0),  # Spring dip push-off
+            (0.52,  0.15, 0.0),  # AIRBORNE b-boy balance leg angled counter-back!
+            (0.60,  0.10, 0.0),
+            (0.72, -0.68, 0.0),  # Lands back down compressed for pre-push!
             (0.85, -0.34, 0.0),
             (1.00, -0.46, 0.0),
         ])
         knee_r_ang = heval(u, [
             (0.00, 0.76, 0.0),
-            (0.18, 0.88, 0.0),
-            (0.36, 1.44, 0.0),   # Shin straight down to floor!
-            (0.42, 1.72, 0.0),   # Knee spring compression on landing
-            (0.52, 1.44, 0.0),
-            (0.71, 1.74, 0.0),   # Pre-push coil
+            (0.16, 0.88, 0.0),
+            (0.33, 1.44, 0.0),   # Shin straight down on impact
+            (0.40, 1.72, 0.0),   # Spring compression
+            (0.52, 1.68, 0.0),   # Tight b-boy tucked balance knee in mid-air!
+            (0.60, 1.62, 0.0),
+            (0.72, 1.74, 0.0),   # Pre-push coil
             (0.85, 0.56, 0.0),   # Pop up!
             (1.00, 0.76, 0.0),
         ])
+        # Main attacking leg (leg_l, opposite planted hand_r): chambers tightly on landing compression ->
+        # SPEARS SKY-HIGH & FORWARD (~1.65m!) straight into an opponent's face during the one-handed handstand!
         leg_l_ang = heval(u, [
             (0.00, -0.46,  0.0),
-            (0.18, -0.58, -0.8),
-            (0.36, -1.25, -3.5),  # Whipping upward as he falls back!
-            (0.42, -1.55, -2.5),  # Chambered high at impact
-            (0.52, -2.18,  0.0),  # SKY-HIGH BREAKDANCE CRAB-WALK KICK!
-            (0.60, -2.02,  1.6),  # Hold kick apex briefly
-            (0.71, -0.68,  3.5),  # Snaps down to plant flush for push-off!
+            (0.16, -0.58, -0.8),
+            (0.33, -1.25, -3.5),  # Whipping upward as he falls back!
+            (0.40, -1.45, -1.2),  # Chambered tight during spring compression
+            (0.52, -0.95,  0.0),  # With pelvis inverted -1.76 rad, -0.95 spears UP & FORWARD right at face height!
+            (0.60, -0.88,  0.8),  # Hold devastating kick apex briefly
+            (0.72, -0.68,  2.5),  # Snaps down to plant flush for push-off!
             (0.85, -0.34,  0.0),
             (1.00, -0.46,  0.0),
         ])
         knee_l_ang = heval(u, [
             (0.00, 0.76,  0.0),
-            (0.18, 0.92,  0.0),
-            (0.38, 1.48,  0.0),   # Tight martial-arts chamber!
-            (0.50, 0.04, -5.2),   # RAZOR-STRAIGHT SKY SNAP KICK!
-            (0.60, 0.10,  0.8),
-            (0.71, 1.72,  0.0),   # Plants back down flush & compressed
+            (0.16, 0.92,  0.0),
+            (0.38, 1.52,  0.0),   # Tight martial-arts chamber!
+            (0.51, 0.04, -5.5),   # RAZOR-STRAIGHT DEVASTATING FACE SNAP KICK!
+            (0.60, 0.08,  0.6),
+            (0.72, 1.72,  0.0),   # Plants back down flush & compressed
             (0.85, 0.56,  0.0),
             (1.00, 0.76,  0.0),
         ])
@@ -627,21 +635,21 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             torso_lean=torso_lean,
             torso_twist=torso_twist,
             pelvis_pitch=pelvis_pitch,
-            pelvis_roll=heval(u, [(0.00, 0.0, 0.0), (0.42, 0.22, 0.0), (0.52, 0.30, 0.0), (0.71, 0.18, 0.0), (1.00, 0.0, 0.0)]),
+            pelvis_roll=heval(u, [(0.00, 0.0, 0.0), (0.40, 0.22, 0.0), (0.52, 0.26, 0.0), (0.72, 0.18, 0.0), (1.00, 0.0, 0.0)]),
             rag_roll=rag_roll,
-            waist_z_off=heval(u, [(0.00, ARCH_WZ, 0.0), (0.42, -0.04, 0.0), (0.71, -0.04, 0.0), (1.00, ARCH_WZ, 0.0)]),
-            head_pitch=heval(u, [(0.00, ARCH_HP, 0.0), (0.36, 0.65, 0.0), (0.52, 0.78, 0.0), (0.71, 0.65, 0.0), (1.00, ARCH_HP, 0.0)]) + 0.12 * h_snap_p,
+            waist_z_off=heval(u, [(0.00, ARCH_WZ, 0.0), (0.40, -0.04, 0.0), (0.52, -0.02, 0.0), (0.72, -0.04, 0.0), (1.00, ARCH_WZ, 0.0)]),
+            head_pitch=heval(u, [(0.00, ARCH_HP, 0.0), (0.33, 0.65, 0.0), (0.52, 0.85, 0.0), (0.72, 0.65, 0.0), (1.00, ARCH_HP, 0.0)]) + 0.12 * h_snap_p,
             head_yaw=heval(u, [(0.00, 0.0, 0.0), (0.52, 0.35, 0.0), (1.00, 0.0, 0.0)]) + 0.18 * h_snap_y,
             head_roll=0.22 * h_snap_r + 0.08 * h_shud_r,
             sh_r_y=sh_r_y,
             sh_l_y=heval(u, [(0.00, ARCH_SH_Y, 0.0), (0.52, 0.08, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
-            sh_r_z=heval(u, [(0.00, ARCH_SH_Z, 0.0), (0.42, -0.14, 0.0), (0.71, -0.14, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
+            sh_r_z=heval(u, [(0.00, ARCH_SH_Z, 0.0), (0.40, -0.14, 0.0), (0.52, -0.06, 0.0), (0.72, -0.14, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
             sh_l_z=ARCH_SH_Z,
             foot_lunge=True,
             leg_l_ang=leg_l_ang,
             leg_r_ang=leg_r_ang,
-            leg_l_roll=heval(u, [(0.00, -0.16, 0.0), (0.52, -0.32, 0.0), (1.00, -0.16, 0.0)]),
-            leg_r_roll=0.18,
+            leg_l_roll=heval(u, [(0.00, -0.16, 0.0), (0.52, -0.22, 0.0), (1.00, -0.16, 0.0)]),
+            leg_r_roll=heval(u, [(0.00, 0.18, 0.0), (0.52, 0.44, 0.0), (0.72, 0.18, 0.0), (1.00, 0.18, 0.0)]),
             knee_l_ang=knee_l_ang,
             knee_r_ang=knee_r_ang,
             arm_r=arm_r,
