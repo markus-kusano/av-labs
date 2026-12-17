@@ -468,10 +468,10 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.13, -0.06, -0.7),
             (0.27, -0.36, -2.8),  # Accelerating backward fall into hand plant
             (0.34, -0.44, -0.2),  # Deceleration on hand catch
-            (0.46, -0.34, -0.3),  # Smooth vertical pendulum apex over planted hand_r
-            (0.60, -0.58, -2.0),  # Slow controlled back-bend tip past vertical
-            (0.72, -0.86, -2.2),  # Back-walkover bridge: hand_r planted + foot_r touching down!
-            (0.81, -1.14, -1.2),  # VOLDO EXTREME BACK-BEND FOLD (both feet planted!)
+            (0.46, -0.34, -0.2),  # Smooth vertical pendulum apex over planted hand_r
+            (0.59, -0.42, -1.0),  # Hips STAY HIGH over hand_r while legs pike downward!
+            (0.72, -0.74, -2.2),  # Controlled pike touchdown: both feet plant flat on dirt while hand_r still grounded!
+            (0.83, -1.12, -1.2),  # VOLDO EXTREME BACK-BEND FOLD (both feet planted!)
             (1.00, -1.20,  0.0),
         ])
         py_off = heval(u, [
@@ -479,46 +479,45 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.13, 0.45, -0.30),
             (0.27, 0.40, -1.65),  # Gravity drop into hand contact
             (0.34, 0.28,  0.0),   # SPRING COMPRESSION bottom!
-            (0.46, 1.13,  0.0),   # SINGLE SMOOTH PARABOLIC APEX (decelerates up -> slowly tips over!)
-            (0.60, 1.03, -1.80),  # Slow, controlled back-bending descent (hand_r dead-flush on dirt!)
-            (0.72, 0.48, -1.40),  # Creepy one-arm back-walkover bridge (hand_r AND foot_r on dirt!)
-            (0.81, 0.40,  0.0),   # VOLDO EXTREME BACK-BEND FOLD bottom (feet planted, knees bent, spine folded way back!)
-            (0.92, 0.45,  0.40),  # Creepy Voldo hip-thrust slither rise!
+            (0.46, 1.13,  0.0),   # SINGLE SMOOTH PARABOLIC APEX!
+            (0.59, 1.14, -1.00),  # Hips STAY HIGH in controlled pike handstand (hand_r dead-flush, head clear!)
+            (0.72, 0.56, -2.20),  # Controlled flat-foot pike touchdown (hand_r + both feet on ground!)
+            (0.83, 0.40,  0.0),   # VOLDO EXTREME BACK-BEND FOLD bottom
+            (0.93, 0.45,  0.40),  # Creepy Voldo hip-thrust slither rise!
             (1.00, 0.47,  0.0),
         ])
-        # FULL 360 BACK-WALKOVER -> VOLDO EXTREME BACK-BEND FOLD -> UNDULATING STAND-UP!
+        # CONTROLLED PIKE HANDSTAND DESCENT: pelvis stays high & inverted (-2.42 -> -2.88) while legs hinge down,
+        # then smoothly rolls through touchdown (-3.68) into Voldo fold (+0.76 - 2*pi)!
         pelvis_pitch = heval(u, [
             (0.00, ARCH_PELVIS,          0.0),
             (0.13,  0.58,               -0.2),  # Hips thrust forward as upper back gives out
             (0.27, -0.52,               -6.6),  # Rapidly accelerating backward fall
             (0.34, -0.82,               -1.8),  # Spring compression
-            (0.46, -2.42,               -1.0),  # Smooth pendulum apex: decelerates in -> slowly tips over!
-            (0.60, -3.00,               -5.2),  # Gradual, controlled back-bending descent!
-            (0.72, -3.95,               -10.5), # Back-walkover bridge -> whips hips forward into Voldo fold!
-            (0.81,  0.76 - TWO_PI,      -2.0),  # VOLDO FOLD: hips thrust WAY forward (+0.76) with feet planted!
-            (0.92,  0.62 - TWO_PI,       1.2),  # Undulating Voldo rise
+            (0.46, -2.42,               -0.8),  # Smooth pendulum apex
+            (0.59, -2.88,               -4.2),  # STAYS INVERTED/HIGH while legs lead down in a controlled pike!
+            (0.72, -3.72,               -8.5),  # Flat-foot pike touchdown on dirt!
+            (0.83,  0.76 - TWO_PI,      -2.0),  # VOLDO FOLD: hips thrust WAY forward (+0.76) with feet planted!
+            (0.93,  0.62 - TWO_PI,       1.2),  # Undulating Voldo rise
             (1.00, ARCH_PELVIS - TWO_PI, 0.0),
         ])
-        # Ultra-flexible Voldo spine: extreme collapse on fall -> slow bridge arch -> DEEP -2.38 BACK-BEND FOLD on landing
-        # -> creeps up out of the fold WITHOUT ever going straight or vertical!
+        # Spine stays controlled & upright-inverted during pike descent (-0.56 -> -0.78), then folds deep into Voldo!
         torso_lean = heval(u, [
             (0.00, ARCH_LEAN,  0.0),
             (0.13, -1.66,     -2.0),   # Back collapsing deeper as muscles give out!
             (0.22, -1.76,      0.0),   # MAX limp back-bend collapse
             (0.34, -1.04,      4.2),   # Spring compression
-            (0.46, -0.56,     -0.8),   # Smooth vertical apex -> starts curving into back-bend!
-            (0.60, -1.08,     -3.0),   # Deepening slowly into back-walkover bridge!
-            (0.72, -1.58,     -5.5),   # Folding even deeper as feet catch the ground!
-            (0.82, -2.36,      0.0),   # ULTRA-FLEXIBLE VOLDO FOLD (head hanging down behind knees/heels!)
-            (0.92, -1.85,      3.2),   # Slowly un-folding in a creepy back-bendy Voldo stand-up!
+            (0.46, -0.56,     -0.6),   # Smooth vertical apex
+            (0.59, -0.76,     -2.0),   # Controlled vertical-pike spine (NO horizontal plank!)
+            (0.72, -1.35,     -5.2),   # Folding smoothly as flat feet touch down!
+            (0.83, -2.36,      0.0),   # ULTRA-FLEXIBLE VOLDO FOLD (head hanging down behind knees/heels!)
+            (0.93, -1.85,      3.2),   # Slowly un-folding in a creepy back-bendy Voldo stand-up!
             (1.00, ARCH_LEAN,  0.0),
         ])
-        # Subtle single-arm off-axis balance drift + eerie Voldo hip-sway ripple on stand-up!
         spin_yaw = heval(u, [
             (0.00,  0.00,  0.0),
             (0.44,  0.00,  0.0),
-            (0.60, -0.18, -0.8),
-            (0.74, -0.22,  0.4),
+            (0.59, -0.14, -0.6),
+            (0.72, -0.20,  0.4),
             (0.88,  0.00,  0.0),
             (1.00,  0.00,  0.0),
         ])
@@ -526,18 +525,18 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.00,  0.00, 0.0),
             (0.13, -0.24, 0.0),
             (0.27, -0.38, 0.0),
-            (0.46, -0.24, -0.4),
-            (0.72, -0.20, 0.0),
-            (0.84,  0.28, 0.0),  # Eerie Voldo shoulder-twist ripple as he rises out of the fold!
-            (0.93, -0.18, 0.0),
+            (0.46, -0.24, -0.3),
+            (0.72, -0.18, 0.0),
+            (0.85,  0.28, 0.0),  # Eerie Voldo shoulder-twist ripple as he rises out of the fold!
+            (0.94, -0.18, 0.0),
             (1.00,  0.00, 0.0),
         ])
         pelvis_roll = heval(u, [
             (0.00,  0.00, 0.0),
             (0.34,  0.24, 0.0),
-            (0.46,  0.58, 0.2),   # Non-kicking hip dropped at apex
-            (0.62,  0.36, -1.6),
-            (0.74,  0.14, -0.8),
+            (0.46,  0.58, 0.0),   # Non-kicking hip dropped at apex
+            (0.59,  0.26, -2.2),  # Squaring hips cleanly as both legs pike down together!
+            (0.72,  0.08, -0.8),
             (0.85, -0.20, 0.0),   # Subtle Voldo hip-sway rising out of fold!
             (0.94,  0.12, 0.0),
             (1.00,  0.00, 0.0),
@@ -546,22 +545,22 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.00,  0.00, 0.0),
             (0.27, -0.26, 0.0),
             (0.34, -0.34, 0.0),
-            (0.46, -0.26, -0.3),
-            (0.72, -0.18, 0.0),
+            (0.46, -0.26, 0.0),
+            (0.72, -0.14, 0.0),
             (0.85,  0.32, 0.0),   # Voldo side-bend undulation while rising out of the back-bend fold!
             (0.94, -0.18, 0.0),
             (1.00,  0.00, 0.0),
         ])
-        # Support arm (arm_r): stays planted through bridge -> drapes limp behind him in Voldo fold -> rises!
+        # Support arm (arm_r): stays locked vertical on the ground throughout the entire controlled pike descent!
         r_sw = heval(u, [
             (0.00, ARCH_SWING,          0.0),
             (0.13, 2.38,                1.8),
             (0.27, 2.95,                0.8),
             (0.34, 2.92,                0.6),
-            (0.46, 3.68,                1.0),
-            (0.60, 5.10,                11.0),
-            (0.72, 7.08,                8.0),   # Still planted on dirt in bridge!
-            (0.82, 2.55 + TWO_PI,       0.0),   # Hanging limp down toward ground behind his heels in Voldo fold!
+            (0.46, 3.68,                1.0),   # Vertical apex pillar
+            (0.59, 4.45,                8.5),   # Locked vertical supporting the controlled pike!
+            (0.72, 6.85,                10.0),  # Still planted on dirt as flat feet land!
+            (0.83, 2.55 + TWO_PI,       0.0),   # Hanging limp behind his heels in Voldo fold!
             (1.00, ARCH_SWING + TWO_PI, 0.0),
         ])
         r_elb = heval(u, [
@@ -569,34 +568,35 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.13, 0.12,     0.0),
             (0.27, 0.16,     4.6),
             (0.34, 0.98,     0.0),
-            (0.46, 0.06,     0.2),
-            (0.60, 0.12,     0.4),
+            (0.46, 0.06,     0.1),
+            (0.59, 0.08,     0.3),   # Strong locked arm holding controlled pike!
             (0.72, 0.16,     0.5),
-            (0.82, 0.18,     0.0),   # Limp hanging arm in Voldo fold
+            (0.83, 0.18,     0.0),
             (1.00, ARCH_ELB, 0.0),
         ])
         arm_r = ArmPose(
             mode="fk",
             swing=r_sw,
             yaw=heval(u, [(0.00, 0.12, 0.0), (0.27, -0.18, 0.0), (0.46, -0.12, 0.0), (0.72, -0.10, 0.0), (1.00, 0.12, 0.0)]),
-            roll=heval(u, [(0.00, 0.52, 0.0), (0.27, 0.26, 0.0), (0.34, 0.44, 0.0), (0.46, 0.14, 0.0), (0.72, 0.16, 0.0), (0.82, 0.46, 0.0), (1.00, 0.52, 0.0)]),
+            roll=heval(u, [(0.00, 0.52, 0.0), (0.27, 0.26, 0.0), (0.34, 0.44, 0.0), (0.46, 0.14, 0.0), (0.72, 0.16, 0.0), (0.83, 0.46, 0.0), (1.00, 0.52, 0.0)]),
             elbow=r_elb,
         )
-        # Turkey arm (arm_l): drapes down behind his back in the Voldo fold, then sways up with his stand-up!
+        # Turkey arm (arm_l): flares wide for balance during controlled pike -> drapes behind back in Voldo fold!
         arm_l = ArmPose(
             mode="fk",
             swing=heval(u, [
                 (0.00, ARCH_SWING, 0.0),
                 (0.13, 1.35,      -2.0),
                 (0.27, -0.15,     -2.5),
-                (0.46,  1.15,     -0.4),
-                (0.72,  1.10,      2.5),
-                (0.82,  2.45,      0.0),  # Turkey arm hanging limp behind his back in Voldo fold!
+                (0.46,  1.15,     -0.2),
+                (0.59,  1.10,      0.0),
+                (0.72,  1.15,      2.5),
+                (0.83,  2.45,      0.0),  # Turkey arm hanging limp behind his back in Voldo fold!
                 (1.00, ARCH_SWING, 0.0),
             ]),
             yaw=heval(u, [(0.00, -0.12, 0.0), (0.46, -0.28, 0.0), (0.72, -0.25, 0.0), (1.00, -0.12, 0.0)]),
-            roll=heval(u, [(0.00, -0.52, 0.0), (0.27, -0.62, 0.0), (0.46, -1.25, 0.0), (0.72, -1.05, 0.0), (0.82, -0.48, 0.0), (1.00, -0.52, 0.0)]),
-            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.27, 0.50, 0.0), (0.46, 0.44, 0.0), (0.72, 0.50, 0.0), (0.82, 0.22, 0.0), (1.00, ARCH_ELB, 0.0)]),
+            roll=heval(u, [(0.00, -0.52, 0.0), (0.27, -0.62, 0.0), (0.46, -1.25, 0.0), (0.72, -1.05, 0.0), (0.83, -0.48, 0.0), (1.00, -0.52, 0.0)]),
+            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.27, 0.50, 0.0), (0.46, 0.44, 0.0), (0.72, 0.50, 0.0), (0.83, 0.22, 0.0), (1.00, ARCH_ELB, 0.0)]),
         )
         sh_r_y = heval(u, [
             (0.00, ARCH_SH_Y, 0.0),
@@ -604,30 +604,32 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.34, -0.15,     0.0),
             (0.46,  0.04,     0.0),
             (0.72,  0.00,     0.0),
-            (0.82, -0.08,     0.0),
+            (0.83, -0.08,     0.0),
             (1.00, ARCH_SH_Y, 0.0),
         ])
-        # Legs plant solidly wide-bent in the Voldo fold (u=0.81), then straighten slightly into his standing arch!
+        # LEGS LEAD THE DESCENT LIKE A CONTROLLED PIKE HANDSTAND!
+        # Both legs hinge strongly DOWNWARD at the hips (negative leg_ang: -1.75 -> -2.25) while hips stay high,
+        # lowering straight/controlled until BOTH feet plant flat on the dirt together at u=0.72!
         leg_r_ang = heval(u, [
-            (0.00, -0.46,  0.0),
-            (0.13, -0.54,  0.0),
-            (0.27, -0.58,  0.0),
-            (0.34, -0.68,  0.0),
-            (0.46,  0.58,  0.0),
-            (0.60, -0.45, -8.5),
-            (0.72, -1.55, -2.5),   # FOOT_R plants on ground in bridge!
-            (0.81, -0.82,  2.5),   # Deep bent Voldo-fold legs (feet flat on dirt!)
-            (1.00, -0.46,  0.0),
+            (0.00, -0.46,   0.0),
+            (0.13, -0.54,   0.0),
+            (0.27, -0.58,   0.0),
+            (0.34, -0.68,   0.0),
+            (0.46,  0.58,   0.0),   # Tucked balance leg at apex
+            (0.59, -1.78, -10.5),   # LEADS DOWNWARD into deep controlled pike (legs hinging down first!)
+            (0.72, -2.05,   2.0),   # FOOT_R plants FLAT on the ground in controlled pike fold!
+            (0.83, -0.82,   4.5),   # Deep bent Voldo-fold legs
+            (1.00, -0.46,   0.0),
         ])
         knee_r_ang = heval(u, [
             (0.00, 0.76,  0.0),
             (0.13, 0.92,  0.0),
             (0.27, 1.48,  0.0),
             (0.34, 1.72,  0.0),
-            (0.46, 1.66, -1.5),
-            (0.60, 0.95, -4.0),
-            (0.72, 0.58,  0.0),
-            (0.81, 1.24,  0.0),   # Deep Voldo-fold knee bend!
+            (0.46, 1.66, -3.0),
+            (0.59, 0.24, -2.5),   # Unfolds into clean controlled pike descent!
+            (0.72, 0.42,  2.5),   # Flat-foot landing absorption!
+            (0.83, 1.24,  0.0),   # Deep Voldo-fold knee bend!
             (1.00, 0.76,  0.0),
         ])
         leg_l_ang = heval(u, [
@@ -635,20 +637,20 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.13, -0.58, -0.8),
             (0.27, -1.25, -3.6),
             (0.34, -1.48, -1.2),
-            (0.46, -0.38,  0.2),
-            (0.60, -0.25, -1.5),
-            (0.72, -0.68, -4.0),
-            (0.81, -0.82,  1.5),   # FOOT_L plants flush in Voldo fold!
+            (0.46, -0.38,  0.0),   # Vertical spear apex
+            (0.59, -1.58, -8.5),   # HINGES DOWNWARD right behind leg_r in a creepy controlled pike!
+            (0.72, -1.92,  1.5),   # FOOT_L plants FLAT on the ground right beside foot_r!
+            (0.83, -0.82,  4.5),   # Deep bent Voldo-fold legs
             (1.00, -0.46,  0.0),
         ])
         knee_l_ang = heval(u, [
             (0.00, 0.76,  0.0),
             (0.13, 0.92,  0.0),
             (0.33, 1.54,  0.0),
-            (0.46, 0.04,  0.5),
-            (0.60, 0.52,  2.8),
-            (0.72, 0.68,  1.0),
-            (0.81, 1.24,  0.0),   # Deep Voldo-fold knee bend!
+            (0.46, 0.04,  0.0),   # Razor-straight vertical spear!
+            (0.59, 0.18,  1.2),   # Straight, controlled pike lowering!
+            (0.72, 0.45,  2.8),   # Soft flat-foot landing absorption!
+            (0.83, 1.24,  0.0),   # Deep Voldo-fold knee bend!
             (1.00, 0.76,  0.0),
         ])
         pose = Pose(
