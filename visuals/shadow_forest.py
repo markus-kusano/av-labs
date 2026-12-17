@@ -31,12 +31,18 @@ from ham_bear import (
 )
 
 DEMO_MOVE = None
-DEMO_BEAR = ("--demo-bear" in sys.argv)
+DEMO_BEAR = False
+DEMO_BEAR_MOVE = None
 for _ai, _arg in enumerate(sys.argv[1:], 1):
     if _arg.startswith("--demo="):
         DEMO_MOVE = _arg.split("=", 1)[1].strip().upper()
     elif _arg == "--move" and _ai + 1 < len(sys.argv):
         DEMO_MOVE = sys.argv[_ai + 1].strip().upper()
+    elif _arg == "--demo-bear":
+        DEMO_BEAR = True
+    elif _arg.startswith("--demo-bear="):
+        DEMO_BEAR = True
+        DEMO_BEAR_MOVE = _arg.split("=", 1)[1].strip().upper()
 MOVESET_DEMO = ("--demo" in sys.argv) or (DEMO_MOVE is not None) or DEMO_BEAR
 WAV_PATH = "/home/antigravity/av-labs/out/stage15_b_bukem_dnb_extended.wav"
 if DEMO_BEAR:
@@ -52,7 +58,7 @@ if "--out" in sys.argv:
 
 W, H = 960, 720
 FPS = 30
-DURATION = (13.5 if DEMO_BEAR else (4.6 if DEMO_MOVE else 25.5)) if MOVESET_DEMO else 30.0
+DURATION = ((3.4 if DEMO_BEAR_MOVE else 16.3) if DEMO_BEAR else (4.6 if DEMO_MOVE else 25.5)) if MOVESET_DEMO else 30.0
 SKIP_INTRO = True  # Set False to include the 7.6s fairy hallway + sky-fall intro
 
 
@@ -4425,7 +4431,13 @@ def main():
         if DEMO_BEAR:
             show_player = False
             bt = i / FPS
-            if bt < 4.2:
+            if DEMO_BEAR_MOVE is not None:
+                b_state = DEMO_BEAR_MOVE
+                b_u = float(np.clip((bt - 0.3) / 2.8, 0.0, 1.0))
+                demo_label = f"HAM-BEAR: {DEMO_BEAR_MOVE.replace('_', ' ')}"
+                bear_x, bear_z, bear_yaw, b_wph = 0.0, -22.8, np.pi, 0.0
+                b_ang = -1.18 if DEMO_BEAR_MOVE == "CRAB_KICK" else 0.85
+            elif bt < 4.2:
                 b_state, b_u, demo_label = "HAM_WALK", (bt / 4.2), "HAM-BEAR: WAVY WALK"
                 bear_x, bear_z, bear_yaw = 0.0, -18.0 - bt * 1.15, np.pi
                 b_wph = bt * 6.8
@@ -4443,10 +4455,14 @@ def main():
                 b_state, b_u, demo_label = "GORILLA_HOOK", (bt - 9.0) / 2.2, "HAM-BEAR: GORILLA HOOK"
                 bear_x, bear_z, bear_yaw, b_wph = 0.0, -22.8, np.pi, 0.0
                 b_ang = 0.88
-            else:
-                b_state, b_u, demo_label = "DOUBLE_SLAM", min(1.0, (bt - 11.2) / 2.3), "HAM-BEAR: DOUBLE SLAM"
+            elif bt < 13.5:
+                b_state, b_u, demo_label = "DOUBLE_SLAM", (bt - 11.2) / 2.3, "HAM-BEAR: DOUBLE SLAM"
                 bear_x, bear_z, bear_yaw, b_wph = 0.0, -22.8, np.pi, 0.0
                 b_ang = 0.82
+            else:
+                b_state, b_u, demo_label = "CRAB_KICK", min(1.0, (bt - 13.5) / 2.8), "HAM-BEAR: CRAB KICK"
+                bear_x, bear_z, bear_yaw, b_wph = 0.0, -22.8, np.pi, 0.0
+                b_ang = -1.18
             b_pose, b_py_off, b_step, b_hit = eval_ham_bear_pose(b_state, b_u, b_wph, bt)
             bear_z -= b_step  # Facing -Z (bear_yaw=pi)
             bear_y = terrain_h(bear_x, bear_z) + b_py_off * HAM_BEAR_RIG.height_scale
@@ -5149,6 +5165,16 @@ def main():
                             "vel": np.array([float(rng.uniform(-2.0, 2.0)), float(rng.uniform(0.6, 1.6)), float(rng.uniform(-2.0, 2.0))], dtype=np.float32),
                             "age": 0.0, "life": 0.55,
                         })
+            elif b_state == "CRAB_KICK" and ((0.35 < b_u < 0.41) or (0.71 < b_u < 0.77)):
+                if 0.35 < b_u < 0.41:
+                    cam_shake = max(cam_shake, 0.12)
+                _hp = socket_world_pos(bj, "hand_r")
+                for _ in range(2):
+                    dust_puffs.append({
+                        "pos": np.array([_hp[0] + float(rng.uniform(-0.18, 0.18)), terrain_h(_hp[0], _hp[2]) + 0.10, _hp[2] + float(rng.uniform(-0.18, 0.18))], dtype=np.float32),
+                        "vel": np.array([float(rng.uniform(-1.6, 1.6)), float(rng.uniform(0.5, 1.3)), float(rng.uniform(-1.6, 1.6))], dtype=np.float32),
+                        "age": 0.0, "life": 0.45,
+                    })
 
         # OoT Motion-Blur Black & Pink Action Trail Ribbon
         trail_life = 0.28
