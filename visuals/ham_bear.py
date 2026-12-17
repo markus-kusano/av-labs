@@ -452,203 +452,200 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
         return pose, py_off, step_d, hit
 
     elif state == "CRAB_KICK":
-        # Drunken-master zombie -> MUSCLES-GIVING-OUT BACK-BEND FALL -> SMOOTH PENDULUM ONE-HANDED HANDSTAND -> 360 BAIL!
-        # 1. 0.00-0.30: Erratic zombie twitching -> back collapses deeper as muscles give out, accelerating backward onto hand_r.
-        # 2. 0.30-0.37: Impact + rapid deceleration + SPRING COMPRESSION on hand_r.
-        # 3. 0.37-0.51: Explosive spring rebound UP, smoothly decelerating into weightless pendulum apex (~2.04m kick, hip drop).
-        # 4. 0.51-0.68: Continuous smooth acceleration out of the apex (NO stick-and-hold!) — off-axis single-arm bail curve!
-        # 5. 0.68-0.86: Bail push-off from hand_r -> fluid cat-like staggered catch landing (foot_r then foot_l!).
-        # 6. 0.86-1.00: Springy absorption -> back into twitchy zombie back-bend!
-        z_env = float(np.clip(1.0 - (u - 0.09) / 0.10, 0.0, 1.0)) + float(np.clip((u - 0.88) / 0.10, 0.0, 1.0))
+        # Drunken-master zombie -> MUSCLES-GIVING-OUT FALL -> VERTICAL HANDSTAND -> SLOW BACK-BENDING BRIDGE DESCENT!
+        # 1. 0.00-0.27: Erratic zombie twitching -> back collapses deeper as muscles give out, accelerating backward onto hand_r.
+        # 2. 0.27-0.34: Impact + rapid deceleration + SPRING COMPRESSION on hand_r.
+        # 3. 0.34-0.46: Explosive spring rebound UP, smoothly decelerating into weightless vertical handstand apex (~2.04m kick).
+        # 4. 0.46-0.76: SLOW, CREEPY BACK-BENDING DESCENT! Spine arches deeply into a contorted one-arm bridge while
+        #               hand_r stays planted on the ground and foot_r lowers slowly to touch down BEFORE hand_r lifts!
+        # 5. 0.76-1.00: Foot_l plants -> hand_r peels off the dirt -> torso rises smoothly back into demonic back-bend!
+        z_env = float(np.clip(1.0 - (u - 0.08) / 0.09, 0.0, 1.0)) + float(np.clip((u - 0.88) / 0.10, 0.0, 1.0))
         z_env = min(1.0, z_env)
         TWO_PI = float(2.0 * np.pi)
 
         step_d = heval(u, [
             (0.00,  0.00,  0.0),
-            (0.14, -0.06, -0.7),
-            (0.30, -0.36, -2.8),  # Accelerating backward fall into hand plant
-            (0.37, -0.44, -0.2),  # Deceleration on hand catch
-            (0.51, -0.34, -0.4),  # Smooth pendulum apex over planted hand_r (never dead-stopped!)
-            (0.66, -0.62, -3.4),  # Smoothly accelerating over past vertical
-            (0.78, -1.10, -3.6),  # Flipping through onto feet behind planted hand
-            (0.88, -1.30, -0.8),
-            (1.00, -1.32,  0.0),
+            (0.13, -0.06, -0.7),
+            (0.27, -0.36, -2.8),  # Accelerating backward fall into hand plant
+            (0.34, -0.44, -0.2),  # Deceleration on hand catch
+            (0.46, -0.34, -0.3),  # Smooth vertical pendulum apex over planted hand_r
+            (0.60, -0.58, -2.0),  # Slow controlled back-bend tip past vertical
+            (0.74, -0.85, -1.8),  # FULL BACK-WALKOVER BRIDGE: hand_r planted + foot_r touching down!
+            (0.88, -1.16, -0.8),  # Peeling upright onto both feet
+            (1.00, -1.20,  0.0),
         ])
         py_off = heval(u, [
             (0.00, 0.47,  0.0),
-            (0.14, 0.45, -0.30),
-            (0.30, 0.40, -1.65),  # Gravity drop into hand contact (keeps head & hand_r clear!)
-            (0.37, 0.28,  0.0),   # SPRING COMPRESSION bottom!
-            (0.51, 1.13,  0.0),   # SINGLE SMOOTH PARABOLIC APEX (decelerates up -> weightless hang -> accelerates down!)
-            (0.65, 0.94, -2.60),  # Smoothly accelerating out of the apex!
-            (0.75, 0.55, -2.60),  # Whipping over onto feet after hand_r bail push-off
-            (0.84, 0.38,  0.0),   # Springy landing absorption crouch
-            (0.93, 0.50,  0.30),
+            (0.13, 0.45, -0.30),
+            (0.27, 0.40, -1.65),  # Gravity drop into hand contact
+            (0.34, 0.28,  0.0),   # SPRING COMPRESSION bottom!
+            (0.46, 1.13,  0.0),   # SINGLE SMOOTH PARABOLIC APEX (decelerates up -> slowly tips over!)
+            (0.60, 1.03, -1.80),  # Slow, controlled back-bending descent (hand_r dead-flush on dirt!)
+            (0.74, 0.48, -1.20),  # Creepy one-arm back-walkover bridge (hand_r AND foot_r on dirt!)
+            (0.86, 0.44,  0.20),  # Both feet planted, hand_r peeling off dirt
             (1.00, 0.47,  0.0),
         ])
-        # FULL 360 BACKWARD FLIP with smooth continuous pendulum hang at apex (u=0.51, gentle slope -1.2 -> accelerates!)
+        # FULL 360 BACK-WALKOVER: slow, controlled back-bending rotation from -2.42 -> -3.80 (bridge!) -> -5.843!
         pelvis_pitch = heval(u, [
             (0.00, ARCH_PELVIS,          0.0),
-            (0.14,  0.58,               -0.2),  # Hips thrust forward as upper back gives out!
-            (0.30, -0.52,               -6.4),  # Rapidly accelerating backward fall
-            (0.37, -0.82,               -1.8),  # Spring compression
-            (0.51, -2.42,               -1.2),  # Smooth pendulum apex: decelerates in -> gentle drift -> accelerates out!
-            (0.65, -3.32,               -11.2), # Smoothly accelerating past vertical!
-            (0.75, -4.78,               -13.5), # Rapid flip-over bail onto feet!
-            (0.84, -5.80,               -3.2),
-            (0.92, ARCH_PELVIS - TWO_PI, 0.0),
+            (0.13,  0.58,               -0.2),  # Hips thrust forward as upper back gives out
+            (0.27, -0.52,               -6.6),  # Rapidly accelerating backward fall
+            (0.34, -0.82,               -1.8),  # Spring compression
+            (0.46, -2.42,               -1.0),  # Smooth pendulum apex: decelerates in -> slowly tips over!
+            (0.60, -3.00,               -5.2),  # Gradual, controlled back-bending descent!
+            (0.74, -3.82,               -6.8),  # Contorted back-walkover bridge (hand_r + foot_r grounded!)
+            (0.87, -5.35,               -6.5),  # Peeling torso smoothly upright after both feet plant
+            (0.96, ARCH_PELVIS - TWO_PI, 0.0),
             (1.00, ARCH_PELVIS - TWO_PI, 0.0),
         ])
-        # Muscles GIVE OUT during initial fall (u=0.00->0.26): back collapses DEEPER (-1.32 -> -1.76!)
-        # before snapping tight on spring rebound, then curving fluidly into back-walkover arch on descent!
+        # Extreme back-bend on initial fall (muscles giving out) AND deep, slow creepy back-bend bridge on descent!
         torso_lean = heval(u, [
             (0.00, ARCH_LEAN,  0.0),
-            (0.14, -1.66,     -2.0),   # Back already collapsing deeper as muscles give out!
-            (0.24, -1.76,      0.0),   # MAX limp back-bend collapse as gravity takes over!
-            (0.37, -1.04,      4.2),   # Absorbing impact into spring compression
-            (0.51, -0.56,     -0.8),   # Smooth vertical apex -> already beginning gentle curve over!
-            (0.65, -1.42,     -2.2),   # Deep fluid acrobatic arch through descent!
-            (0.75, -1.05,      3.0),
-            (0.84, -0.52,      1.2),
-            (0.92, -1.08,     -2.5),
+            (0.13, -1.66,     -2.0),   # Back collapsing deeper as muscles give out!
+            (0.22, -1.76,      0.0),   # MAX limp back-bend collapse
+            (0.34, -1.04,      4.2),   # Spring compression
+            (0.46, -0.56,     -0.8),   # Smooth vertical apex -> starts curving into back-bend!
+            (0.60, -1.08,     -3.0),   # Deepening slowly into back-walkover bridge!
+            (0.74, -1.42,      0.0),   # FULL SPIDER-BRIDGE BACK-BEND (hand_r + foot_r both on ground!)
+            (0.88, -1.42,      0.5),   # Peeling upright straight into his demonic back-bend!
             (1.00, ARCH_LEAN,  0.0),
         ])
-        # Off-axis single-arm bail rotation: starts smoothly right through the apex!
+        # Subtle single-arm off-axis balance drift (no wild sideways flip!)
         spin_yaw = heval(u, [
             (0.00,  0.00,  0.0),
-            (0.46,  0.00,  0.0),
-            (0.54, -0.10, -1.8),  # Gentle off-axis drift beginning right at the apex!
-            (0.66, -0.58, -3.6),  # Pivoting off-axis around planted right hand!
-            (0.76, -0.66,  1.0),
-            (0.86, -0.10,  2.5),
+            (0.44,  0.00,  0.0),
+            (0.60, -0.18, -0.8),  # Gentle single-arm balance twist
+            (0.74, -0.22,  0.4),
+            (0.90,  0.00,  0.0),
             (1.00,  0.00,  0.0),
         ])
         torso_twist = heval(u, [
             (0.00,  0.00, 0.0),
-            (0.14, -0.24, 0.0),
-            (0.30, -0.38, 0.0),
-            (0.51, -0.26, -0.8),
-            (0.66, -0.68, 0.0),
-            (0.80, -0.28, 0.0),
+            (0.13, -0.24, 0.0),
+            (0.27, -0.38, 0.0),
+            (0.46, -0.24, -0.4),
+            (0.74, -0.20, 0.0),
             (1.00,  0.00, 0.0),
         ])
         pelvis_roll = heval(u, [
             (0.00, 0.00, 0.0),
-            (0.37, 0.24, 0.0),
-            (0.51, 0.58, 0.6),   # Non-kicking hip dropped at apex -> smoothly rolls into bail!
-            (0.66, 0.78, 0.0),
-            (0.78, 0.34, 0.0),
+            (0.34, 0.24, 0.0),
+            (0.46, 0.58, 0.2),   # Non-kicking hip dropped at apex
+            (0.62, 0.36, -1.6),  # Gently leveling out into bridge descent
+            (0.74, 0.14, -0.8),
             (0.88, 0.00, 0.0),
             (1.00, 0.00, 0.0),
         ])
         rag_roll = heval(u, [
             (0.00,  0.00, 0.0),
-            (0.30, -0.26, 0.0),
-            (0.37, -0.34, 0.0),
-            (0.51, -0.28, -1.0), # Continuous smooth curve over single support arm
-            (0.66, -0.84, 0.0),
-            (0.78, -0.34, 0.0),
+            (0.27, -0.26, 0.0),
+            (0.34, -0.34, 0.0),
+            (0.46, -0.26, -0.3),
+            (0.74, -0.18, 0.0),  # Gentle off-axis curve over single support arm
             (0.90,  0.00, 0.0),
             (1.00,  0.00, 0.0),
         ])
-        # Support arm (arm_r): catches limp fall -> compresses -> locks smooth apex -> pivots & bails off dirt!
+        # Support arm (arm_r): continuous 360-degree monotonic sweep (1.88 -> 3.68 -> 7.08 -> 1.88+2*pi)!
+        # Stays PLANTED ON THE DIRT ALL THE WAY through the slow back-bend bridge (u=0.27->0.76)!
         r_sw = heval(u, [
-            (0.00, ARCH_SWING,  0.0),
-            (0.14, 2.38,        1.8),   # Reaching back as spine collapses
-            (0.30, 2.95,        0.8),   # Compensates for deeper -1.88 back-bend so fist plants cleanly!
-            (0.37, 2.92,        0.6),   # Elbow compression (fist pinned!)
-            (0.51, 3.68,        0.8),   # Smooth vertical apex pillar -> continuously pivoting!
-            (0.66, 4.30,        3.2),   # Keeps hand_r planted while pelvis tips past vertical!
-            (0.75, 3.20,       -6.0),   # Bail push-off from dirt!
-            (0.86, 1.95,       -2.0),
-            (1.00, ARCH_SWING,  0.0),
+            (0.00, ARCH_SWING,          0.0),
+            (0.13, 2.38,                1.8),
+            (0.27, 2.95,                0.8),   # Hand_r plants cleanly!
+            (0.34, 2.92,                0.6),   # Spring compression (fist pinned!)
+            (0.46, 3.68,                1.0),   # Vertical apex pillar
+            (0.60, 5.10,                11.0),  # Pivoting smoothly as spine back-bends over!
+            (0.74, 7.08,                8.0),   # STILL PLANTED ON DIRT in full back-walkover bridge!
+            (0.88, ARCH_SWING + TWO_PI, 2.0),   # Peeling off dirt cleanly after both feet plant!
+            (1.00, ARCH_SWING + TWO_PI, 0.0),
         ])
         r_elb = heval(u, [
             (0.00, ARCH_ELB, 0.0),
-            (0.14, 0.12,     0.0),
-            (0.30, 0.16,     4.6),      # Contact -> spring compression
-            (0.37, 0.98,     0.0),      # MAX SPRING COMPRESSION!
-            (0.51, 0.06,     0.4),      # Smooth apex extension -> begins softening smoothly!
-            (0.65, 0.42,     2.8),
-            (0.72, 0.08,    -3.5),      # Snappy bail push-off off dirt!
-            (0.85, 0.48,     0.0),
+            (0.13, 0.12,     0.0),
+            (0.27, 0.16,     4.6),      # Contact -> spring compression
+            (0.34, 0.98,     0.0),      # MAX SPRING COMPRESSION!
+            (0.46, 0.06,     0.2),      # Smooth apex extension
+            (0.60, 0.12,     0.4),      # Strong supporting bridge arm during slow descent!
+            (0.74, 0.16,     0.5),      # Pushing gently off dirt as feet take weight
+            (0.86, 0.28,     0.0),
             (1.00, ARCH_ELB, 0.0),
         ])
         arm_r = ArmPose(
             mode="fk",
             swing=r_sw,
-            yaw=heval(u, [(0.00, 0.12, 0.0), (0.30, -0.18, 0.0), (0.51, -0.12, 0.0), (0.66, -0.25, 0.0), (1.00, 0.12, 0.0)]),
-            roll=heval(u, [(0.00, 0.52, 0.0), (0.30, 0.26, 0.0), (0.37, 0.44, 0.0), (0.51, 0.14, 0.0), (0.66, 0.35, 0.0), (1.00, 0.52, 0.0)]),
+            yaw=heval(u, [(0.00, 0.12, 0.0), (0.27, -0.18, 0.0), (0.46, -0.12, 0.0), (0.74, -0.10, 0.0), (1.00, 0.12, 0.0)]),
+            roll=heval(u, [(0.00, 0.52, 0.0), (0.27, 0.26, 0.0), (0.34, 0.44, 0.0), (0.46, 0.14, 0.0), (0.74, 0.16, 0.0), (1.00, 0.52, 0.0)]),
             elbow=r_elb,
         )
-        # Turkey arm (arm_l): drops limp on collapse -> flares wide at apex -> windmills smoothly through bail!
+        # Turkey arm (arm_l): flares wide at apex -> stays gracefully out for balance during slow back-bend bridge!
         arm_l = ArmPose(
             mode="fk",
             swing=heval(u, [
                 (0.00, ARCH_SWING, 0.0),
-                (0.14, 1.35,      -2.0),
-                (0.30, -0.15,     -2.5),
-                (0.51,  1.15,     -0.6),  # Flared wide at apex -> smoothly begins windmilling!
-                (0.68,  0.35,     -2.5),
-                (0.82,  0.85,      3.0),
+                (0.13, 1.35,      -2.0),
+                (0.27, -0.15,     -2.5),
+                (0.46,  1.15,     -0.4),
+                (0.74,  0.90,      1.0),  # Held gracefully out to the side during slow bridge descent!
+                (0.88,  1.55,      2.0),
                 (1.00, ARCH_SWING, 0.0),
             ]),
-            yaw=heval(u, [(0.00, -0.12, 0.0), (0.51, -0.28, 0.0), (0.68, -0.50, 0.0), (1.00, -0.12, 0.0)]),
-            roll=heval(u, [(0.00, -0.52, 0.0), (0.30, -0.62, 0.0), (0.51, -1.25, 0.0), (0.68, -1.15, 0.0), (1.00, -0.52, 0.0)]),
-            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.30, 0.50, 0.0), (0.51, 0.44, 0.0), (0.68, 0.72, 0.0), (1.00, ARCH_ELB, 0.0)]),
+            yaw=heval(u, [(0.00, -0.12, 0.0), (0.46, -0.28, 0.0), (0.74, -0.25, 0.0), (1.00, -0.12, 0.0)]),
+            roll=heval(u, [(0.00, -0.52, 0.0), (0.27, -0.62, 0.0), (0.46, -1.25, 0.0), (0.74, -1.05, 0.0), (1.00, -0.52, 0.0)]),
+            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.27, 0.50, 0.0), (0.46, 0.44, 0.0), (0.74, 0.50, 0.0), (1.00, ARCH_ELB, 0.0)]),
         )
         sh_r_y = heval(u, [
             (0.00, ARCH_SH_Y, 0.0),
-            (0.30, -0.02,     0.0),
-            (0.37, -0.15,     0.0),
-            (0.51,  0.04,     0.0),
-            (0.66, -0.08,     0.0),
-            (0.73,  0.08,     0.0),
+            (0.27, -0.02,     0.0),
+            (0.34, -0.15,     0.0),
+            (0.46,  0.04,     0.0),
+            (0.74,  0.00,     0.0),
+            (0.84,  0.04,     0.0),
             (1.00, ARCH_SH_Y, 0.0),
         ])
-        # Balance leg (leg_r): tucked at apex -> smoothly reaches over with athletic cat-like knee bend!
+        # Balance leg (leg_r): lowers SLOWLY over the back-bend bridge, touching down smoothly on the dirt at u=0.74
+        # WHILE hand_r is still planted on the ground!
         leg_r_ang = heval(u, [
-            (0.00, -0.46, 0.0),
-            (0.14, -0.54, 0.0),
-            (0.30, -0.58, 0.0),
-            (0.37, -0.68, 0.0),
-            (0.51,  0.58, 0.8),  # Smoothly transitions right through apex!
-            (0.66,  0.96, 0.6),
-            (0.78, -0.34, -5.0), # FOOT_R catches ground first!
-            (0.85, -0.78, 0.0),
-            (1.00, -0.46, 0.0),
+            (0.00, -0.46,  0.0),
+            (0.13, -0.54,  0.0),
+            (0.27, -0.58,  0.0),
+            (0.34, -0.68,  0.0),
+            (0.46,  0.58,  0.0),   # Tucked at apex
+            (0.60, -0.45, -8.5),   # Slowly unfolding & lowering over the back-walkover bridge!
+            (0.74, -1.55, -2.5),   # FOOT_R PLANTS ON THE GROUND WHILE HAND_R IS STILL DOWN!
+            (0.87, -0.72,  4.5),   # Taking body weight as torso peels upright
+            (1.00, -0.46,  0.0),
         ])
         knee_r_ang = heval(u, [
-            (0.00, 0.76, 0.0),
-            (0.14, 0.92, 0.0),
-            (0.30, 1.48, 0.0),
-            (0.37, 1.72, 0.0),
-            (0.51, 1.66, -1.0),  # Smooth continuous bend through apex
-            (0.66, 1.05, -2.5),
-            (0.78, 0.82,  2.5),
-            (0.85, 1.28,  0.0),
+            (0.00, 0.76,  0.0),
+            (0.13, 0.92,  0.0),
+            (0.27, 1.48,  0.0),
+            (0.34, 1.72,  0.0),
+            (0.46, 1.66, -1.5),
+            (0.60, 0.95, -4.0),   # Smooth cat-like reach toward dirt
+            (0.74, 0.58,  0.0),   # Planted bridge knee!
+            (0.87, 0.88,  0.0),
             (1.00, 0.76,  0.0),
         ])
-        # Main attacking leg (leg_l): snaps vertical -> smoothly decelerates at apex -> continuously whips over!
+        # Main attacking leg (leg_l): spears vertical -> slowly trails over the back-walkover arch with a fluid
+        # bent knee, planting smoothly right after foot_r at u=0.84!
         leg_l_ang = heval(u, [
             (0.00, -0.46,  0.0),
-            (0.14, -0.58, -0.8),
-            (0.30, -1.25, -3.6),
-            (0.37, -1.48, -1.2),
-            (0.51, -0.38,  0.8),  # Smooth pendulum apex (no dead stop!)
-            (0.66,  0.08,  3.2),
-            (0.78,  0.22, -1.8),
-            (0.85, -0.72, -3.5),  # FOOT_L catches ground second!
+            (0.13, -0.58, -0.8),
+            (0.27, -1.25, -3.6),
+            (0.34, -1.48, -1.2),
+            (0.46, -0.38,  0.2),  # Smooth vertical apex
+            (0.60, -0.25, -1.5),  # Slowly trailing over the back-walkover arch!
+            (0.74, -0.68, -4.0),  # Graceful split-bridge trailing leg!
+            (0.85, -0.78,  1.5),  # FOOT_L PLANTS SMOOTHLY!
             (1.00, -0.46,  0.0),
         ])
         knee_l_ang = heval(u, [
             (0.00, 0.76,  0.0),
-            (0.14, 0.92,  0.0),
-            (0.36, 1.54,  0.0),
-            (0.50, 0.04,  0.6),   # Razor-straight at apex -> smoothly begins relaxing into whip bend!
-            (0.66, 0.92,  4.2),   # Fluid martial-arts trailing knee bend
-            (0.76, 1.15,  1.2),
-            (0.84, 1.22,  0.5),
+            (0.13, 0.92,  0.0),
+            (0.33, 1.54,  0.0),
+            (0.46, 0.04,  0.5),   # Razor-straight at apex -> slowly relaxes into fluid bent trail!
+            (0.60, 0.52,  2.8),
+            (0.74, 0.68,  1.0),
+            (0.86, 0.92,  0.0),
             (1.00, 0.76,  0.0),
         ])
         pose = Pose(
@@ -659,25 +656,25 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             pelvis_pitch=pelvis_pitch,
             pelvis_roll=pelvis_roll,
             rag_roll=rag_roll,
-            waist_z_off=heval(u, [(0.00, ARCH_WZ, 0.0), (0.28, -0.14, 0.0), (0.51, -0.02, 0.0), (0.78, -0.02, 0.0), (1.00, ARCH_WZ, 0.0)]),
-            head_pitch=heval(u, [(0.00, ARCH_HP, 0.0), (0.24, 0.10, 0.0), (0.37, 0.65, 0.0), (0.51, 0.78, 0.0), (0.68, 0.45, 0.0), (0.84, 0.20, 0.0), (1.00, ARCH_HP, 0.0)]) + 0.24 * h_snap_p * z_env,
-            head_yaw=heval(u, [(0.00, 0.0, 0.0), (0.51, 0.32, 0.0), (0.68, 0.55, 0.0), (0.85, 0.15, 0.0), (1.00, 0.0, 0.0)]) + 0.34 * h_snap_y * z_env,
+            waist_z_off=heval(u, [(0.00, ARCH_WZ, 0.0), (0.22, -0.14, 0.0), (0.46, -0.02, 0.0), (0.76, -0.10, 0.0), (1.00, ARCH_WZ, 0.0)]),
+            head_pitch=heval(u, [(0.00, ARCH_HP, 0.0), (0.22, 0.10, 0.0), (0.34, 0.65, 0.0), (0.46, 0.78, 0.0), (0.74, 0.25, 0.0), (1.00, ARCH_HP, 0.0)]) + 0.24 * h_snap_p * z_env,
+            head_yaw=heval(u, [(0.00, 0.0, 0.0), (0.46, 0.30, 0.0), (0.74, 0.32, 0.0), (1.00, 0.0, 0.0)]) + 0.34 * h_snap_y * z_env,
             head_roll=0.40 * h_snap_r * z_env + 0.14 * h_shud_r * z_env,
             sh_r_y=sh_r_y,
-            sh_l_y=heval(u, [(0.00, ARCH_SH_Y, 0.0), (0.51, 0.08, 0.0), (0.68, 0.06, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
-            sh_r_z=heval(u, [(0.00, ARCH_SH_Z, 0.0), (0.37, -0.14, 0.0), (0.51, -0.04, 0.0), (0.68, -0.06, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
+            sh_l_y=heval(u, [(0.00, ARCH_SH_Y, 0.0), (0.46, 0.08, 0.0), (0.74, 0.06, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
+            sh_r_z=heval(u, [(0.00, ARCH_SH_Z, 0.0), (0.34, -0.14, 0.0), (0.46, -0.04, 0.0), (0.74, -0.06, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
             sh_l_z=ARCH_SH_Z,
             foot_lunge=True,
             leg_l_ang=leg_l_ang,
             leg_r_ang=leg_r_ang,
-            leg_l_roll=heval(u, [(0.00, -0.16, 0.0), (0.51, -0.16, 0.0), (0.68, -0.35, 0.0), (1.00, -0.16, 0.0)]),
-            leg_r_roll=heval(u, [(0.00, 0.18, 0.0), (0.51, 0.58, 0.0), (0.68, 0.42, 0.0), (0.85, 0.22, 0.0), (1.00, 0.18, 0.0)]),
+            leg_l_roll=heval(u, [(0.00, -0.16, 0.0), (0.46, -0.16, 0.0), (0.74, -0.26, 0.0), (1.00, -0.16, 0.0)]),
+            leg_r_roll=heval(u, [(0.00, 0.18, 0.0), (0.46, 0.58, 0.0), (0.74, 0.32, 0.0), (1.00, 0.18, 0.0)]),
             knee_l_ang=knee_l_ang,
             knee_r_ang=knee_r_ang,
             arm_r=arm_r,
             arm_l=arm_l,
         )
-        hit = "foot_l" if (0.43 < u < 0.58) else None
+        hit = "foot_l" if (0.39 < u < 0.54) else None
         return pose, py_off, step_d, hit
 
     else:
