@@ -58,7 +58,7 @@ if "--out" in sys.argv:
 
 W, H = 960, 720
 FPS = 30
-DURATION = ((3.4 if DEMO_BEAR_MOVE else 16.3) if DEMO_BEAR else (4.6 if DEMO_MOVE else 25.5)) if MOVESET_DEMO else 30.0
+DURATION = (((4.8 if DEMO_BEAR_MOVE == "TURKEY_COMBO" else 3.4) if DEMO_BEAR_MOVE else 16.3) if DEMO_BEAR else (4.6 if DEMO_MOVE else 25.5)) if MOVESET_DEMO else 30.0
 SKIP_INTRO = True  # Set False to include the 7.6s fairy hallway + sky-fall intro
 
 
@@ -4432,12 +4432,35 @@ def main():
             show_player = False
             bt = i / FPS
             if DEMO_BEAR_MOVE is not None:
-                b_state = DEMO_BEAR_MOVE
-                _dur = 2.2 if DEMO_BEAR_MOVE == "TURKEY_HOOK" else 2.8
-                b_u = float(np.clip((bt - 0.3) / _dur, 0.0, 1.0))
-                demo_label = f"HAM-BEAR: {DEMO_BEAR_MOVE.replace('_', ' ')}"
                 bear_x, bear_z, bear_yaw, b_wph = 0.0, -22.8, np.pi, 0.0
-                b_ang = -1.18 if DEMO_BEAR_MOVE == "CRAB_KICK" else (-0.62 if DEMO_BEAR_MOVE == "TURKEY_HOOK" else 0.85)
+                if DEMO_BEAR_MOVE == "TURKEY_COMBO":
+                    # Seamless 3-hit cancelable chain:
+                    # Hit 1 (TURKEY_HOOK, 0.00->0.56 over 1.23s) -> Hit 2 (TURKEY_HOOK_2, 0.00->0.56 over 0.76s)
+                    # -> Hit 3 (TURKEY_HOOK_3, 0.00->1.00 over 2.20s) + cumulative forward step!
+                    t_c = max(0.0, bt - 0.25)
+                    t1_end = 1.232   # 0.56 * 2.2s
+                    t2_end = t1_end + 0.756  # 0.56 * 1.35s
+                    if t_c < t1_end:
+                        b_state = "TURKEY_HOOK"
+                        b_u = float(t_c / 2.2)
+                        demo_label = "HAM-BEAR: TURKEY COMBO (1/3 HOOK)"
+                    elif t_c < t2_end:
+                        b_state = "TURKEY_HOOK_2"
+                        b_u = float((t_c - t1_end) / 1.35)
+                        bear_z -= 0.90  # Cumulative step_d from Hit 1 handoff (u=0.56)
+                        demo_label = "HAM-BEAR: TURKEY COMBO (2/3 SNAP CROSS)"
+                    else:
+                        b_state = "TURKEY_HOOK_3"
+                        b_u = float(min(1.0, (t_c - t2_end) / 2.2))
+                        bear_z -= (0.90 + 0.54)  # Cumulative step_d from Hit 1 + Hit 2 handoffs
+                        demo_label = "HAM-BEAR: TURKEY COMBO (3/3 TURKEY SMASH)"
+                    b_ang = -0.68
+                else:
+                    b_state = DEMO_BEAR_MOVE
+                    _dur = 2.2 if DEMO_BEAR_MOVE in ("TURKEY_HOOK", "TURKEY_HOOK_3") else (1.35 if DEMO_BEAR_MOVE == "TURKEY_HOOK_2" else 2.8)
+                    b_u = float(np.clip((bt - 0.3) / _dur, 0.0, 1.0))
+                    demo_label = f"HAM-BEAR: {DEMO_BEAR_MOVE.replace('_', ' ')}"
+                    b_ang = -1.18 if DEMO_BEAR_MOVE == "CRAB_KICK" else (-0.62 if DEMO_BEAR_MOVE.startswith("TURKEY") else 0.85)
             elif bt < 4.2:
                 b_state, b_u, demo_label = "HAM_WALK", (bt / 4.2), "HAM-BEAR: WAVY WALK"
                 bear_x, bear_z, bear_yaw = 0.0, -18.0 - bt * 1.15, np.pi
@@ -5177,6 +5200,15 @@ def main():
                         "pos": np.array([_hp[0] + float(rng.uniform(-0.18, 0.18)), terrain_h(_hp[0], _hp[2]) + 0.10, _hp[2] + float(rng.uniform(-0.18, 0.18))], dtype=np.float32),
                         "vel": np.array([float(rng.uniform(-1.6, 1.6)), float(rng.uniform(0.5, 1.3)), float(rng.uniform(-1.6, 1.6))], dtype=np.float32),
                         "age": 0.0, "life": 0.45,
+                    })
+            elif b_state == "TURKEY_HOOK_3" and (0.49 < b_u < 0.59):
+                cam_shake = max(cam_shake, 0.28)
+                _hp = socket_world_pos(bj, "hand_l")
+                for _ in range(4):
+                    dust_puffs.append({
+                        "pos": np.array([_hp[0] + float(rng.uniform(-0.28, 0.28)), terrain_h(_hp[0], _hp[2]) + 0.12, _hp[2] + float(rng.uniform(-0.28, 0.28))], dtype=np.float32),
+                        "vel": np.array([float(rng.uniform(-2.4, 2.4)), float(rng.uniform(0.8, 2.0)), float(rng.uniform(-2.4, 2.4))], dtype=np.float32),
+                        "age": 0.0, "life": 0.58,
                     })
 
         # OoT Motion-Blur Black & Pink Action Trail Ribbon

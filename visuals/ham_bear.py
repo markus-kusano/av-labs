@@ -684,157 +684,170 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
         return pose, py_off, step_d, hit
 
     elif state == "TURKEY_HOOK":
-        # SAKURAI HEAVY TURKEY-MAUL HOOK (DK Giant Punch / Ganondorf / Bowser F-Smash energy!):
-        # 1. 0.00-0.36: Wind-up & tension breath — drops weight onto back foot, coils left/turkey hip & shoulder
-        #               WAY back (right hip & shoulder forward) while dragging the heavy raw turkey low behind him.
-        # 2. 0.36-0.46: Kinetic-chain whip! Hips (spin_yaw) fire FIRST (0.35->0.43), chest (torso_twist) 2 frames
-        #               later (0.37->0.45), and the heavy turkey arm cracks across in a ~3-frame snap (0.39->0.47)!
-        # 3. 0.47-0.55: Overshoot & elastic recoil (Fox u-tilt / DK punch trick) — turkey momentum yanks him past
-        #               90 deg, tiny recoil bounce, then heavy poised follow-through fighting the turkey's weight.
-        # 4. 0.68-1.00: Slithers back smoothly into his demonic back-bend stance.
+        # HIT 1 OF 3-HIT TURKEY COMBO (cancelable into TURKEY_HOOK_2 at u=0.56, or snappy boxer recoil if ending!)
+        # 1. 0.00-0.36: Sakurai anticipation & tension breath — drops weight onto back foot, coils left/turkey hip &
+        #               shoulder WAY back (right hip & shoulder forward) while dragging the heavy turkey low behind.
+        # 2. 0.36-0.47: Kinetic-chain whip (hips 0.34 -> chest 0.37 -> turkey arm 0.39) + 3-frame snap across!
+        # 3. 0.47-0.56: Overshoot & elastic recoil into H1_HANDOFF (u=0.56) where right arm is ALREADY coiled!
+        # 4. 0.56-1.00: If ending here: brief heavy catch (0.56->0.64) -> SNAPPY boxer guard-snap back to demonic arch!
         z_env = float(np.clip(1.0 - (u - 0.14) / 0.12, 0.0, 1.0)) + float(np.clip((u - 0.84) / 0.14, 0.0, 1.0))
         z_env = min(1.0, z_env)
 
-        # Lunge step: shifts back slightly on coil, explodes forward on the hook, brakes hard into follow-through!
         step_d = heval(u, [
             (0.00,  0.00,  0.0),
             (0.28, -0.22, -0.3),  # Loads onto back foot
             (0.36, -0.26,  0.0),  # Tension breath at max coil
             (0.45,  0.76,  8.5),  # EXPLOSIVE forward lunge driving the hook!
-            (0.52,  0.94,  0.4),  # Overshoot skid
-            (0.68,  0.90, -0.3),  # Heavy recovery brace
+            (0.51,  0.92,  0.4),  # Overshoot skid
+            (0.56,  0.90,  0.0),  # H1_HANDOFF
+            (0.64,  0.88, -0.4),  # Brief heavy catch
+            (0.80,  0.65, -0.6),  # SNAPPY boxer step-back recovery!
             (1.00,  0.65,  0.0),
         ])
-        # Center of mass drops slightly into the coil, drives through the hook, settles heavy on follow-through!
         py_off = heval(u, [
             (0.00, 0.47,  0.0),
             (0.28, 0.42, -0.1),   # Loads weight into back leg (feet cleanly planted)
             (0.36, 0.41,  0.0),   # Loaded spring!
             (0.45, 0.46,  0.4),   # Drives up and through the hook
-            (0.52, 0.43, -0.1),   # Heavy follow-through sink
-            (0.68, 0.44,  0.1),
+            (0.51, 0.43, -0.1),   # Heavy follow-through sink
+            (0.56, 0.43,  0.0),   # H1_HANDOFF
+            (0.64, 0.42,  0.0),
+            (0.79, 0.48,  0.1),   # Snappy boxer pop-up
             (1.00, 0.47,  0.0),
         ])
-        # KINETIC CHAIN STAGE 1 (HIPS / spin_yaw): fires FIRST (0.34 -> 0.43)!
-        # Negative yaw = left (-X) hip rotates BACK (-Z), right (+X) hip rotates FORWARD (+Z)!
         spin_yaw = heval(u, [
             (0.00,  0.00,  0.0),
             (0.28, -0.52, -0.4),  # Left/turkey hip coils BACK, right hip FORWARD!
             (0.34, -0.58,  0.0),  # Creeping tension peak -> fires FIRST!
             (0.43,  0.58, 10.0),  # Hips snap around FORWARD BEFORE the arm!
             (0.49,  0.68,  0.0),  # Overshoot
-            (0.56,  0.56, -0.4),  # Elastic recoil
-            (0.68,  0.46, -0.6),  # Controlled recovery hold
+            (0.56,  0.56,  0.0),  # H1_HANDOFF (elastic recoil settle)
+            (0.64,  0.52, -0.8),  # Brief poised catch
+            (0.80, -0.04, -0.5),  # SNAPPY boxer guard-snap (tiny overshoot!)
             (1.00,  0.00,  0.0),
         ])
-        # KINETIC CHAIN STAGE 2 (CHEST / torso_twist): lags hips by ~2 frames (0.37 -> 0.45)!
         torso_twist = heval(u, [
             (0.00,  0.00,  0.0),
             (0.28, -0.88, -0.6),  # Turkey (left) shoulder wound WAY BACK, right shoulder FORWARD!
             (0.37, -1.00,  0.0),  # Extra 2 frames of lag while hips already fire -> huge torso stretch!
             (0.45,  1.08, 16.0),  # VIOLENT torso whip forward & across!
             (0.50,  1.22,  0.0),  # Overshoot yanked by the 40-lb turkey!
-            (0.57,  1.00, -0.8),  # Elastic recoil settle
-            (0.69,  0.84, -1.0),  # Poised heavy hold
+            (0.56,  1.00,  0.0),  # H1_HANDOFF
+            (0.64,  0.92, -1.5),  # Fighting the turkey's weight
+            (0.80, -0.08, -0.8),  # SNAPPY boxer snap-back with tiny elastic settle!
             (1.00,  0.00,  0.0),
         ])
-        # Torso lean: starts from demonic back-bend, leans deeper back on coil, drives forward into the haymaker!
         torso_lean = heval(u, [
             (0.00, ARCH_LEAN,  0.0),
             (0.28, -1.46,     -0.3),  # Even deeper arched coil
             (0.37, -1.50,      0.0),  # Tension breath
             (0.46,  0.34,     14.0),  # Catapults forward out of the back-bend into the hook!
             (0.51,  0.48,      0.0),  # Overshoot lean
-            (0.58,  0.30,     -0.5),  # Elastic recoil
-            (0.70,  0.14,     -1.2),  # Resisting the weight -> peels back into demonic arch
+            (0.56,  0.30,      0.0),  # H1_HANDOFF
+            (0.64,  0.22,     -1.5),  # Brief heavy catch
+            (0.82, ARCH_LEAN - 0.10, -0.6),  # SNAPPY snap back into demonic back-bend!
             (1.00, ARCH_LEAN,  0.0),
         ])
         pelvis_pitch = heval(u, [
             (0.00, ARCH_PELVIS, 0.0),
-            (0.34,  0.40,       0.0),  # Hips thrust forward in coil
-            (0.46, -0.06,      -2.0),  # Athletic forward hinge on impact
-            (0.68,  0.04,       0.5),
+            (0.34,  0.40,       0.0),
+            (0.46, -0.06,      -2.0),
+            (0.56, -0.02,       0.0),  # H1_HANDOFF
+            (0.64,  0.02,       0.8),
+            (0.82, ARCH_PELVIS, 0.0),
             (1.00, ARCH_PELVIS, 0.0),
         ])
-        # Side bend (rag_roll): tilts away from turkey on coil, leans hard into the right-side follow-through!
         rag_roll = heval(u, [
             (0.00,  0.00,  0.0),
-            (0.36,  0.42,  0.0),  # Drops left/turkey shoulder low behind him
-            (0.46, -0.40, -6.0),  # Whips over into the strike
-            (0.51, -0.48,  0.0),  # Overshoot tilt
-            (0.58, -0.32,  0.6),  # Recoil
-            (0.70, -0.20,  0.6),
+            (0.36,  0.42,  0.0),
+            (0.46, -0.40, -6.0),
+            (0.51, -0.48,  0.0),
+            (0.56, -0.32,  0.0),  # H1_HANDOFF
+            (0.64, -0.26,  0.8),
+            (0.82,  0.04,  0.0),
             (1.00,  0.00,  0.0),
         ])
-        # KINETIC CHAIN STAGE 3 (LEFT TURKEY ARM): lags chest by ~2 frames, then 3-FRAME SNAP (0.39 -> 0.47)!
         arm_l = ArmPose(
             mode="fk",
             swing=heval(u, [
                 (0.00, ARCH_SWING,  0.0),
-                (0.28,  0.95,       0.4),  # Drags heavy turkey back & low behind him
-                (0.39,  1.05,       0.0),  # Lags behind hips & chest -> maximum whip stretch!
-                (0.47, -0.78,     -18.0),  # 3-FRAME HAYMAKER SNAP forward & up to head/chest height!
-                (0.51, -0.62,       0.0),  # Overshoot
-                (0.57, -0.70,       0.4),  # Elastic recoil settle
-                (0.69, -0.45,       1.2),  # Controlled heavy hold
+                (0.28,  0.95,       0.4),
+                (0.39,  1.05,       0.0),
+                (0.47, -0.78,     -18.0),
+                (0.51, -0.62,       0.0),
+                (0.56, -0.70,       0.0),  # H1_HANDOFF
+                (0.64, -0.58,       1.5),
+                (0.82, ARCH_SWING + 0.12, 0.5),  # Snappy boxer retraction + settle!
                 (1.00, ARCH_SWING,  0.0),
             ]),
             yaw=heval(u, [
                 (0.00, -0.12,  0.0),
-                (0.28, -0.95, -0.5),  # Pulled wide behind left side
-                (0.39, -1.12,  0.0),  # Max windup tension
-                (0.47,  0.92, 22.0),  # VIOLENT WIDE HOOK SWEEP forward & across to the right!
-                (0.51,  1.10,  0.0),  # Overshoot past right shoulder!
-                (0.57,  0.88, -0.8),  # Elastic recoil (Sakurai/Fox settle!)
-                (0.69,  0.70, -1.0),  # Fighting the turkey's momentum
+                (0.28, -0.95, -0.5),
+                (0.39, -1.12,  0.0),
+                (0.47,  0.92, 22.0),
+                (0.51,  1.10,  0.0),
+                (0.56,  0.88,  0.0),  # H1_HANDOFF
+                (0.64,  0.76, -1.8),
+                (0.82, -0.18, -0.4),  # Snappy return
                 (1.00, -0.12,  0.0),
             ]),
             roll=heval(u, [
                 (0.00, -0.52,  0.0),
-                (0.28, -1.12,  0.0),  # Abducted wide out to the left so turkey silhouette is huge!
+                (0.28, -1.12,  0.0),
                 (0.39, -1.22,  0.0),
-                (0.47, -1.02,  0.0),  # Keeps wide looping hook arc (zero torso clipping!)
-                (0.55, -0.92,  0.0),
-                (0.70, -0.75,  0.0),
+                (0.47, -1.02,  0.0),
+                (0.56, -0.92,  0.0),  # H1_HANDOFF
+                (0.64, -0.84,  0.0),
+                (0.82, -0.50,  0.0),
                 (1.00, -0.52,  0.0),
             ]),
             elbow=heval(u, [
                 (0.00, ARCH_ELB, 0.0),
-                (0.28,  0.52,    0.0),  # Slightly extended heavy drag
-                (0.39,  0.65,    0.0),  # Loads hook bend
-                (0.47,  0.42,    0.0),  # Wide powerful hook arc at impact!
-                (0.54,  0.58,    0.0),  # Follow-through bend
+                (0.28,  0.52,    0.0),
+                (0.39,  0.65,    0.0),
+                (0.47,  0.42,    0.0),
+                (0.56,  0.58,    0.0),  # H1_HANDOFF
+                (0.64,  0.58,    0.0),
+                (0.82, ARCH_ELB, 0.0),
                 (1.00, ARCH_ELB, 0.0),
             ]),
         )
-        # Right (non-turkey) arm: reaches forward as a sight/counterweight on coil -> flings back hard on impact!
         arm_r = ArmPose(
             mode="fk",
             swing=heval(u, [
                 (0.00, ARCH_SWING, 0.0),
-                (0.34, -0.58,      0.0),  # Reaches forward on coil (boxer's lead hand!)
-                (0.47,  1.15,      8.0),  # Yanks violently back behind him as counterweight!
-                (0.54,  1.28,      0.0),
-                (0.70,  1.05,      0.0),
+                (0.34, -0.58,      0.0),
+                (0.47,  1.15,      8.0),
+                (0.56,  1.28,      0.0),  # H1_HANDOFF (coiled & ready for Hit 2!)
+                (0.64,  1.20,      0.0),
+                (0.82, ARCH_SWING, 0.0),
                 (1.00, ARCH_SWING, 0.0),
             ]),
             yaw=heval(u, [
                 (0.00,  0.12, 0.0),
                 (0.34,  0.35, 0.0),
                 (0.47, -0.55, 0.0),
-                (0.70, -0.35, 0.0),
+                (0.56, -0.52, 0.0),  # H1_HANDOFF
+                (0.64, -0.42, 0.0),
+                (0.82,  0.12, 0.0),
                 (1.00,  0.12, 0.0),
             ]),
             roll=heval(u, [
                 (0.00, 0.52, 0.0),
                 (0.34, 0.38, 0.0),
                 (0.47, 0.88, 0.0),
+                (0.56, 0.88, 0.0),  # H1_HANDOFF
+                (0.64, 0.82, 0.0),
+                (0.82, 0.52, 0.0),
                 (1.00, 0.52, 0.0),
             ]),
             elbow=heval(u, [
                 (0.00, ARCH_ELB, 0.0),
                 (0.34,  0.92,    0.0),
                 (0.47,  1.15,    0.0),
+                (0.56,  1.15,    0.0),  # H1_HANDOFF
+                (0.64,  1.05,    0.0),
+                (0.82, ARCH_ELB, 0.0),
                 (1.00, ARCH_ELB, 0.0),
             ]),
         )
@@ -844,30 +857,354 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             torso_lean=torso_lean,
             torso_twist=torso_twist,
             pelvis_pitch=pelvis_pitch,
-            pelvis_roll=heval(u, [(0.00, 0.0, 0.0), (0.34, 0.16, 0.0), (0.47, -0.14, 0.0), (0.68, -0.08, 0.0), (1.00, 0.0, 0.0)]),
+            pelvis_roll=heval(u, [(0.00, 0.0, 0.0), (0.34, 0.16, 0.0), (0.47, -0.14, 0.0), (0.56, -0.11, 0.0), (0.64, -0.09, 0.0), (0.82, 0.0, 0.0), (1.00, 0.0, 0.0)]),
             rag_roll=rag_roll,
-            waist_z_off=heval(u, [(0.00, ARCH_WZ, 0.0), (0.36, -0.10, 0.0), (0.47, 0.04, 0.0), (0.70, 0.00, 0.0), (1.00, ARCH_WZ, 0.0)]),
-            # Head stays locked forward on the target during coil, snaps slightly with follow-through!
-            head_pitch=heval(u, [(0.00, ARCH_HP, 0.0), (0.36, 0.28, 0.0), (0.47, -0.24, 0.0), (0.68, -0.10, 0.0), (1.00, ARCH_HP, 0.0)]) + 0.16 * h_snap_p * z_env,
-            head_yaw=heval(u, [(0.00, 0.0, 0.0), (0.36, 0.68, 0.0), (0.47, -0.42, 0.0), (0.68, -0.30, 0.0), (1.00, 0.0, 0.0)]) + 0.22 * h_snap_y * z_env,
-            head_roll=heval(u, [(0.00, 0.0, 0.0), (0.36, -0.26, 0.0), (0.47, 0.30, 0.0), (1.00, 0.0, 0.0)]) + 0.26 * h_snap_r * z_env + 0.09 * h_shud_r * z_env,
-            # Shoulders: turkey (left) shoulder pulls WAY back on coil & explodes forward; right mirrors!
-            sh_l_z=heval(u, [(0.00, ARCH_SH_Z, 0.0), (0.36, -0.18, 0.0), (0.47,  0.18, 0.0), (0.68,  0.12, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
-            sh_r_z=heval(u, [(0.00, ARCH_SH_Z, 0.0), (0.36,  0.14, 0.0), (0.47, -0.16, 0.0), (0.68, -0.10, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
-            sh_l_y=heval(u, [(0.00, ARCH_SH_Y, 0.0), (0.36, -0.06, 0.0), (0.47,  0.08, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
-            sh_r_y=heval(u, [(0.00, ARCH_SH_Y, 0.0), (0.36,  0.05, 0.0), (0.47, -0.04, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
+            waist_z_off=heval(u, [(0.00, ARCH_WZ, 0.0), (0.36, -0.10, 0.0), (0.47, 0.04, 0.0), (0.56, 0.03, 0.0), (0.64, 0.01, 0.0), (0.82, ARCH_WZ, 0.0), (1.00, ARCH_WZ, 0.0)]),
+            head_pitch=heval(u, [(0.00, ARCH_HP, 0.0), (0.36, 0.28, 0.0), (0.47, -0.24, 0.0), (0.56, -0.18, 0.0), (0.64, -0.12, 0.0), (0.82, ARCH_HP, 0.0), (1.00, ARCH_HP, 0.0)]) + 0.16 * h_snap_p * z_env,
+            head_yaw=heval(u, [(0.00, 0.0, 0.0), (0.36, 0.68, 0.0), (0.47, -0.42, 0.0), (0.56, -0.38, 0.0), (0.64, -0.30, 0.0), (0.82, 0.0, 0.0), (1.00, 0.0, 0.0)]) + 0.22 * h_snap_y * z_env,
+            head_roll=heval(u, [(0.00, 0.0, 0.0), (0.36, -0.26, 0.0), (0.47, 0.30, 0.0), (0.56, 0.16, 0.0), (0.64, 0.12, 0.0), (0.82, 0.0, 0.0), (1.00, 0.0, 0.0)]) + 0.26 * h_snap_r * z_env + 0.09 * h_shud_r * z_env,
+            sh_l_z=heval(u, [(0.00, ARCH_SH_Z, 0.0), (0.36, -0.18, 0.0), (0.47,  0.18, 0.0), (0.56,  0.15, 0.0), (0.64,  0.12, 0.0), (0.82, ARCH_SH_Z, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
+            sh_r_z=heval(u, [(0.00, ARCH_SH_Z, 0.0), (0.36,  0.14, 0.0), (0.47, -0.16, 0.0), (0.56, -0.13, 0.0), (0.64, -0.10, 0.0), (0.82, ARCH_SH_Z, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
+            sh_l_y=heval(u, [(0.00, ARCH_SH_Y, 0.0), (0.36, -0.06, 0.0), (0.47,  0.08, 0.0), (0.56,  0.05, 0.0), (0.64,  0.03, 0.0), (0.82, ARCH_SH_Y, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
+            sh_r_y=heval(u, [(0.00, ARCH_SH_Y, 0.0), (0.36,  0.05, 0.0), (0.47, -0.04, 0.0), (0.56, -0.03, 0.0), (0.64, -0.02, 0.0), (0.82, ARCH_SH_Y, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
             foot_lunge=True,
-            # Stance: loads left back leg on coil -> lunges hard onto right front leg as left hip drives through!
-            leg_r_ang=heval(u, [(0.00, -0.46, 0.0), (0.34, -0.68, 0.0), (0.46, -0.82, 0.0), (0.68, -0.74, 0.0), (1.00, -0.46, 0.0)]),
-            leg_l_ang=heval(u, [(0.00, -0.46, 0.0), (0.34, -0.58, 0.0), (0.46,  0.30, 0.0), (0.68,  0.20, 0.0), (1.00, -0.46, 0.0)]),
+            leg_r_ang=heval(u, [(0.00, -0.46, 0.0), (0.34, -0.68, 0.0), (0.46, -0.82, 0.0), (0.56, -0.78, 0.0), (0.64, -0.74, 0.0), (0.82, -0.46, 0.0), (1.00, -0.46, 0.0)]),
+            leg_l_ang=heval(u, [(0.00, -0.46, 0.0), (0.34, -0.58, 0.0), (0.46,  0.30, 0.0), (0.56,  0.26, 0.0), (0.64,  0.22, 0.0), (0.82, -0.46, 0.0), (1.00, -0.46, 0.0)]),
             leg_l_roll=-0.20,
             leg_r_roll=0.20,
-            knee_r_ang=heval(u, [(0.00, 0.76, 0.0), (0.34, 1.08, 0.0), (0.46, 1.10, 0.0), (0.68, 1.04, 0.0), (1.00, 0.76, 0.0)]),
-            knee_l_ang=heval(u, [(0.00, 0.76, 0.0), (0.34, 1.04, 0.0), (0.46, 0.28, 0.0), (0.68, 0.42, 0.0), (1.00, 0.76, 0.0)]),
+            knee_r_ang=heval(u, [(0.00, 0.76, 0.0), (0.34, 1.08, 0.0), (0.46, 1.10, 0.0), (0.56, 1.07, 0.0), (0.64, 1.04, 0.0), (0.82, 0.76, 0.0), (1.00, 0.76, 0.0)]),
+            knee_l_ang=heval(u, [(0.00, 0.76, 0.0), (0.34, 1.04, 0.0), (0.46, 0.28, 0.0), (0.56, 0.35, 0.0), (0.64, 0.40, 0.0), (0.82, 0.76, 0.0), (1.00, 0.76, 0.0)]),
             arm_r=arm_r,
             arm_l=arm_l,
         )
         hit = "hand_l" if (0.40 < u < 0.50) else None
+        return pose, py_off, step_d, hit
+
+    elif state == "TURKEY_HOOK_2":
+        # HIT 2 OF 3-HIT TURKEY COMBO: QUICK LIGHTER RIGHT-HAND SNAP HOOK / CROSS!
+        # Starts seamlessly from H1_HANDOFF (u=0.00 == TURKEY_HOOK at u=0.56), where right fist is ALREADY coiled!
+        # Cancelable into TURKEY_HOOK_3 at u=0.56 (H2_HANDOFF), or snappy boxer recoil back to arch (0.56->1.00)!
+        z_env = float(np.clip((u - 0.84) / 0.14, 0.0, 1.0))
+
+        step_d = heval(u, [
+            (0.00,  0.00,  0.0),
+            (0.14, -0.04,  0.0),  # Tiny crisp plant
+            (0.34,  0.48,  4.0),  # Quick boxing step-in!
+            (0.44,  0.56,  0.2),  # Crisp settle
+            (0.56,  0.54,  0.0),  # H2_HANDOFF
+            (0.78,  0.40, -0.3),  # Snappy boxer recovery
+            (1.00,  0.40,  0.0),
+        ])
+        py_off = heval(u, [
+            (0.00, 0.43,  0.0),
+            (0.14, 0.41,  0.0),
+            (0.34, 0.46,  0.2),
+            (0.46, 0.44,  0.0),
+            (0.56, 0.44,  0.0),  # H2_HANDOFF
+            (0.78, 0.48,  0.1),
+            (1.00, 0.47,  0.0),
+        ])
+        spin_yaw = heval(u, [
+            (0.00,  0.56,  0.0),  # Exact match to H1_HANDOFF!
+            (0.12,  0.62,  0.0),  # Micro-cock
+            (0.30, -0.48, -9.0),  # Fast hip snap left!
+            (0.40, -0.54,  0.0),  # Crisp overshoot
+            (0.56, -0.45,  0.0),  # H2_HANDOFF
+            (0.78,  0.04,  0.4),  # Snappy boxer guard-snap
+            (1.00,  0.00,  0.0),
+        ])
+        torso_twist = heval(u, [
+            (0.00,  1.00,  0.0),  # Exact match to H1_HANDOFF!
+            (0.14,  1.08,  0.0),  # Micro-cock
+            (0.34, -0.96, -15.0), # FAST snappy right-hand cross whip!
+            (0.42, -1.06,  0.0),  # Overshoot
+            (0.56, -0.88,  0.0),  # H2_HANDOFF (left/turkey shoulder now cocked back for Hit 3!)
+            (0.78,  0.06,  0.6),  # Snappy boxer return
+            (1.00,  0.00,  0.0),
+        ])
+        torso_lean = heval(u, [
+            (0.00,  0.30,  0.0),  # Exact match to H1_HANDOFF!
+            (0.14,  0.22,  0.0),
+            (0.34,  0.38,  1.5),  # Compact athletic boxing lean
+            (0.44,  0.26,  0.0),
+            (0.56,  0.18,  0.0),  # H2_HANDOFF
+            (0.80, ARCH_LEAN - 0.08, -0.5),
+            (1.00, ARCH_LEAN,  0.0),
+        ])
+        pelvis_pitch = heval(u, [
+            (0.00, -0.02,  0.0),
+            (0.34, -0.04,  0.0),
+            (0.56,  0.00,  0.0),  # H2_HANDOFF
+            (0.80, ARCH_PELVIS, 0.0),
+            (1.00, ARCH_PELVIS, 0.0),
+        ])
+        rag_roll = heval(u, [
+            (0.00, -0.32,  0.0),  # Exact match to H1_HANDOFF!
+            (0.14, -0.36,  0.0),
+            (0.34,  0.32,  4.0),
+            (0.44,  0.36,  0.0),
+            (0.56,  0.24,  0.0),  # H2_HANDOFF
+            (0.80, -0.03,  0.0),
+            (1.00,  0.00,  0.0),
+        ])
+        # Right (non-turkey) arm fires a FAST, LIGHTER, CRISP boxing hook/cross!
+        arm_r = ArmPose(
+            mode="fk",
+            swing=heval(u, [
+                (0.00,  1.28,  0.0),  # Exact match to H1_HANDOFF (already coiled behind!)
+                (0.14,  1.34,  0.0),  # Crisp micro-load
+                (0.34, -0.84, -18.0), # FAST snappy right-hand punch!
+                (0.42, -0.92,  0.0),  # Tiny overshoot
+                (0.56, -0.72,  0.0),  # H2_HANDOFF (elastic recoil settle)
+                (0.80, ARCH_SWING, 0.0),
+                (1.00, ARCH_SWING, 0.0),
+            ]),
+            yaw=heval(u, [
+                (0.00, -0.52,  0.0),  # Exact match to H1_HANDOFF!
+                (0.14, -0.62,  0.0),
+                (0.34,  0.88, 16.0),  # Snaps across to the left!
+                (0.42,  0.98,  0.0),
+                (0.56,  0.76,  0.0),  # H2_HANDOFF
+                (0.80,  0.12,  0.0),
+                (1.00,  0.12,  0.0),
+            ]),
+            roll=heval(u, [
+                (0.00,  0.88, 0.0),
+                (0.34,  0.94, 0.0),
+                (0.56,  0.84, 0.0),  # H2_HANDOFF
+                (0.80,  0.52, 0.0),
+                (1.00,  0.52, 0.0),
+            ]),
+            elbow=heval(u, [
+                (0.00,  1.15, 0.0),
+                (0.14,  1.22, 0.0),
+                (0.34,  0.34, 0.0),  # Crisp extension on impact!
+                (0.56,  0.54, 0.0),  # H2_HANDOFF
+                (0.80, ARCH_ELB, 0.0),
+                (1.00, ARCH_ELB, 0.0),
+            ]),
+        )
+        # Left (turkey) arm pulls back as counterweight -> COCKED AND READY FOR HIT 3 OVERHEAD SMASH!
+        arm_l = ArmPose(
+            mode="fk",
+            swing=heval(u, [
+                (0.00, -0.70, 0.0),  # Exact match to H1_HANDOFF!
+                (0.34,  0.72, 6.0),  # Yanks back behind left hip as counterweight
+                (0.56,  0.85, 0.0),  # H2_HANDOFF
+                (0.80, ARCH_SWING, 0.0),
+                (1.00, ARCH_SWING, 0.0),
+            ]),
+            yaw=heval(u, [
+                (0.00,  0.88, 0.0),
+                (0.34, -0.85, 0.0),
+                (0.56, -0.95, 0.0),  # H2_HANDOFF
+                (0.80, -0.12, 0.0),
+                (1.00, -0.12, 0.0),
+            ]),
+            roll=heval(u, [
+                (0.00, -0.92, 0.0),
+                (0.34, -1.08, 0.0),
+                (0.56, -1.10, 0.0),  # H2_HANDOFF
+                (0.80, -0.52, 0.0),
+                (1.00, -0.52, 0.0),
+            ]),
+            elbow=heval(u, [
+                (0.00,  0.58, 0.0),
+                (0.34,  0.62, 0.0),
+                (0.56,  0.55, 0.0),  # H2_HANDOFF
+                (0.80, ARCH_ELB, 0.0),
+                (1.00, ARCH_ELB, 0.0),
+            ]),
+        )
+        pose = Pose(
+            py_off=py_off,
+            spin_yaw=spin_yaw,
+            torso_lean=torso_lean,
+            torso_twist=torso_twist,
+            pelvis_pitch=pelvis_pitch,
+            pelvis_roll=heval(u, [(0.00, -0.11, 0.0), (0.34, 0.12, 0.0), (0.56, 0.09, 0.0), (0.80, 0.0, 0.0), (1.00, 0.0, 0.0)]),
+            rag_roll=rag_roll,
+            waist_z_off=heval(u, [(0.00, 0.03, 0.0), (0.34, 0.03, 0.0), (0.56, 0.01, 0.0), (0.80, ARCH_WZ, 0.0), (1.00, ARCH_WZ, 0.0)]),
+            head_pitch=heval(u, [(0.00, -0.18, 0.0), (0.34, -0.16, 0.0), (0.56, -0.10, 0.0), (0.80, ARCH_HP, 0.0), (1.00, ARCH_HP, 0.0)]) + 0.14 * h_snap_p * z_env,
+            head_yaw=heval(u, [(0.00, -0.38, 0.0), (0.34, 0.42, 0.0), (0.56, 0.32, 0.0), (0.80, 0.0, 0.0), (1.00, 0.0, 0.0)]) + 0.20 * h_snap_y * z_env,
+            head_roll=heval(u, [(0.00, 0.16, 0.0), (0.34, -0.22, 0.0), (0.56, -0.14, 0.0), (0.80, 0.0, 0.0), (1.00, 0.0, 0.0)]) + 0.22 * h_snap_r * z_env,
+            sh_l_z=heval(u, [(0.00,  0.15, 0.0), (0.34, -0.16, 0.0), (0.56, -0.14, 0.0), (0.80, ARCH_SH_Z, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
+            sh_r_z=heval(u, [(0.00, -0.13, 0.0), (0.34,  0.18, 0.0), (0.56,  0.14, 0.0), (0.80, ARCH_SH_Z, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
+            sh_l_y=heval(u, [(0.00,  0.05, 0.0), (0.34, -0.04, 0.0), (0.56, -0.03, 0.0), (0.80, ARCH_SH_Y, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
+            sh_r_y=heval(u, [(0.00, -0.03, 0.0), (0.34,  0.08, 0.0), (0.56,  0.05, 0.0), (0.80, ARCH_SH_Y, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
+            foot_lunge=True,
+            leg_r_ang=heval(u, [(0.00, -0.78, 0.0), (0.34,  0.22, 0.0), (0.56,  0.16, 0.0), (0.80, -0.46, 0.0), (1.00, -0.46, 0.0)]),
+            leg_l_ang=heval(u, [(0.00,  0.26, 0.0), (0.34, -0.76, 0.0), (0.56, -0.68, 0.0), (0.80, -0.46, 0.0), (1.00, -0.46, 0.0)]),
+            leg_l_roll=-0.20,
+            leg_r_roll=0.20,
+            knee_r_ang=heval(u, [(0.00, 1.07, 0.0), (0.34, 0.36, 0.0), (0.56, 0.42, 0.0), (0.80, 0.76, 0.0), (1.00, 0.76, 0.0)]),
+            knee_l_ang=heval(u, [(0.00, 0.35, 0.0), (0.34, 1.04, 0.0), (0.56, 0.98, 0.0), (0.80, 0.76, 0.0), (1.00, 0.76, 0.0)]),
+            arm_r=arm_r,
+            arm_l=arm_l,
+        )
+        hit = "hand_r" if (0.24 < u < 0.40) else None
+        return pose, py_off, step_d, hit
+
+    elif state == "TURKEY_HOOK_3":
+        # HIT 3 OF 3-HIT TURKEY COMBO: DEVASTATING VERTICAL TURKEY GROUND-SMASH FINISHER!
+        # Starts seamlessly from H2_HANDOFF (u=0.00 == TURKEY_HOOK_2 at u=0.56).
+        # 1. 0.00-0.38: Unwinds into an EXTREME demonic back-bend catapult, hoisting the raw turkey HIGH OVERHEAD
+        #               with a creepy Sakurai tension-breath at the peak (0.34->0.41)!
+        # 2. 0.41-0.51: 3-FRAME DEVASTATING VERTICAL SMASH! Spine folds violently forward, knees drop, and the
+        #               turkey slams straight into the dirt!
+        # 3. 0.51-0.66: Heavy dirt-embed crunch + elastic recoil (sells the 40-lb impact weight).
+        # 4. 0.66-1.00: Pries the turkey off the ground & snaps crisply back into his demonic back-bend!
+        z_env = float(np.clip((u - 0.85) / 0.13, 0.0, 1.0))
+
+        step_d = heval(u, [
+            (0.00,  0.00,  0.0),
+            (0.32, -0.18, -0.3),  # Rocks back onto heels as he hoists the turkey skyward!
+            (0.41, -0.22,  0.0),  # Tension breath at zenith
+            (0.51,  0.62,  6.5),  # EXPLOSIVE forward stomp into the vertical slam!
+            (0.66,  0.68,  0.0),  # Embedded in dirt
+            (0.86,  0.54, -0.4),  # Snappy boxer peel-back
+            (1.00,  0.54,  0.0),
+        ])
+        py_off = heval(u, [
+            (0.00, 0.44,  0.0),
+            (0.32, 0.54,  0.3),   # Rises tall on toes hoisting the turkey overhead!
+            (0.41, 0.56,  0.0),   # Zenith hang
+            (0.51, 0.37, -3.6),   # DROPS HARD into deep slam crouch (feet cleanly planted!)
+            (0.57, 0.35,  0.0),   # Dirt-embed compression bottom
+            (0.66, 0.37,  0.3),   # Begins prying turkey up
+            (0.84, 0.48,  0.2),   # Snappy rise into demonic arch
+            (1.00, 0.47,  0.0),
+        ])
+        spin_yaw = heval(u, [
+            (0.00, -0.45,  0.0),  # Exact match to H2_HANDOFF!
+            (0.34, -0.14,  0.4),  # Squares up slightly to aim the overhead slam
+            (0.41, -0.10,  0.0),
+            (0.51,  0.14,  1.2),  # Drives left/turkey side straight down into the dirt!
+            (0.66,  0.14,  0.0),
+            (0.86,  0.00,  0.0),
+            (1.00,  0.00,  0.0),
+        ])
+        torso_twist = heval(u, [
+            (0.00, -0.88,  0.0),  # Exact match to H2_HANDOFF!
+            (0.34, -0.28,  0.6),  # Opens chest skyward with left/turkey shoulder cocked high
+            (0.41, -0.24,  0.0),
+            (0.51,  0.26,  3.0),  # Drives left shoulder down into the ground-smash!
+            (0.66,  0.22,  0.0),
+            (0.86,  0.00,  0.0),
+            (1.00,  0.00,  0.0),
+        ])
+        torso_lean = heval(u, [
+            (0.00,  0.18,   0.0),  # Exact match to H2_HANDOFF!
+            (0.34, -1.58,  -1.5),  # EXTREME CATAPULT BACK-BEND hoisting the turkey!
+            (0.41, -1.68,   0.0),  # Creepy tension breath at max arch!
+            (0.51,  1.12,  24.0),  # VIOLENT FULL-SPINE FORWARD FOLD SLAMMING DIRT!
+            (0.57,  1.24,   0.0),  # Overshoot crunch into the ground!
+            (0.66,  1.04,  -1.2),  # Heavy embed hold -> prying up
+            (0.86, ARCH_LEAN - 0.10, -0.8),  # Snappy whip back to demonic back-bend!
+            (1.00, ARCH_LEAN,  0.0),
+        ])
+        pelvis_pitch = heval(u, [
+            (0.00,  0.00,  0.0),
+            (0.34,  0.46,  0.3),  # Hips thrust way forward on overhead hoist
+            (0.41,  0.50,  0.0),
+            (0.51, -0.28, -4.0),  # Deep hip hinge into the ground smash!
+            (0.66, -0.22,  0.4),
+            (0.86, ARCH_PELVIS, 0.0),
+            (1.00, ARCH_PELVIS, 0.0),
+        ])
+        rag_roll = heval(u, [
+            (0.00,  0.24,  0.0),  # Exact match to H2_HANDOFF!
+            (0.34,  0.18,  0.0),
+            (0.41,  0.20,  0.0),
+            (0.51, -0.26, -3.0),  # Leans weight over the left/turkey impact!
+            (0.66, -0.22,  0.0),
+            (0.86,  0.00,  0.0),
+            (1.00,  0.00,  0.0),
+        ])
+        # Left (turkey) arm: hoists SKY HIGH overhead (-2.80) -> SLAMS VERTICALLY INTO THE DIRT!
+        arm_l = ArmPose(
+            mode="fk",
+            swing=heval(u, [
+                (0.00,  0.85,   0.0),  # Exact match to H2_HANDOFF!
+                (0.34, -2.55,  -2.5),  # Hoists giant raw turkey HIGH OVERHEAD!
+                (0.41, -2.72,   0.0),  # Creepy tension breath at zenith!
+                (0.51, -0.05,  28.0),  # DEVASTATING 3-FRAME VERTICAL SLAM INTO DIRT!
+                (0.57,  0.08,   0.0),  # Embedded heavy in the ground!
+                (0.66,  0.04,   0.5),  # Prying up off the dirt
+                (0.86, ARCH_SWING + 0.10, 0.5),  # Snappy retraction
+                (1.00, ARCH_SWING,  0.0),
+            ]),
+            yaw=heval(u, [
+                (0.00, -0.95, 0.0),  # Exact match to H2_HANDOFF!
+                (0.34, -0.15, 0.0),  # Brings overhead in line with spine
+                (0.41, -0.10, 0.0),
+                (0.51,  0.12, 0.0),  # Slams straight down in front of center!
+                (0.66,  0.10, 0.0),
+                (0.86, -0.12, 0.0),
+                (1.00, -0.12, 0.0),
+            ]),
+            roll=heval(u, [
+                (0.00, -1.10, 0.0),  # Exact match to H2_HANDOFF!
+                (0.34, -0.32, 0.0),  # High narrow overhead hoist
+                (0.41, -0.28, 0.0),
+                (0.51, -0.22, 0.0),  # Straight vertical smash!
+                (0.66, -0.26, 0.0),
+                (0.86, -0.52, 0.0),
+                (1.00, -0.52, 0.0),
+            ]),
+            elbow=heval(u, [
+                (0.00,  0.55, 0.0),  # Exact match to H2_HANDOFF!
+                (0.34,  0.32, 0.0),  # Nearly straight skyward hoist
+                (0.41,  0.24, 0.0),
+                (0.51,  0.18, 0.0),  # Full reach straight down into dirt!
+                (0.66,  0.34, 0.0),
+                (0.86, ARCH_ELB, 0.0),
+                (1.00, ARCH_ELB, 0.0),
+            ]),
+        )
+        # Right arm counter-balances low/back on hoist, braces wide on the ground smash!
+        arm_r = ArmPose(
+            mode="fk",
+            swing=heval(u, [
+                (0.00, -0.72, 0.0),  # Exact match to H2_HANDOFF!
+                (0.34,  0.95, 0.0),  # Flings back as counterweight on overhead hoist
+                (0.41,  1.05, 0.0),
+                (0.51,  1.25, 0.0),  # Flung high behind him as left arm slams the ground!
+                (0.66,  1.15, 0.0),
+                (0.86, ARCH_SWING, 0.0),
+                (1.00, ARCH_SWING, 0.0),
+            ]),
+            yaw=heval(u, [(0.00, 0.76, 0.0), (0.34, -0.25, 0.0), (0.51, -0.35, 0.0), (0.86, 0.12, 0.0), (1.00, 0.12, 0.0)]),
+            roll=heval(u, [(0.00, 0.84, 0.0), (0.34, 0.72, 0.0), (0.51, 0.96, 0.0), (0.86, 0.52, 0.0), (1.00, 0.52, 0.0)]),
+            elbow=heval(u, [(0.00, 0.54, 0.0), (0.34, 0.65, 0.0), (0.51, 0.82, 0.0), (0.86, ARCH_ELB, 0.0), (1.00, ARCH_ELB, 0.0)]),
+        )
+        pose = Pose(
+            py_off=py_off,
+            spin_yaw=spin_yaw,
+            torso_lean=torso_lean,
+            torso_twist=torso_twist,
+            pelvis_pitch=pelvis_pitch,
+            pelvis_roll=heval(u, [(0.00, 0.09, 0.0), (0.34, 0.08, 0.0), (0.51, -0.10, 0.0), (0.66, -0.08, 0.0), (0.86, 0.0, 0.0), (1.00, 0.0, 0.0)]),
+            rag_roll=rag_roll,
+            waist_z_off=heval(u, [(0.00, 0.01, 0.0), (0.34, -0.14, 0.0), (0.51, 0.08, 0.0), (0.66, 0.06, 0.0), (0.86, ARCH_WZ, 0.0), (1.00, ARCH_WZ, 0.0)]),
+            head_pitch=heval(u, [(0.00, -0.10, 0.0), (0.34, 0.45, 0.0), (0.41, 0.52, 0.0), (0.51, -0.45, 0.0), (0.66, -0.35, 0.0), (0.86, ARCH_HP, 0.0), (1.00, ARCH_HP, 0.0)]) + 0.16 * h_snap_p * z_env,
+            head_yaw=heval(u, [(0.00, 0.32, 0.0), (0.34, 0.08, 0.0), (0.51, -0.12, 0.0), (0.86, 0.0, 0.0), (1.00, 0.0, 0.0)]) + 0.22 * h_snap_y * z_env,
+            head_roll=heval(u, [(0.00, -0.14, 0.0), (0.34, -0.12, 0.0), (0.51, 0.18, 0.0), (0.86, 0.0, 0.0), (1.00, 0.0, 0.0)]) + 0.26 * h_snap_r * z_env + 0.09 * h_shud_r * z_env,
+            sh_l_z=heval(u, [(0.00, -0.14, 0.0), (0.34, -0.10, 0.0), (0.51, 0.18, 0.0), (0.66, 0.15, 0.0), (0.86, ARCH_SH_Z, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
+            sh_r_z=heval(u, [(0.00,  0.14, 0.0), (0.34, -0.06, 0.0), (0.51, -0.14, 0.0), (0.66, -0.12, 0.0), (0.86, ARCH_SH_Z, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
+            sh_l_y=heval(u, [(0.00, -0.03, 0.0), (0.34,  0.14, 0.0), (0.51, -0.10, 0.0), (0.66, -0.08, 0.0), (0.86, ARCH_SH_Y, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
+            sh_r_y=heval(u, [(0.00,  0.05, 0.0), (0.34, -0.04, 0.0), (0.51,  0.06, 0.0), (0.86, ARCH_SH_Y, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
+            foot_lunge=True,
+            leg_r_ang=heval(u, [(0.00,  0.16, 0.0), (0.34, -0.22, 0.0), (0.51, -0.95, 0.0), (0.66, -0.90, 0.0), (0.86, -0.46, 0.0), (1.00, -0.46, 0.0)]),
+            leg_l_ang=heval(u, [(0.00, -0.68, 0.0), (0.34, -0.32, 0.0), (0.51, -0.82, 0.0), (0.66, -0.78, 0.0), (0.86, -0.46, 0.0), (1.00, -0.46, 0.0)]),
+            leg_l_roll=-0.22,
+            leg_r_roll=0.22,
+            knee_r_ang=heval(u, [(0.00, 0.42, 0.0), (0.34, 0.34, 0.0), (0.51, 1.46, 0.0), (0.66, 1.42, 0.0), (0.86, 0.76, 0.0), (1.00, 0.76, 0.0)]),
+            knee_l_ang=heval(u, [(0.00, 0.98, 0.0), (0.34, 0.42, 0.0), (0.51, 1.38, 0.0), (0.66, 1.34, 0.0), (0.86, 0.76, 0.0), (1.00, 0.76, 0.0)]),
+            arm_r=arm_r,
+            arm_l=arm_l,
+        )
+        hit = "hand_l" if (0.43 < u < 0.56) else None
         return pose, py_off, step_d, hit
 
     else:
