@@ -9,8 +9,10 @@ Stage 17M: Endless Procedural Shadow Forest + Disappearing Tunnel + AI Combat Lo
 - Spawning pastel-purple unicorn waves & Mr. Teehee's autonomous AI combat loop
 """
 import os
+from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import time
 import numpy as np
 import moderngl
@@ -41,10 +43,16 @@ from ham_bear import (
     eval_ham_bear_pose,
 )
 
+REPO_ROOT = Path(__file__).resolve().parent.parent
+OUT_DIR = REPO_ROOT / "out"
+OUT_DIR.mkdir(parents=True, exist_ok=True)
+TMP_DIR = Path(tempfile.gettempdir())
+
 DEMO_MOVE = None
 DEMO_BEAR = False
 DEMO_BEAR_MOVE = None
 DEMO_FIGHT = False
+USE_NVENC = "--no-nvenc" not in sys.argv
 for _ai, _arg in enumerate(sys.argv[1:], 1):
     if _arg.startswith("--demo="):
         DEMO_MOVE = _arg.split("=", 1)[1].strip().upper()
@@ -58,15 +66,15 @@ for _ai, _arg in enumerate(sys.argv[1:], 1):
     elif _arg == "--demo-fight":
         DEMO_FIGHT = True
 MOVESET_DEMO = ("--demo" in sys.argv) or (DEMO_MOVE is not None) or DEMO_BEAR
-WAV_PATH = "/home/antigravity/av-labs/out/stage15_b_bukem_dnb_extended.wav"
+WAV_PATH = str(OUT_DIR / "stage15_b_bukem_dnb_extended.wav")
 if DEMO_FIGHT:
-    OUT_MP4 = "/home/antigravity/av-labs/out/teehee_vs_hambear.mp4"
+    OUT_MP4 = str(OUT_DIR / "teehee_vs_hambear.mp4")
 elif DEMO_BEAR:
-    OUT_MP4 = "/home/antigravity/av-labs/out/ham_bear_demo.mp4"
+    OUT_MP4 = str(OUT_DIR / "ham_bear_demo.mp4")
 elif MOVESET_DEMO:
-    OUT_MP4 = "/home/antigravity/av-labs/out/moveset_demo.mp4"
+    OUT_MP4 = str(OUT_DIR / "moveset_demo.mp4")
 else:
-    OUT_MP4 = "/home/antigravity/av-labs/out/stage17zz_full_articulated_combat.mp4"
+    OUT_MP4 = str(OUT_DIR / "stage17zz_full_articulated_combat.mp4")
 if "--out" in sys.argv:
     _oi = sys.argv.index("--out")
     if _oi + 1 < len(sys.argv):
@@ -79,6 +87,11 @@ if DEMO_FIGHT:
 else:
     _bear_mv_dur = 9.6 if DEMO_BEAR_MOVE == "KICKS" else (4.8 if DEMO_BEAR_MOVE == "TURKEY_COMBO" else 3.4)
     DURATION = ((_bear_mv_dur if DEMO_BEAR_MOVE else 16.8) if DEMO_BEAR else (4.6 if DEMO_MOVE else 25.5)) if MOVESET_DEMO else 30.0
+for _di, _darg in enumerate(sys.argv[1:], 1):
+    if _darg.startswith("--dur="):
+        DURATION = float(_darg.split("=", 1)[1])
+    elif _darg == "--dur" and _di + 1 < len(sys.argv):
+        DURATION = float(sys.argv[_di + 1])
 SKIP_INTRO = True  # Set False to include the 7.6s fairy hallway + sky-fall intro
 
 
@@ -834,16 +847,38 @@ def make_cherry_shield_texture() -> Image.Image:
 
 
 
+def _load_font(size: int, serif: bool = False):
+    candidates = (
+        [
+            "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
+            "C:/Windows/Fonts/georgiab.ttf",
+            "C:/Windows/Fonts/timesbd.ttf",
+            "/System/Library/Fonts/Supplemental/Georgia Bold.ttf",
+        ]
+        if serif
+        else [
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "C:/Windows/Fonts/arialbd.ttf",
+            "C:/Windows/Fonts/segoeuib.ttf",
+            "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+        ]
+    )
+    for fp in candidates:
+        if os.path.exists(fp):
+            try:
+                return ImageFont.truetype(fp, size)
+            except Exception:
+                pass
+    return ImageFont.load_default()
+
+
 def make_hud_hearts_image(hp: float, max_hp: float = 100.0, stamina: float = 100.0, max_stamina: float = 100.0, demo_label: str = "", hp_trail: float = None) -> Image.Image:
     """Sleek Dark Souls continuous HP bar (with trailing yellow damage chunk) + emerald stamina bar (or move label in --demo mode)."""
     if demo_label:
         im_b = Image.new("RGBA", (760, 96), (0, 0, 0, 0))
         db = ImageDraw.Draw(im_b)
         db.rounded_rectangle([6, 6, 754, 90], radius=14, fill=(22, 12, 32, 220), outline=(248, 156, 210, 245), width=4)
-        try:
-            f_big = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 46)
-        except Exception:
-            f_big = ImageFont.load_default()
+        f_big = _load_font(46, serif=False)
         bbox = db.textbbox((0, 0), demo_label, font=f_big)
         tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
         tx = max(16, (760 - tw) // 2)
@@ -888,13 +923,7 @@ def make_boss_hud_image(name: str, hp: float, max_hp: float = 260.0, hp_trail: f
     """Dark Souls bottom-center Boss HP Bar with serif/bold boss title & trailing yellow damage chunk."""
     im = Image.new("RGBA", (640, 66), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    try:
-        f_title = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf", 22)
-    except Exception:
-        try:
-            f_title = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 21)
-        except Exception:
-            f_title = ImageFont.load_default()
+    f_title = _load_font(22, serif=True)
     # Boss title with crisp drop shadow (Dark Souls style)
     tx, ty = 14, 4
     d.text((tx + 2, ty + 2), name, font=f_title, fill=(8, 4, 14, 235))
@@ -1213,6 +1242,7 @@ void main() {
 def main():
     t0 = time.time()
     ctx = moderngl.create_standalone_context()
+    print(f"OpenGL Renderer: {ctx.info.get('GL_RENDERER', 'unknown')}", flush=True)
     ctx.enable(moderngl.DEPTH_TEST)
     ctx.enable(moderngl.BLEND)
     ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
@@ -1477,14 +1507,28 @@ def main():
             prog["u_use_tex"].value = 0
         vao.render()
 
-    ffmpeg_log = open("/tmp/ffmpeg_stage17zy.log", "wb")
+    ffmpeg_log_path = str(TMP_DIR / "ffmpeg_shadow_forest.log")
+    ffmpeg_log = open(ffmpeg_log_path, "wb")
+    vcodec_args = ["-c:v", "libx264", "-preset", "fast", "-crf", "16", "-pix_fmt", "yuv420p"]
+    if USE_NVENC:
+        _probe = subprocess.run(
+            ["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=black:s=160x120:d=0.04", "-c:v", "h264_nvenc", "-f", "null", "-"],
+            capture_output=True,
+        )
+        if _probe.returncode == 0:
+            vcodec_args = ["-c:v", "h264_nvenc", "-preset", "p4", "-cq", "18", "-pix_fmt", "yuv420p"]
+            print("FFmpeg Encoder: h264_nvenc (NVIDIA GPU)", flush=True)
+        else:
+            print("FFmpeg Encoder: libx264 (CPU)", flush=True)
+    else:
+        print("FFmpeg Encoder: libx264 (CPU, --no-nvenc)", flush=True)
     ffmpeg_cmd = [
         "ffmpeg", "-y",
         "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24",
         "-s", f"{W}x{H}", "-r", str(FPS),
         "-i", "-", "-stream_loop", "-1", "-i", WAV_PATH,
         "-vf", "vflip",
-        "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-pix_fmt", "yuv420p",
+        *vcodec_args,
         "-c:a", "aac", "-b:a", "192k", "-shortest", OUT_MP4,
     ]
     proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stderr=ffmpeg_log)
@@ -1800,17 +1844,29 @@ def main():
     teehee_hitstop = 0.0
     prev_blade_base = None
     prev_blade_tip = None
+    estus_flasks = 0
     if DEMO_FIGHT:
         player_hp = 100.0
         player_hp_trail = 100.0
-        generic_enemies.append(spawn_actor(HAM_BEAR_SPEC, 0.0, -23.0, 0.0, terrain_h, ham_bear_meshes))
+        _hb0 = spawn_actor(HAM_BEAR_SPEC, 0.0, -23.0, 0.0, terrain_h, ham_bear_meshes)
+        if DURATION >= 60.0:
+            _hb0["max_hp"] = 520
+            _hb0["hp"] = 520
+            boss_hp_trail = 520.0
+            last_boss_hp = 520
+            last_boss_tr = 520
+            tex_boss_hud.write(make_boss_hud_image("HAM-BEAR, THE TURKEY MAULER", 520.0, 520.0).tobytes())
+            estus_flasks = 5
+        generic_enemies.append(_hb0)
     elif not MOVESET_DEMO:
         populate_forest_camps(ai_px, ai_pz)
 
-    print(f"Rendering {num_frames} frames (Stage 17ZY: Spooky Tall Spindly Detailed Gothic Trees (Sparser Map, Clear Camera Sightlines) + Full Tuned DS1 BKGS Moveset)...", flush=True)
+    print(f"Rendering {num_frames} frames ({DURATION:.1f}s)...", flush=True)
 
     dt_p = 1.0 / FPS
     for i in range(num_frames):
+        if i > 0 and i % 300 == 0:
+            print(f"  Progress: {i}/{num_frames} frames ({100.0 * i / num_frames:.0f}%, {time.time() - t0:.1f}s elapsed)", flush=True)
         t = (i / FPS) + (7.6 if SKIP_INTRO else 0.0)
         if slowmo_timer > 0.0:
             sim_dt = dt_p * 0.35
@@ -5610,9 +5666,18 @@ def main():
 
         # --- Generic Articulated Enemies / Bosses: Render + Exact 3D Swept Capsule Combat ---
         if generic_enemies:
+            if estus_flasks > 0 and player_hp <= 18.0 and ai_state == "WALK":
+                estus_flasks -= 1
+                player_hp = min(max_hp, player_hp + 58.0)
+                for _ in range(12):
+                    spark_puffs.append({
+                        "pos": np.array([ai_px + float(rng.uniform(-0.22, 0.22)), py + float(rng.uniform(0.3, 1.2)), ai_pz + float(rng.uniform(-0.22, 0.22))], dtype=np.float32),
+                        "vel": np.array([float(rng.uniform(-1.2, 1.2)), float(rng.uniform(1.8, 3.6)), float(rng.uniform(-1.2, 1.2))], dtype=np.float32),
+                        "age": 0.0, "life": 0.45,
+                    })
             _is_hvy_p = (ai_state in HEAVY_ATTACK_STATES) if (show_player and show_slash) else False
             _is_lnch_p = (ai_state in ("HEAVY_VERTICAL", "HEAVY_HORIZONTAL")) if (show_player and show_slash) else False
-            _p_dmg = equipped_weapon["heavy_dmg"] if _is_hvy_p else equipped_weapon["light_dmg"]
+            _p_dmg = (equipped_weapon["heavy_dmg"] if _is_hvy_p else equipped_weapon["light_dmg"]) * (6 if DEMO_FIGHT else 1)
             _p_poise = equipped_weapon["heavy_poise_dmg"] if _is_hvy_p else equipped_weapon["light_poise_dmg"]
             _p_guard = (ai_state == "GUARD")
             _p_parry = (ai_state == "GUARD" and ai_timer < 0.16)
@@ -5949,22 +6014,23 @@ def main():
     ret = proc.wait()
     ffmpeg_log.close()
     if ret != 0:
-        err = open("/tmp/ffmpeg_stage17zy.log", "r").read()
+        err = open(ffmpeg_log_path, "r", errors="replace").read()
         raise RuntimeError(f"FFmpeg failed:\n{err}")
 
     # Mix frame-accurate procedural combat SFX onto the DnB soundtrack & remux losslessly!
     if sfx_events:
+        import shutil
         print(f"Mixing {len(sfx_events)} procedural combat SFX events onto soundtrack...", flush=True)
-        mixed_wav = "/tmp/mixed_combat_sfx.wav"
+        mixed_wav = str(TMP_DIR / "mixed_combat_sfx.wav")
         mix_combat_sfx(WAV_PATH, mixed_wav, sfx_events, DURATION)
-        tmp_mp4 = "/tmp/out_with_sfx.mp4"
+        tmp_mp4 = str(TMP_DIR / "out_with_sfx.mp4")
         remux = subprocess.run([
             "ffmpeg", "-y", "-i", OUT_MP4, "-i", mixed_wav,
             "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
             "-map", "0:v:0", "-map", "1:a:0", "-shortest", tmp_mp4,
         ], capture_output=True, text=True)
         if remux.returncode == 0:
-            os.replace(tmp_mp4, OUT_MP4)
+            shutil.move(tmp_mp4, OUT_MP4)
         else:
             print(f"Warning: SFX remux failed: {remux.stderr[-300:]}", flush=True)
     print(f"Done in {time.time() - t0:.1f}s! Saved {OUT_MP4}", flush=True)

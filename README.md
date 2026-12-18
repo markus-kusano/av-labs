@@ -18,6 +18,34 @@ All source scripts are maintained as a single canonical file per lab, using `jj`
 - `art_of_stalking_fm.scd` — Sega Genesis FM-style *Art of Stalking* remix with detuned trance saws & dark grime piano
 - `atmospheric_dnb.scd` — Atmospheric drum & bass (*Demons Theme*-inspired) SuperCollider patch
 
+## Quick Start (Windows 11 + NVIDIA GPU / Linux)
+
+**Windows 11 (PowerShell or Git Bash):**
+```bash
+winget install Python.Python.3.12 Git.Git Gyan.FFmpeg
+pip install -r requirements.txt
+```
+
+**Linux (Ubuntu/Debian):**
+```bash
+sudo apt-get install -y python3 python3-pip ffmpeg
+pip install -r requirements.txt
+```
+
+**Render Commands (`shadow_forest.py` auto-detects your GPU & NVIDIA `h264_nvenc`):**
+```bash
+# 16s Mr. Teehee vs Ham-Bear boss duel
+python visuals/shadow_forest.py --demo-fight
+
+# 2-minute boss duel
+python visuals/shadow_forest.py --demo-fight --dur 120 --out out/teehee_vs_hambear_2min.mp4
+
+# Single-move showcase (fast iteration)
+python visuals/shadow_forest.py --demo=ROLL_TO_SLASH
+python visuals/shadow_forest.py --demo-bear=SLINKY_KICK
+```
+*(Pass `--no-nvenc` to force CPU `libx264` encoding.)*
+
 ## Directories
 - `assets/` — Sprites, textures, and reference graphics
 - `shaders/` — Standalone GLSL fragment shaders
