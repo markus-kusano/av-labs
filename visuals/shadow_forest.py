@@ -62,6 +62,13 @@ from candle_wraith import (
     eval_candle_sack_pose,
     eval_candle_whip_pose,
 )
+from mr_mole import (
+    MR_MOLE_RIG,
+    MR_MOLE_SPEC,
+    build_mr_mole_meshes,
+    draw_mr_mole,
+    eval_mr_mole_pose,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = REPO_ROOT / "out"
@@ -75,10 +82,12 @@ DEMO_MINION = False
 DEMO_MINION_MOVE = None
 DEMO_WHIP = False
 DEMO_SACK = False
+DEMO_MOLE = False
 DEMO_FIGHT = False
 DEMO_FIGHT_MINION = False
 DEMO_FIGHT_WHIP = False
 DEMO_FIGHT_SACK = False
+DEMO_FIGHT_MOLE = False
 USE_NVENC = "--no-nvenc" not in sys.argv
 for _ai, _arg in enumerate(sys.argv[1:], 1):
     if _arg.startswith("--demo="):
@@ -99,6 +108,8 @@ for _ai, _arg in enumerate(sys.argv[1:], 1):
         DEMO_WHIP = True
     elif _arg == "--demo-sack":
         DEMO_SACK = True
+    elif _arg == "--demo-mole":
+        DEMO_MOLE = True
     elif _arg == "--demo-fight":
         DEMO_FIGHT = True
     elif _arg == "--demo-fight-minion":
@@ -110,7 +121,10 @@ for _ai, _arg in enumerate(sys.argv[1:], 1):
     elif _arg == "--demo-fight-sack":
         DEMO_FIGHT = True
         DEMO_FIGHT_SACK = True
-MOVESET_DEMO = ("--demo" in sys.argv) or (DEMO_MOVE is not None) or DEMO_BEAR or DEMO_MINION or DEMO_WHIP or DEMO_SACK
+    elif _arg == "--demo-fight-mole":
+        DEMO_FIGHT = True
+        DEMO_FIGHT_MOLE = True
+MOVESET_DEMO = ("--demo" in sys.argv) or (DEMO_MOVE is not None) or DEMO_BEAR or DEMO_MINION or DEMO_WHIP or DEMO_SACK or DEMO_MOLE
 _DEFAULT_SH_WAV = OUT_DIR / "silent_hill_dark_ambient.wav"
 WAV_PATH = str(_DEFAULT_SH_WAV if _DEFAULT_SH_WAV.exists() else (OUT_DIR / "stage15_b_bukem_dnb_extended.wav"))
 for _mi, _marg in enumerate(sys.argv[1:], 1):
@@ -118,7 +132,9 @@ for _mi, _marg in enumerate(sys.argv[1:], 1):
         WAV_PATH = _marg.split("=", 1)[1].strip()
     elif _marg == "--music" and _mi + 1 < len(sys.argv):
         WAV_PATH = sys.argv[_mi + 1].strip()
-if DEMO_FIGHT_WHIP:
+if DEMO_FIGHT_MOLE:
+    OUT_MP4 = str(OUT_DIR / "teehee_vs_mr_mole.mp4")
+elif DEMO_FIGHT_WHIP:
     OUT_MP4 = str(OUT_DIR / "teehee_vs_candle_whip.mp4")
 elif DEMO_FIGHT_SACK:
     OUT_MP4 = str(OUT_DIR / "teehee_vs_candle_sack.mp4")
@@ -126,6 +142,8 @@ elif DEMO_FIGHT_MINION:
     OUT_MP4 = str(OUT_DIR / "teehee_vs_mr_minion.mp4")
 elif DEMO_FIGHT:
     OUT_MP4 = str(OUT_DIR / "teehee_vs_hambear.mp4")
+elif DEMO_MOLE:
+    OUT_MP4 = str(OUT_DIR / "mr_mole_demo.mp4")
 elif DEMO_WHIP:
     OUT_MP4 = str(OUT_DIR / "candle_whip_demo.mp4")
 elif DEMO_SACK:
@@ -147,6 +165,8 @@ W, H = 960, 720
 FPS = 30
 if DEMO_FIGHT:
     DURATION = 16.0
+elif DEMO_MOLE:
+    DURATION = 21.5
 elif DEMO_WHIP:
     DURATION = 22.5
 elif DEMO_SACK:
@@ -1573,6 +1593,8 @@ def main():
     minion_demo_actor = {"state": "CRAB_WALK", "u": 0.0, "hit_bone": None}
     candle_wraith_meshes = build_candle_wraith_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
     candle_demo_actor = {"state": "CREEP_WALK", "u": 0.0, "hit_bone": None, "combat_time": 0.0, "frenzied": False}
+    mr_mole_meshes = build_mr_mole_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
+    mole_demo_actor = {"state": "STRUT_WALK", "u": 0.0, "hit_bone": None, "hp": 360, "max_hp": 360, "phase2": False}
     if MOVESET_DEMO:
         hud_quad = upload_mesh(np.array([
             -0.78, 0.77, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
@@ -2033,7 +2055,9 @@ def main():
         player_hp = max_hp
         player_hp_trail = max_hp
         tex_hud.write(make_hud_hearts_image(player_hp, max_hp, player_stamina, max_stamina, hp_trail=player_hp_trail).tobytes())
-        if DEMO_FIGHT_WHIP:
+        if DEMO_FIGHT_MOLE:
+            _hb0 = spawn_actor(MR_MOLE_SPEC, 0.0, -23.0, 0.0, terrain_h, mr_mole_meshes)
+        elif DEMO_FIGHT_WHIP:
             _hb0 = spawn_actor(CANDLE_WHIP_SPEC, 0.0, -23.0, 0.0, terrain_h, candle_wraith_meshes)
         elif DEMO_FIGHT_SACK:
             _hb0 = spawn_actor(CANDLE_SACK_SPEC, 0.0, -23.0, 0.0, terrain_h, candle_wraith_meshes)
@@ -5049,6 +5073,37 @@ def main():
                 des_eye = np.array([px + np.sin(d_ang) * 5.2, py + 2.10, pz + np.cos(d_ang) * 5.2], dtype=np.float32)
                 des_tgt = np.array([px, py + 0.62, pz - 0.35], dtype=np.float32)
 
+        if DEMO_MOLE:
+            mt_m = i / FPS
+            show_player = False
+            ml_x, ml_z, ml_yaw, ml_wph = 0.0, -22.2, np.pi, 0.0
+            mole_demo_actor["force_phase2"] = (mt_m >= 14.5)
+            if mt_m < 2.4:
+                ml_st, ml_u, demo_label, ml_ang, ml_wph = "STRUT_WALK", (mt_m % 1.0), "BOSS MR. MOLE: TWIN-BLADE TITAN", -0.45 + mt_m * 0.45, mt_m * 5.2
+            elif mt_m < 5.0:
+                ml_st, ml_u, demo_label, ml_ang = "SCISSOR_CLAP", min(1.0, (mt_m - 2.4) / 2.05), "RADAHN SCISSOR CLAP", -1.12
+            elif mt_m < 7.8:
+                ml_st, ml_u, demo_label, ml_ang = "PAIRED_FLURRY", min(1.0, (mt_m - 5.0) / 2.40), "MARTH x RADAHN: 4-HIT FLURRY", -0.82
+            elif mt_m < 10.4:
+                ml_st, ml_u, demo_label, ml_ang = "SPARKLE_DRAG", min(1.0, (mt_m - 7.8) / 2.20), "SPARKLE GROUND-DRAG UPPERCUT", -0.84
+            elif mt_m < 13.2:
+                ml_st, ml_u, demo_label, ml_ang = "BURROW_UPPERCUT", min(1.0, (mt_m - 10.4) / 2.55), "MONTY MOLE BURROW ERUPTION", -1.18
+            elif mt_m < 15.8:
+                ml_st, ml_u, demo_label, ml_ang = "FLEX_SHOCKWAVE", min(1.0, (mt_m - 13.2) / 2.00), "PHASE 2: MUSCULAR FLEX & HAM-BEARS!", -0.35
+            elif mt_m < 18.6:
+                ml_st, ml_u, demo_label, ml_ang = "HAM_BITE_LASH", min(1.0, (mt_m - 15.8) / 2.15), "PHASE 2: HAM-BEAR TOP BITE LASH", -1.14
+            else:
+                ml_st, ml_u, demo_label, ml_ang = "HAM_KICK_VOLLEY", min(1.0, (mt_m - 18.6) / 2.20), "PHASE 2: HAM-BEAR BOTTOM KICK VOLLEY", -1.14
+            ml_pose, ml_py_off, ml_step, ml_hit = eval_mr_mole_pose(ml_st, ml_u, ml_wph, mt_m)
+            ml_z -= ml_step * MR_MOLE_RIG.root_scale
+            ml_y = terrain_h(ml_x, ml_z) + ml_py_off * MR_MOLE_RIG.height_scale
+            mole_demo_actor["state"], mole_demo_actor["u"], mole_demo_actor["hit_bone"] = ml_st, ml_u, ml_hit
+            px, py, pz = ml_x, ml_y, ml_z
+            navi_pos = (ml_x, ml_y - 50.0, ml_z)
+            ml_dist = 7.4
+            des_eye = np.array([ml_x + np.sin(ml_ang) * ml_dist, ml_y + 2.15, ml_z - np.cos(ml_ang) * ml_dist], dtype=np.float32)
+            des_tgt = np.array([ml_x, ml_y + 1.05, ml_z], dtype=np.float32)
+
         if DEMO_WHIP or DEMO_SACK:
             ct_d = i / FPS
             show_player = False
@@ -5955,6 +6010,11 @@ def main():
                 })
                 if len(afterimages) > 10:
                     afterimages.pop(0)
+
+        if DEMO_MOLE:
+            draw(shadow_mesh, mat4_translate(ml_x, terrain_h(ml_x, ml_z) + 0.03, ml_z) @ mat4_scale(1.65, 1.0, 1.65))
+            mlj = eval_skeleton(ml_pose, MR_MOLE_RIG, ml_x, ml_y, ml_z, ml_yaw, terrain_h_fn=terrain_h)
+            draw_mr_mole(draw, mlj, mr_mole_meshes, ml_pose, t=mt_m, actor=mole_demo_actor)
 
         if DEMO_WHIP or DEMO_SACK:
             draw(shadow_mesh, mat4_translate(cw_x, terrain_h(cw_x, cw_z) + 0.03, cw_z) @ mat4_scale(1.05, 1.0, 1.05))

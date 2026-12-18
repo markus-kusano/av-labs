@@ -1,0 +1,789 @@
+"""Mr. Mole (BOSS): Huge, Sexy, Muscular Monty Mole wielding Two Colossal Greatswords.
+
+Built cleanly on visuals/rig.py + visuals/combat_actor.py, exporting MR_MOLE_SPEC (is_boss=True):
+  - Huge heroic V-taper muscular Monty Mole (golden-ochre fur, sculpted cream pecs/abs,
+    iconic puffy white cheeks, glossy black button nose, buck teeth, smug ^ ^ squint eyes,
+    black whiskers, and digging claws).
+  - Dark Souls Pastel-Pink "Fishnet" Armor: open-weave criss-cross rose-gold/pink chainmail
+    mesh across his chest, asymmetrical filigree pauldron, rose-steel gauntlets & greaves,
+    and a fluttering SpringChain pastel-pink waist sash.
+  - Dual Colossal Rose-Steel Greatswords swung like lightweight weapons (Radahn x Ringed
+    Knight Paired Greatswords x Melee Marth/Peach/Falcon/Ganondorf):
+      * SCISSOR_CLAP     - Radahn dual-blade shear clap + huge Sakurai cloud burst & pink sparkles
+      * PAIRED_FLURRY    - Effortless 4-hit Marth/Radahn ballet flurry w/ dramatic snap acceleration
+      * SPARKLE_DRAG     - Ringed Knight twin ground-drag charge -> soaring sparkle uppercut
+      * BURROW_UPPERCUT  - Classic Monty Mole nose-dive burrow -> erupting glitter volcano
+      * FLEX_SHOCKWAVE   - Smug double-bicep bodybuilder flex -> pastel-pink sparkle shockwave
+  - Phase 2 Surreal Form (<55% HP or force_phase2):
+      * Covered in dangling SpringChain Ham-Bear Tops (shoulders) & Bottoms (hips) that drag
+        and bob organically with hair/cape physics!
+      * HAM_BITE_LASH    - Shoulder Ham-Bear tops launch on stretchy flesh-tendrils to chomp & snap back
+      * HAM_KICK_VOLLEY  - Hip Ham-Bear bottoms launch Mario-64 stretch kicks while Mr. Mole flexes!
+"""
+
+import numpy as np
+from combat_actor import ActorSpec
+from rig import (
+    ArmPose,
+    Pose,
+    RigSpec,
+    SpringChain,
+    draw_limbs,
+    heval,
+    make_limb_mat,
+    mat4_rot_x,
+    mat4_rot_y,
+    mat4_rot_z,
+    mat4_scale,
+    mat4_translate,
+)
+
+
+# ---------------------------------------------------------------------------
+# Huge Heroic V-Taper Muscular Monty Mole Boss Rig
+# ---------------------------------------------------------------------------
+
+MR_MOLE_RIG = RigSpec(
+    shoulder_x=0.34,
+    shoulder_y=0.98,
+    upper_arm_len=0.40,
+    forearm_len=0.38,
+    ik_l1=0.42,
+    ik_l2=0.40,
+    hip_x=0.19,
+    hip_y=0.04,
+    thigh_len=0.44,
+    shin_len=0.42,
+    waist_y=0.48,
+    neck_y=1.10,
+    height_scale=1.65,
+    root_scale=1.52,
+    hand_offset_y=-0.36,
+    hand_offset_z=0.05,
+    grip_offset_y=-0.35,
+    grip_offset_z=0.05,
+    weapon_base_pitch=1.45,
+    belly_pos=(0.0, 0.56, 0.24),
+    back_pos=(0.0, 0.82, -0.22),
+)
+
+
+# ---------------------------------------------------------------------------
+# Boss Move Registry (Phase 1 Dual Greatswords + Phase 2 Ham-Bear Armor!)
+# ---------------------------------------------------------------------------
+
+MR_MOLE_MOVES = {
+    "SCISSOR_CLAP": {
+        "enabled": True, "dur": 1.68, "demo_dur": 2.05, "track_end": 0.34, "track_speed": 6.2,
+        "active": (0.36, 0.58), "threat_range": 4.45, "is_heavy": True, "dmg": 24, "hyper_armor": True,
+        "category": "dual_heavy",
+        "dust_events": (
+            {"u0": 0.40, "u1": 0.54, "socket": "hand_r", "count": 8, "spread": 0.48, "vx": 3.8, "vy": (1.0, 2.8), "life": 0.65, "shake": 0.36},
+        ),
+        "chains": (
+            {"at_u": 0.64, "max_dist": 4.50, "prob": 0.50, "next": "PAIRED_FLURRY"},
+        ),
+    },
+    "PAIRED_FLURRY": {
+        "enabled": True, "dur": 2.05, "demo_dur": 2.40, "track_end": 0.72, "track_speed": 6.8,
+        "active": (0.20, 0.80), "threat_range": 4.35, "is_heavy": True, "dmg": 19, "hyper_armor": True,
+        "category": "dual_fast",
+        "dust_events": (
+            {"u0": 0.22, "u1": 0.32, "socket": "hand_r", "count": 5, "spread": 0.36, "vx": 2.8, "vy": (0.8, 2.0), "life": 0.50, "shake": 0.20},
+            {"u0": 0.68, "u1": 0.80, "socket": "hand_l", "count": 8, "spread": 0.48, "vx": 3.8, "vy": (1.1, 2.8), "life": 0.65, "shake": 0.34},
+        ),
+    },
+    "SPARKLE_DRAG": {
+        "enabled": True, "dur": 1.85, "demo_dur": 2.20, "track_end": 0.46, "track_speed": 5.8,
+        "active": (0.34, 0.70), "threat_range": 4.75, "is_heavy": True, "dmg": 26,
+        "hyper_armor": True, "launcher": True,
+        "category": "dual_charge",
+        "dust_events": (
+            {"u0": 0.32, "u1": 0.52, "socket": "hand_r", "count": 6, "spread": 0.40, "vx": 3.2, "vy": (0.8, 2.2), "life": 0.55, "shake": 0.24},
+            {"u0": 0.54, "u1": 0.68, "socket": "hand_l", "count": 8, "spread": 0.46, "vx": 3.6, "vy": (1.2, 3.0), "life": 0.68, "shake": 0.36},
+        ),
+    },
+    "BURROW_UPPERCUT": {
+        "enabled": True, "dur": 2.15, "demo_dur": 2.55, "track_end": 0.54, "track_speed": 6.4,
+        "active": (0.56, 0.80), "threat_range": 4.95, "is_heavy": True, "dmg": 28,
+        "hyper_armor": True, "launcher": True,
+        "category": "surreal_mole",
+        "dust_events": (
+            {"u0": 0.16, "u1": 0.28, "socket": "pelvis", "count": 6, "spread": 0.42, "vx": 2.8, "vy": (0.8, 2.0), "life": 0.55, "shake": 0.22},
+            {"u0": 0.56, "u1": 0.72, "socket": "pelvis", "count": 10, "spread": 0.56, "vx": 4.2, "vy": (1.4, 3.4), "life": 0.75, "shake": 0.42},
+        ),
+    },
+    "FLEX_SHOCKWAVE": {
+        "enabled": True, "dur": 1.65, "demo_dur": 2.00, "track_end": 0.30, "track_speed": 4.8,
+        "active": (0.42, 0.68), "threat_range": 4.10, "is_heavy": True, "dmg": 20, "hyper_armor": True,
+        "category": "boss_flex",
+        "dust_events": (
+            {"u0": 0.44, "u1": 0.60, "socket": "pelvis", "count": 8, "spread": 0.52, "vx": 4.0, "vy": (1.0, 2.4), "life": 0.65, "shake": 0.34},
+        ),
+    },
+    # Phase 2 Surreal Ham-Bear Armor Attacks!
+    "HAM_BITE_LASH": {
+        "enabled": True, "dur": 1.75, "demo_dur": 2.15, "track_end": 0.34, "track_speed": 5.8,
+        "active": (0.36, 0.68), "threat_range": 4.85, "is_heavy": True, "dmg": 22, "hyper_armor": True,
+        "category": "phase2_ham",
+    },
+    "HAM_KICK_VOLLEY": {
+        "enabled": True, "dur": 1.80, "demo_dur": 2.20, "track_end": 0.36, "track_speed": 5.6,
+        "active": (0.38, 0.72), "threat_range": 4.95, "is_heavy": True, "dmg": 25,
+        "hyper_armor": True, "launcher": True,
+        "category": "phase2_ham",
+        "dust_events": (
+            {"u0": 0.42, "u1": 0.64, "socket": "pelvis", "count": 6, "spread": 0.44, "vx": 3.4, "vy": (0.9, 2.2), "life": 0.56, "shake": 0.28},
+        ),
+    },
+    "FLINCH": {
+        "enabled": True, "dur": 0.52, "demo_dur": 0.68, "track_end": 0.0,
+        "active": None, "threat_range": 0.0, "is_heavy": False, "dmg": 0,
+        "category": "hitreact",
+    },
+}
+
+
+# ---------------------------------------------------------------------------
+# Procedural Low-Poly Meshes (Muscular Monty Mole + Pastel-Pink Fishnet +
+# Dual Colossal Rose-Steel Greatswords + Phase 2 Ham-Bear Tops & Bottoms)
+# ---------------------------------------------------------------------------
+
+def build_mr_mole_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> dict:
+    # Monty Mole warm muscular palette
+    mole_gold   = (0.82, 0.56, 0.16)
+    mole_hi     = (0.90, 0.66, 0.24)
+    mole_shade  = (0.62, 0.40, 0.12)
+    mole_cream  = (0.97, 0.94, 0.88)
+    cheek_white = (0.99, 0.98, 0.97)
+    nose_black  = (0.08, 0.07, 0.10)
+    claw_black  = (0.14, 0.12, 0.16)
+    paw_pad     = (0.96, 0.78, 0.66)
+
+    # Dark Souls Pastel-Pink "Fishnet" & Rose-Steel Greatsword palette
+    pink_steel  = (0.96, 0.74, 0.86)
+    pink_bright = (1.00, 0.86, 0.94)
+    pink_deep   = (0.76, 0.40, 0.60)
+    rose_gold   = (0.94, 0.68, 0.72)
+    fishnet_c   = (0.86, 0.52, 0.72)
+    cloud_pink  = (0.98, 0.88, 0.94)
+    sparkle_c   = (1.00, 0.78, 0.96)
+
+    # Phase 2 Ham-Bear Armor colors (matches visuals/ham_bear.py!)
+    hb_fur      = (0.78, 0.76, 0.82)
+    hb_dark     = (0.52, 0.49, 0.58)
+    hb_snout    = (0.90, 0.76, 0.80)
+    hb_iris     = (0.96, 0.30, 0.56)
+    hb_blood    = (0.68, 0.06, 0.14)
+    hb_flesh    = (0.58, 0.14, 0.22)
+
+    # 1. Huge Heroic V-Taper Muscular Monty Mole Body!
+    pelvis = upload_mesh(make_lathe([
+        (0.18, -0.06), (0.24, 0.04), (0.25, 0.20), (0.21, 0.40), (0.19, 0.48),
+    ], segs=12, color=mole_gold, rx_scale=1.18, rz_scale=0.92))
+    torso_upper = upload_mesh(make_lathe([
+        (0.19, 0.46), (0.27, 0.64), (0.36, 0.84), (0.37, 0.96), (0.26, 1.06), (0.18, 1.12),
+    ], segs=12, color=mole_hi, rx_scale=1.22, rz_scale=0.88))
+    # Sculpted cream muscular belly & pecs patch!
+    cream_belly = upload_mesh(make_lathe([
+        (0.13, 0.32), (0.21, 0.50), (0.25, 0.74), (0.22, 0.92), (0.10, 1.00),
+    ], segs=10, color=mole_cream, rx_scale=1.16, rz_scale=0.45))
+    pec_mound = upload_mesh(make_lathe([
+        (0.04, -0.07), (0.125, -0.02), (0.135, 0.04), (0.095, 0.09), (0.02, 0.11),
+    ], segs=8, color=mole_cream, rx_scale=1.15, rz_scale=0.68))
+
+    # Dark Souls Pastel-Pink "Fishnet" Chainmail Lattice straps (criss-cross diamond mesh!)
+    fishnet_strap = upload_mesh(make_box(0.022, 0.66, 0.024, fishnet_c))
+    belt = upload_mesh(make_lathe([
+        (0.24, 0.40), (0.25, 0.46), (0.24, 0.50),
+    ], segs=12, color=pink_deep, rx_scale=1.18, rz_scale=0.94))
+    buckle = upload_mesh(make_box(0.13, 0.09, 0.055, pink_bright))
+    pauldron = upload_mesh(make_lathe([
+        (0.15, -0.08), (0.19, 0.00), (0.16, 0.09), (0.06, 0.14),
+    ], segs=8, color=pink_steel, rx_scale=1.15, rz_scale=1.05))
+    sash_seg = upload_mesh(make_lathe([
+        (0.065, 0.0), (0.055, -0.5), (0.042, -1.0),
+    ], segs=6, color=pink_steel, rx_scale=1.45, rz_scale=0.35))
+
+    # 2. Iconic Monty Mole Head: Dome + Huge Puffy White Cheeks + Glossy Black Nose + Buck Teeth + Smug ^ ^ Eyes!
+    head = upload_mesh(make_lathe([
+        (0.16, -0.04), (0.23, 0.06), (0.24, 0.18), (0.21, 0.30), (0.14, 0.38), (0.03, 0.42),
+    ], segs=12, color=mole_hi, rx_scale=1.08, rz_scale=1.02))
+    cheek = upload_mesh(make_lathe([
+        (0.04, -0.075), (0.105, -0.03), (0.115, 0.02), (0.095, 0.07), (0.03, 0.09),
+    ], segs=9, color=cheek_white, rx_scale=1.18, rz_scale=0.92))
+    nose = upload_mesh(make_lathe([
+        (0.02, -0.045), (0.065, -0.01), (0.072, 0.02), (0.055, 0.055), (0.02, 0.068),
+    ], segs=8, color=nose_black, rx_scale=1.18, rz_scale=0.95))
+    tooth = upload_mesh(make_box(0.042, 0.078, 0.028, cheek_white))
+    squint_eye = upload_mesh(make_box(0.072, 0.016, 0.018, nose_black))
+    whisker = upload_mesh(make_box(0.18, 0.008, 0.008, nose_black))
+
+    # 3. Massive Muscular Arms, Rose-Steel Gauntlets, Digging Claws, & Thick Legs!
+    upper_arm = upload_mesh(make_lathe([
+        (0.115, 0.0), (0.135, -0.14), (0.125, -0.28), (0.098, -0.40),
+    ], segs=10, color=mole_hi))
+    elbow = upload_mesh(make_lathe([
+        (0.02, 0.09), (0.095, 0.02), (0.095, -0.02), (0.02, -0.09),
+    ], segs=8, color=mole_shade))
+    forearm = upload_mesh(make_lathe([
+        (0.100, 0.0), (0.118, -0.14), (0.108, -0.28), (0.092, -0.38),
+    ], segs=10, color=pink_steel))  # Rose-steel vambrace gauntlet!
+    hand = upload_mesh(make_lathe([
+        (0.075, 0.02), (0.105, -0.04), (0.098, -0.11), (0.052, -0.15),
+    ], segs=8, color=mole_gold, rx_scale=1.18, rz_scale=0.88))
+    claw = upload_mesh(make_lathe([(0.020, 0.0), (0.012, -0.05), (0.003, -0.10)], segs=5, color=claw_black))
+    thigh = upload_mesh(make_lathe([
+        (0.135, 0.0), (0.145, -0.16), (0.125, -0.34), (0.105, -0.44),
+    ], segs=10, color=mole_gold))
+    knee = upload_mesh(make_octa_puff(0.102, pink_deep))
+    shin = upload_mesh(make_lathe([
+        (0.108, 0.0), (0.115, -0.18), (0.102, -0.34), (0.095, -0.42),
+    ], segs=10, color=pink_steel))  # Rose-steel shin greaves!
+    foot = upload_mesh(make_lathe([
+        (0.06, -0.04), (0.135, 0.00), (0.145, 0.06), (0.09, 0.11),
+    ], segs=8, color=mole_gold, rx_scale=1.12, rz_scale=1.65))
+    foot_pad = upload_mesh(make_octa_puff(0.075, paw_pad))
+
+    # 4. COLOSSAL ROSE-STEEL GREATSWORDS (sleek wide sculptural blades w/ glowing pastel-pink fuller!)
+    gs_hilt = upload_mesh(make_lathe([
+        (0.040, -0.28), (0.028, -0.22), (0.024, -0.02), (0.032, 0.04),
+    ], segs=7, color=pink_deep))
+    gs_guard = upload_mesh(make_box(0.34, 0.068, 0.075, rose_gold))
+    gs_blade = upload_mesh(make_lathe([
+        (0.112, 0.04), (0.118, 0.42), (0.108, 0.96), (0.092, 1.40), (0.062, 1.68), (0.010, 1.88),
+    ], segs=6, color=pink_steel, rx_scale=1.18, rz_scale=0.22))
+    gs_fuller = upload_mesh(make_box(0.044, 1.52, 0.036, pink_bright))
+
+    # 5. Sakurai Cloud Bursts + Sparkling Pastel-Pink Starlight VFX!
+    cloud_puff = upload_mesh(make_octa_puff(0.28, cloud_pink))
+    sparkle_star = upload_mesh(make_lathe([
+        (0.005, -0.16), (0.058, -0.03), (0.058, 0.03), (0.005, 0.16),
+    ], segs=4, color=sparkle_c))
+    pink_ring_seg = upload_mesh(make_lathe([
+        (0.034, 0.0), (0.040, -0.5), (0.034, -1.0),
+    ], segs=6, color=sparkle_c))
+    burrow_mound = upload_mesh(make_lathe([
+        (0.68, 0.00), (0.56, 0.16), (0.34, 0.34), (0.08, 0.44),
+    ], segs=9, color=mole_shade))
+
+    # 6. Phase 2 Surreal Ham-Bear Tops & Bottoms Armor Meshes!
+    hb_top_body = upload_mesh(make_lathe([
+        (0.16, -0.22), (0.20, -0.08), (0.21, 0.08), (0.15, 0.22), (0.07, 0.28),
+    ], segs=8, color=hb_fur, rx_scale=1.08, rz_scale=0.92))
+    hb_gore_cap = upload_mesh(make_lathe([
+        (0.17, -0.24), (0.15, -0.19), (0.05, -0.17),
+    ], segs=8, color=hb_blood))
+    hb_head = upload_mesh(make_lathe([
+        (0.08, -0.06), (0.155, 0.02), (0.160, 0.12), (0.125, 0.22), (0.04, 0.26),
+    ], segs=9, color=hb_fur))
+    hb_ear = upload_mesh(make_octa_puff(0.052, hb_dark))
+    hb_snout_m = upload_mesh(make_octa_puff(0.078, hb_snout))
+    hb_eye = upload_mesh(make_octa_puff(0.032, hb_iris))
+    hb_arm_m = upload_mesh(make_lathe([(0.052, 0.0), (0.044, -0.28)], segs=6, color=hb_fur))
+    hb_bot_pelvis = upload_mesh(make_lathe([
+        (0.16, 0.08), (0.20, -0.04), (0.19, -0.16), (0.12, -0.24),
+    ], segs=8, color=hb_fur, rx_scale=1.10, rz_scale=0.92))
+    hb_leg_m = upload_mesh(make_lathe([(0.058, 0.0), (0.050, -0.34)], segs=6, color=hb_dark))
+    hb_tendril = upload_mesh(make_lathe([
+        (0.048, 0.0), (0.032, -0.25), (0.050, -0.50), (0.032, -0.75), (0.048, -1.0),
+    ], segs=6, color=hb_flesh))
+
+    return {
+        "pelvis": pelvis, "torso_upper": torso_upper, "cream_belly": cream_belly, "pec_mound": pec_mound,
+        "fishnet_strap": fishnet_strap, "belt": belt, "buckle": buckle, "pauldron": pauldron, "sash_seg": sash_seg,
+        "head": head, "cheek": cheek, "nose": nose, "tooth": tooth, "squint_eye": squint_eye, "whisker": whisker,
+        "upper_arm": upper_arm, "elbow": elbow, "forearm": forearm, "hand": hand, "claw": claw,
+        "thigh": thigh, "knee": knee, "shin": shin, "foot": foot, "foot_pad": foot_pad,
+        "gs_hilt": gs_hilt, "gs_guard": gs_guard, "gs_blade": gs_blade, "gs_fuller": gs_fuller,
+        "cloud_puff": cloud_puff, "sparkle_star": sparkle_star, "pink_ring_seg": pink_ring_seg, "burrow_mound": burrow_mound,
+        "hb_top_body": hb_top_body, "hb_gore_cap": hb_gore_cap, "hb_head": hb_head,
+        "hb_ear": hb_ear, "hb_snout": hb_snout_m, "hb_eye": hb_eye, "hb_arm": hb_arm_m,
+        "hb_bot_pelvis": hb_bot_pelvis, "hb_leg": hb_leg_m, "hb_tendril": hb_tendril,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Phase 2 Detection & VFX Helpers
+# ---------------------------------------------------------------------------
+
+def _is_phase2(actor: dict) -> bool:
+    if actor is None:
+        return False
+    if actor.get("force_phase2", False):
+        actor["phase2"] = True
+        return True
+    if actor.get("hp", 360) <= actor.get("max_hp", 360) * 0.58:
+        actor["phase2"] = True
+    return bool(actor.get("phase2", False))
+
+
+def _draw_pink_ring(draw_fn, meshes: dict, center: np.ndarray, radius: float, emissive: float, alpha: float, rot_x: float = 0.0) -> None:
+    if radius < 0.06 or alpha <= 0.02:
+        return
+    n_seg = 12
+    rm = mat4_translate(float(center[0]), max(0.08, float(center[1])), float(center[2])) @ mat4_rot_x(rot_x)
+    for si in range(n_seg):
+        a0 = (si / float(n_seg)) * 2.0 * np.pi
+        a1 = ((si + 1) / float(n_seg)) * 2.0 * np.pi
+        p0 = (rm @ np.array([float(np.cos(a0)) * radius, 0.0, float(np.sin(a0)) * radius, 1.0], dtype=np.float32))[:3]
+        p1 = (rm @ np.array([float(np.cos(a1)) * radius, 0.0, float(np.sin(a1)) * radius, 1.0], dtype=np.float32))[:3]
+        draw_fn(meshes["pink_ring_seg"], make_limb_mat(p0, p1, 1.0), emissive=emissive, alpha=alpha)
+
+
+def _draw_cloud_burst(draw_fn, meshes: dict, center: np.ndarray, prog: float, count: int, max_rad: float, t: float) -> None:
+    """Sakurai-style dramatic billowing pastel-pink & white impact cloud burst!"""
+    if prog <= 0.0 or prog >= 1.0:
+        return
+    ease = 1.0 - (1.0 - prog) ** 2.6
+    alpha = max(0.0, (1.0 - prog) ** 1.2 * 0.85)
+    for ci in range(count):
+        ang = (ci / float(count)) * 2.0 * np.pi + 0.35
+        r = 0.25 + ease * max_rad * (0.82 + 0.32 * (ci % 2))
+        y = 0.16 + ease * (0.65 + 0.45 * (ci % 3)) - prog * prog * 0.35
+        cp = np.array([float(center[0]) + float(np.cos(ang)) * r, max(0.14, float(center[1]) + y), float(center[2]) + float(np.sin(ang)) * r], dtype=np.float32)
+        sc = (0.75 + ease * 1.15) * (1.0 - prog * 0.35)
+        draw_fn(meshes["cloud_puff"], mat4_translate(float(cp[0]), float(cp[1]), float(cp[2])) @ mat4_rot_y(t * 4.0 + ci) @ mat4_scale(sc, sc * 0.85, sc), emissive=0.45, alpha=alpha)
+        # Sparkling star motes shooting out of the cloud burst!
+        sp = cp + np.array([float(np.cos(ang + 0.3)) * 0.35, 0.35 + 0.25 * float(np.sin(t * 22.0 + ci)), float(np.sin(ang + 0.3)) * 0.35], dtype=np.float32)
+        draw_fn(meshes["sparkle_star"], mat4_translate(float(sp[0]), max(0.18, float(sp[1])), float(sp[2])) @ mat4_rot_y(t * 16.0 + ci), emissive=1.65, alpha=min(0.95, alpha + 0.15))
+
+
+def _draw_ham_bear_top(draw_fn, meshes: dict, mat: np.ndarray, emissive: float, t: float, chomp: float = 0.0) -> None:
+    """Draws a severed Ham-Bear upper torso + roaring head/arms trophy."""
+    draw_fn(meshes["hb_top_body"], mat, emissive=emissive)
+    draw_fn(meshes["hb_gore_cap"], mat, emissive=emissive + 0.15)
+    hm = mat @ mat4_translate(0.0, 0.26, 0.02) @ mat4_rot_x(0.12 + chomp * 0.25)
+    draw_fn(meshes["hb_head"], hm, emissive=emissive)
+    draw_fn(meshes["hb_snout"], hm @ mat4_translate(0.0, 0.06, 0.14), emissive=emissive + 0.06)
+    for sx in (-1.0, 1.0):
+        draw_fn(meshes["hb_ear"], hm @ mat4_translate(sx * 0.12, 0.22, 0.0), emissive=emissive)
+        draw_fn(meshes["hb_eye"], hm @ mat4_translate(sx * 0.062, 0.13, 0.135), emissive=emissive + 0.95)
+        arm_sw = -0.35 + float(np.sin(t * 14.0 + sx)) * 0.35 - chomp * 0.85
+        draw_fn(meshes["hb_arm"], mat @ mat4_translate(sx * 0.19, 0.14, 0.04) @ mat4_rot_x(arm_sw) @ mat4_rot_z(-sx * 0.35), emissive=emissive)
+
+
+def _draw_ham_bear_bottom(draw_fn, meshes: dict, mat: np.ndarray, emissive: float, t: float, kick: float = 0.0) -> None:
+    """Draws a severed Ham-Bear pelvis + furiously kicking bear legs trophy."""
+    draw_fn(meshes["hb_bot_pelvis"], mat, emissive=emissive)
+    draw_fn(meshes["hb_gore_cap"], mat @ mat4_translate(0.0, 0.30, 0.0), emissive=emissive + 0.15)
+    for sx, ph in ((-1.0, 0.0), (1.0, 3.14)):
+        k_ang = float(np.sin(t * (22.0 if kick > 0.1 else 9.0) + ph)) * (0.65 if kick > 0.1 else 0.30) - kick * 1.15
+        draw_fn(meshes["hb_leg"], mat @ mat4_translate(sx * 0.095, -0.16, 0.02) @ mat4_rot_x(k_ang), emissive=emissive)
+
+
+# ---------------------------------------------------------------------------
+# Boss Pose Evaluator (Falcon/Ganondorf Bravado x Marth/Radahn Speed!)
+# ---------------------------------------------------------------------------
+
+def eval_mr_mole_pose(state: str, u: float, wph: float, t: float) -> tuple:
+    """Returns (Pose, py_off, step_d, hit_bone) for Mr. Mole."""
+    pose = Pose()
+    py_off = 0.56
+    step_d = 0.0
+    hit_bone = None
+
+    if state == "STRUT_WALK":
+        # Sexy muscular Falcon/Ganondorf swagger walk — colossal greatswords casually resting over his broad shoulders!
+        s = float(np.sin(wph * 0.85))
+        py_off = 0.55 + abs(s) * 0.032
+        pose.foot_lunge = True
+        pose.torso_lean = 0.04 + s * 0.03
+        pose.torso_twist = s * 0.14
+        pose.rag_roll = s * 0.07
+        pose.head_yaw = -pose.torso_twist * 0.65
+        pose.head_pitch = -0.05
+        pose.leg_l_ang, pose.leg_r_ang = -s * 0.34, s * 0.34
+        pose.knee_l_ang, pose.knee_r_ang = max(0.12, -s * 0.42), max(0.12, s * 0.42)
+        pose.arm_r = ArmPose(mode="fk", swing=0.58 + s * 0.10, yaw=-0.42, roll=0.35, elbow=0.42, wrist_pitch=-0.20)
+        pose.arm_l = ArmPose(mode="fk", swing=0.58 - s * 0.10, yaw=0.42, roll=-0.35, elbow=0.42, wrist_pitch=-0.20)
+        return pose, py_off, step_d, hit_bone
+
+    if state == "SCISSOR_CLAP":
+        # Radahn dual-greatsword shear clap: flings BOTH colossal blades wide -> 3-frame Sakurai SNAP shut!
+        pose.foot_lunge = True
+        step_d = heval(u, [(0.00, 0.0, 0.0), (0.30, -0.32, 0.0), (0.42, 1.35, 6.5), (0.58, 1.52, 0.0), (1.00, 1.18, 0.0)])
+        py_off = heval(u, [(0.00, 0.56, 0.0), (0.30, 0.50, 0.0), (0.42, 0.44, 0.0), (1.00, 0.56, 0.0)])
+        pose.torso_lean = heval(u, [(0.00, 0.04, 0.0), (0.30, -0.24, 0.0), (0.42, 0.46, 0.0), (0.60, 0.36, 0.0), (1.00, 0.04, 0.0)])
+        pose.leg_l_ang, pose.leg_r_ang = -0.34, 0.36
+        pose.knee_l_ang, pose.knee_r_ang = 0.44, 0.34
+        # Both arms fling WAY out wide (yaw -/+1.35) -> slam together across chest!
+        yw = heval(u, [(0.00, -0.22, 0.0), (0.30, -1.42, 0.0), (0.40, 0.72, 12.0), (0.58, 0.65, 0.0), (1.00, -0.22, 0.0)])
+        sw = heval(u, [(0.00, 0.45, 0.0), (0.30, -0.65, 0.0), (0.40, -0.58, 0.0), (1.00, 0.45, 0.0)])
+        el = heval(u, [(0.00, 0.52, 0.0), (0.30, 0.15, 0.0), (0.40, 0.12, 0.0), (1.00, 0.52, 0.0)])
+        pose.arm_r = ArmPose(mode="fk", swing=sw, yaw=yw, roll=0.22, elbow=el, wrist_pitch=0.18)
+        pose.arm_l = ArmPose(mode="fk", swing=sw, yaw=-yw, roll=-0.22, elbow=el, wrist_pitch=0.18)
+        if 0.36 <= u <= 0.58:
+            hit_bone = "dual_swords"
+        return pose, py_off, step_d, hit_bone
+
+    if state == "PAIRED_FLURRY":
+        # Effortless 4-hit Marth/Radahn ballet flurry: Right slash -> Left slash -> Spinning Cross -> Double Overhead Slam!
+        pose.foot_lunge = True
+        step_d = heval(u, [
+            (0.00, 0.00, 0.0), (0.24, 0.65, 3.0), (0.44, 1.25, 3.0),
+            (0.60, 1.75, 2.5), (0.74, 2.25, 4.0), (1.00, 1.95, 0.0),
+        ])
+        pose.spin_yaw = heval(u, [(0.00, 0.0, 0.0), (0.46, 0.0, 0.0), (0.62, 6.28, 0.0), (1.00, 6.28, 0.0)])
+        pose.torso_twist = heval(u, [
+            (0.00, 0.0, 0.0), (0.18, -0.82, 0.0), (0.28, 0.78, 0.0),
+            (0.42, -0.78, 0.0), (0.64, 0.0, 0.0), (1.00, 0.0, 0.0),
+        ])
+        pose.torso_lean = heval(u, [(0.00, 0.04, 0.0), (0.64, -0.22, 0.0), (0.74, 0.56, 0.0), (1.00, 0.04, 0.0)])
+        sw_r = heval(u, [(0.00, 0.45, 0.0), (0.18, -0.85, 0.0), (0.28, -0.25, 0.0), (0.62, -2.15, 0.0), (0.72, 0.25, 0.0), (1.00, 0.45, 0.0)])
+        sw_l = heval(u, [(0.00, 0.45, 0.0), (0.34, -0.95, 0.0), (0.44, -0.20, 0.0), (0.62, -2.15, 0.0), (0.72, 0.25, 0.0), (1.00, 0.45, 0.0)])
+        yw_r = heval(u, [(0.00, -0.22, 0.0), (0.18, -1.10, 0.0), (0.28, 0.85, 0.0), (0.62, -0.15, 0.0), (1.00, -0.22, 0.0)])
+        yw_l = heval(u, [(0.00, 0.22, 0.0), (0.34, 1.10, 0.0), (0.44, -0.85, 0.0), (0.62, 0.15, 0.0), (1.00, 0.22, 0.0)])
+        pose.arm_r = ArmPose(mode="fk", swing=sw_r, yaw=yw_r, roll=0.18, elbow=0.14)
+        pose.arm_l = ArmPose(mode="fk", swing=sw_l, yaw=yw_l, roll=-0.18, elbow=0.14)
+        if 0.20 <= u <= 0.80:
+            hit_bone = "dual_swords"
+        return pose, py_off, step_d, hit_bone
+
+    if state == "SPARKLE_DRAG":
+        # Ringed Knight Paired Greatswords: drops BOTH giant blades into dirt -> charges forward -> flings skyward!
+        pose.foot_lunge = True
+        step_d = heval(u, [(0.00, 0.0, 0.0), (0.22, -0.22, 0.0), (0.54, 2.05, 5.2), (0.68, 2.35, 0.0), (1.00, 2.05, 0.0)])
+        py_off = heval(u, [(0.00, 0.56, 0.0), (0.34, 0.42, 0.0), (0.54, 0.46, 0.0), (0.64, 0.82, 0.0), (1.00, 0.56, 0.0)])
+        pose.torso_lean = heval(u, [(0.00, 0.04, 0.0), (0.34, 0.52, 0.0), (0.52, 0.45, 0.0), (0.64, -0.32, 0.0), (1.00, 0.04, 0.0)])
+        pose.leg_l_ang, pose.leg_r_ang = -0.36, 0.38
+        pose.knee_l_ang, pose.knee_r_ang = 0.48, 0.36
+        # Blades dragged low behind/beside him (swing +0.42) -> explosive skyward uppercut (-2.15)!
+        sw = heval(u, [(0.00, 0.45, 0.0), (0.24, 0.42, 0.0), (0.50, 0.38, 0.0), (0.62, -2.18, -14.0), (0.76, -1.95, 0.0), (1.00, 0.45, 0.0)])
+        pose.arm_r = ArmPose(mode="fk", swing=sw, yaw=-0.32, roll=0.25, elbow=0.08, wrist_pitch=0.35)
+        pose.arm_l = ArmPose(mode="fk", swing=sw, yaw=0.32, roll=-0.25, elbow=0.08, wrist_pitch=0.35)
+        if 0.34 <= u <= 0.70:
+            hit_bone = "dual_swords"
+        return pose, py_off, step_d, hit_bone
+
+    if state == "BURROW_UPPERCUT":
+        # Surreal Monty Mole Burrow: dives nose-first into dirt -> races underground -> erupts spinning both greatswords!
+        pose.foot_lunge = True
+        step_d = heval(u, [(0.00, 0.0, 0.0), (0.22, 0.25, 0.0), (0.54, 2.65, 6.5), (0.74, 2.85, 0.0), (1.00, 2.65, 0.0)])
+        # Sinks completely underground (py_off = -1.65) during 0.22->0.54, then rockets sky-high (+1.65)!
+        py_off = heval(u, [
+            (0.00, 0.56, 0.0), (0.14, 0.85, 0.0), (0.24, -1.65, -14.0),
+            (0.52, -1.65, 0.0), (0.64, 1.62, 16.0), (0.78, 0.46, 0.0), (1.00, 0.56, 0.0),
+        ])
+        pose.pelvis_pitch = heval(u, [(0.00, 0.0, 0.0), (0.16, 1.35, 0.0), (0.26, 0.0, 0.0), (1.00, 0.0, 0.0)])
+        pose.spin_yaw = heval(u, [(0.00, 0.0, 0.0), (0.52, 0.0, 0.0), (0.76, 12.56, 0.0), (1.00, 12.56, 0.0)])
+        sw = heval(u, [(0.00, 0.45, 0.0), (0.54, -1.95, 0.0), (0.76, -1.75, 0.0), (1.00, 0.45, 0.0)])
+        pose.arm_r = ArmPose(mode="fk", swing=sw, yaw=-0.65, roll=0.35, elbow=0.10)
+        pose.arm_l = ArmPose(mode="fk", swing=sw, yaw=0.65, roll=-0.35, elbow=0.10)
+        if 0.56 <= u <= 0.80:
+            hit_bone = "dual_swords"
+        return pose, py_off, step_d, hit_bone
+
+    if state == "FLEX_SHOCKWAVE":
+        # Smug Double-Bicep Bodybuilder Flex (^ ^) -> blinding pastel-pink sparkle shockwave!
+        pose.foot_lunge = True
+        chg = float(np.sin(t * 78.0)) * (1.0 if 0.22 <= u <= 0.42 else 0.0)
+        py_off = heval(u, [(0.00, 0.56, 0.0), (0.36, 0.46, 0.0), (0.46, 0.64, 0.0), (1.00, 0.56, 0.0)])
+        pose.torso_lean = heval(u, [(0.00, 0.04, 0.0), (0.36, 0.22, 0.0), (0.46, -0.26, 0.0), (0.72, -0.22, 0.0), (1.00, 0.04, 0.0)]) + 0.03 * chg
+        pose.leg_l_ang, pose.leg_r_ang = -0.24, 0.24
+        pose.knee_l_ang, pose.knee_r_ang = 0.28, 0.28
+        # Classic double-bicep pose: arms raised wide out to sides, elbows bent sharply up!
+        sw = heval(u, [(0.00, 0.45, 0.0), (0.36, 0.15, 0.0), (0.46, -0.88, 0.0), (0.74, -0.85, 0.0), (1.00, 0.45, 0.0)])
+        yw = heval(u, [(0.00, -0.22, 0.0), (0.46, -1.25, 0.0), (0.74, -1.25, 0.0), (1.00, -0.22, 0.0)])
+        el = heval(u, [(0.00, 0.52, 0.0), (0.46, 1.85, 0.0), (0.74, 1.85, 0.0), (1.00, 0.52, 0.0)])
+        pose.arm_r = ArmPose(mode="fk", swing=sw, yaw=yw, roll=0.35, elbow=el)
+        pose.arm_l = ArmPose(mode="fk", swing=sw, yaw=-yw, roll=-0.35, elbow=el)
+        if 0.42 <= u <= 0.68:
+            hit_bone = "flex"
+        return pose, py_off, step_d, hit_bone
+
+    if state == "HAM_BITE_LASH":
+        # Phase 2: Mr. Mole hunches proudly while his shoulder Ham-Bear TOPS shoot forward on stretchy flesh tendrils to chomp!
+        pose.foot_lunge = True
+        step_d = heval(u, [(0.00, 0.0, 0.0), (0.30, -0.20, 0.0), (0.44, 0.55, 2.2), (1.00, 0.35, 0.0)])
+        pose.torso_lean = heval(u, [(0.00, 0.04, 0.0), (0.30, -0.18, 0.0), (0.44, 0.42, 0.0), (0.72, 0.36, 0.0), (1.00, 0.04, 0.0)])
+        pose.arm_r = ArmPose(mode="fk", swing=0.55, yaw=-0.65, roll=0.35, elbow=0.45)
+        pose.arm_l = ArmPose(mode="fk", swing=0.55, yaw=0.65, roll=-0.35, elbow=0.45)
+        if 0.36 <= u <= 0.68:
+            hit_bone = "ham_lash"
+        return pose, py_off, step_d, hit_bone
+
+    if state == "HAM_KICK_VOLLEY":
+        # Phase 2: Mr. Mole strikes a smug muscular flex while his hip Ham-Bear BOTTOMS rocket forward doing Mario 64 stretch kicks!
+        pose.foot_lunge = True
+        step_d = heval(u, [(0.00, 0.0, 0.0), (0.36, 0.25, 0.0), (0.72, 0.65, 0.0), (1.00, 0.45, 0.0)])
+        pose.torso_lean = heval(u, [(0.00, 0.04, 0.0), (0.38, -0.24, 0.0), (0.72, -0.20, 0.0), (1.00, 0.04, 0.0)])
+        pose.arm_r = ArmPose(mode="fk", swing=-0.85, yaw=-1.18, roll=0.35, elbow=1.75)
+        pose.arm_l = ArmPose(mode="fk", swing=-0.85, yaw=1.18, roll=-0.35, elbow=1.75)
+        if 0.38 <= u <= 0.72:
+            hit_bone = "ham_lash"
+        return pose, py_off, step_d, hit_bone
+
+    # FLINCH
+    pose.foot_lunge = True
+    step_d = heval(u, [(0.00, 0.0, 0.0), (0.28, -0.40, 0.0), (1.00, -0.30, 0.0)])
+    pose.torso_lean = heval(u, [(0.00, 0.04, 0.0), (0.26, -0.32, 0.0), (1.00, 0.04, 0.0)])
+    pose.arm_r = ArmPose(mode="fk", swing=0.25, yaw=-0.45, roll=0.35, elbow=0.65)
+    pose.arm_l = ArmPose(mode="fk", swing=0.25, yaw=0.45, roll=-0.35, elbow=0.65)
+    return pose, py_off, step_d, hit_bone
+
+
+# ---------------------------------------------------------------------------
+# Boss Renderer (Muscular Monty Mole + Pastel-Pink Fishnet + Dual Greatswords
+# + Sakurai Cloud Bursts + Phase 2 SpringChain Ham-Bear Tops & Bottoms!)
+# ---------------------------------------------------------------------------
+
+def _ensure_mole_springs(actor: dict, p_root: np.ndarray, u_torso: np.ndarray) -> dict:
+    if actor is None:
+        return {}
+    sp = actor.get("_mole_springs")
+    if sp is None:
+        sp = {
+            "sash": SpringChain(4, 0.24, gravity=-6.5, drag=0.86),
+            "hb_top_r": SpringChain(3, 0.22, gravity=-7.5, drag=0.85),
+            "hb_top_l": SpringChain(3, 0.22, gravity=-7.5, drag=0.85),
+            "hb_bot_r": SpringChain(3, 0.22, gravity=-8.0, drag=0.85),
+            "hb_bot_l": SpringChain(3, 0.22, gravity=-8.0, drag=0.85),
+        }
+        actor["_mole_springs"] = sp
+    return sp
+
+
+def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: float = 0.0, t: float = 0.0, actor: dict = None) -> None:
+    p_root = joints["pelvis"]
+    u_torso = joints["torso"]
+    h_root = joints["head"]
+    hr = joints["hand_r"]
+    hl = joints["hand_l"]
+    st = actor.get("state", "STRUT_WALK") if actor is not None else "STRUT_WALK"
+    u_st = float(actor.get("u", 0.0)) if actor is not None else 0.0
+    phase2 = _is_phase2(actor)
+
+    right_w = p_root[:3, 0]
+    up_w = np.array([0.0, 1.0, 0.0], dtype=np.float32)
+    _fc = np.cross(right_w, up_w)
+    _fn = float(np.linalg.norm(_fc))
+    fwd_w = (_fc / _fn).astype(np.float32) if _fn > 1e-4 else p_root[:3, 2]
+    gnd_ctr = np.array([float(p_root[0, 3]), 0.10, float(p_root[2, 3])], dtype=np.float32)
+
+    # Burrow Mound VFX when underground during BURROW_UPPERCUT!
+    if st == "BURROW_UPPERCUT" and 0.18 <= u_st <= 0.62:
+        m_sc = 1.0 + 0.18 * float(np.sin(t * 28.0))
+        draw_fn(meshes["burrow_mound"], mat4_translate(float(gnd_ctr[0]), 0.02, float(gnd_ctr[2])) @ mat4_scale(m_sc, m_sc, m_sc), emissive=emissive + 0.08)
+        for bi in range(4):
+            ba = t * 14.0 + bi * 1.57
+            bp = gnd_ctr + np.array([float(np.cos(ba)) * 0.65, 0.22 + 0.20 * abs(float(np.sin(t * 22.0 + bi))), float(np.sin(ba)) * 0.65], dtype=np.float32)
+            draw_fn(meshes["sparkle_star"], mat4_translate(float(bp[0]), float(bp[1]), float(bp[2])) @ mat4_rot_y(t * 18.0), emissive=1.55, alpha=0.88)
+
+    # 1. Muscular Monty Mole Torso + Sculpted Cream Pecs/Abs + Dark Souls Pastel-Pink "Fishnet" Lattice!
+    draw_fn(meshes["pelvis"], p_root, emissive=emissive)
+    draw_fn(meshes["torso_upper"], u_torso, emissive=emissive)
+    draw_fn(meshes["cream_belly"], u_torso @ mat4_translate(0.0, 0.0, 0.18), emissive=emissive + 0.04)
+    for sx in (-0.135, 0.135):
+        draw_fn(meshes["pec_mound"], u_torso @ mat4_translate(sx, 0.84, 0.24), emissive=emissive + 0.06)
+
+    # Open-weave criss-cross Dark Souls pastel-pink chainmail "fishnet" straps across his chest!
+    for fz_off in (0.285, -0.235):
+        for fx_off in (-0.16, -0.055, 0.055, 0.16):
+            for ang_f in (0.58, -0.58):
+                draw_fn(meshes["fishnet_strap"], u_torso @ mat4_translate(fx_off, 0.72, fz_off) @ mat4_rot_z(ang_f), emissive=emissive + 0.14)
+    draw_fn(meshes["belt"], p_root, emissive=emissive + 0.10)
+    draw_fn(meshes["buckle"], p_root @ mat4_translate(0.0, 0.45, 0.24), emissive=emissive + 0.22)
+    # Asymmetrical ornate rose-steel pauldron on left shoulder!
+    draw_fn(meshes["pauldron"], u_torso @ mat4_translate(-0.36, 0.98, 0.0) @ mat4_rot_z(0.28), emissive=emissive + 0.16)
+
+    # Limbs + digging claws + thick mole feet
+    draw_limbs(draw_fn, joints, meshes, emissive=emissive)
+    for ft_k in ("foot_l", "foot_r"):
+        if ft_k in joints:
+            fm = joints[ft_k]
+            draw_fn(meshes["foot"], fm @ mat4_translate(0.0, -0.02, 0.06), emissive=emissive)
+            for cx in (-0.06, 0.0, 0.06):
+                draw_fn(meshes["claw"], fm @ mat4_translate(cx, -0.02, 0.24) @ mat4_rot_x(1.35), emissive=emissive)
+
+    # 2. Iconic Monty Mole Head: Puffy White Cheeks + Glossy Black Nose + Buck Teeth + Smug ^ ^ Eyes + Whiskers!
+    draw_fn(meshes["head"], h_root, emissive=emissive)
+    draw_fn(meshes["nose"], h_root @ mat4_translate(0.0, 0.20, 0.23), emissive=emissive + 0.08)
+    for sx in (-1.0, 1.0):
+        draw_fn(meshes["cheek"], h_root @ mat4_translate(sx * 0.115, 0.12, 0.195), emissive=emissive + 0.05)
+        draw_fn(meshes["tooth"], h_root @ mat4_translate(sx * 0.026, 0.035, 0.225), emissive=emissive + 0.10)
+        # Smug closed ^ ^ Monty Mole squint eyes!
+        draw_fn(meshes["squint_eye"], h_root @ mat4_translate(sx * 0.085, 0.265, 0.215) @ mat4_rot_z(sx * 0.34), emissive=emissive)
+        # 2 crisp black whiskers per cheek
+        for wy, wa in ((0.145, 0.14), (0.105, -0.10)):
+            draw_fn(meshes["whisker"], h_root @ mat4_translate(sx * 0.22, wy, 0.17) @ mat4_rot_z(sx * wa), emissive=emissive)
+
+    # 3. Fluttering SpringChain Pastel-Pink Waist Sash!
+    springs = _ensure_mole_springs(actor, p_root, u_torso)
+    if "sash" in springs:
+        sash_root = (p_root @ np.array([0.0, 0.42, -0.24, 1.0], dtype=np.float32))[:3]
+        s_pts = springs["sash"].step(sash_root, dt=1.0 / 30.0, wind_vec=-fwd_w * 2.2)
+        for si in range(len(s_pts) - 1):
+            draw_fn(meshes["sash_seg"], make_limb_mat(s_pts[si], s_pts[si + 1], 1.0), emissive=emissive + 0.16)
+
+    # 4. DUAL COLOSSAL ROSE-STEEL GREATSWORDS (swung like lightweight weapons w/ sparkling pink aura!)
+    is_sw_active = st in ("SCISSOR_CLAP", "PAIRED_FLURRY", "SPARKLE_DRAG", "BURROW_UPPERCUT")
+    sw_pop = 1.18 if is_sw_active else 1.0
+    for h_mat in (hr, hl):
+        # Grip sword cleanly extending forward from each hand (+Y blade)
+        sm = h_mat @ mat4_translate(0.0, -0.06, 0.06) @ mat4_rot_x(1.48) @ mat4_scale(sw_pop, sw_pop, sw_pop)
+        draw_fn(meshes["gs_hilt"], sm, emissive=emissive + 0.10)
+        draw_fn(meshes["gs_guard"], sm, emissive=emissive + 0.18)
+        draw_fn(meshes["gs_blade"], sm, emissive=emissive + (0.38 if is_sw_active else 0.12))
+        draw_fn(meshes["gs_fuller"], sm @ mat4_translate(0.0, 0.84, 0.0), emissive=emissive + (1.35 if is_sw_active else 0.55))
+        # Sparkling Melee-Peach starlight motes trailing off both colossal blades during attacks!
+        if is_sw_active:
+            for ki in range(3):
+                tip_p = (sm @ np.array([0.0, 0.65 + ki * 0.52, 0.0, 1.0], dtype=np.float32))[:3]
+                sp_p = tip_p + right_w * (float(np.sin(t * 28.0 + ki * 2.1)) * 0.24) + up_w * (float(np.cos(t * 24.0 + ki * 1.7)) * 0.24)
+                draw_fn(meshes["sparkle_star"], mat4_translate(float(sp_p[0]), max(0.14, float(sp_p[1])), float(sp_p[2])) @ mat4_rot_y(t * 18.0 + ki), emissive=1.65, alpha=0.88)
+
+    # 5. Sakurai Impact Cloud Bursts & Sparkling Pink Shockwave Rings!
+    if st == "SCISSOR_CLAP" and 0.36 <= u_st <= 0.82:
+        cp = (u_st - 0.36) / 0.46
+        clap_pt = gnd_ctr + fwd_w * 2.15 + up_w * 1.15
+        _draw_cloud_burst(draw_fn, meshes, clap_pt - up_w * 0.95, cp, 8, 2.35, t)
+        _draw_pink_ring(draw_fn, meshes, clap_pt, 0.35 + cp * 2.45, emissive=1.60, alpha=0.85 * (1.0 - cp), rot_x=float(np.pi * 0.5))
+    elif st == "PAIRED_FLURRY" and 0.66 <= u_st <= 0.98:
+        fp = (u_st - 0.66) / 0.32
+        _draw_cloud_burst(draw_fn, meshes, gnd_ctr + fwd_w * 2.05, fp, 8, 2.25, t)
+        _draw_pink_ring(draw_fn, meshes, gnd_ctr + fwd_w * 2.05, 0.32 + fp * 2.30, emissive=1.55, alpha=0.82 * (1.0 - fp))
+    elif st == "SPARKLE_DRAG":
+        if 0.24 <= u_st <= 0.56:
+            # Twin dust clouds & pink glitter rooster-tail while scraping both blades along the ground!
+            for sx in (-0.85, 0.85):
+                dp = gnd_ctr + right_w * sx - fwd_w * 0.35
+                draw_fn(meshes["cloud_puff"], mat4_translate(float(dp[0]), 0.25, float(dp[2])) @ mat4_scale(1.15, 0.95, 1.15), emissive=0.45, alpha=0.68)
+                draw_fn(meshes["sparkle_star"], mat4_translate(float(dp[0]), 0.55 + 0.25 * abs(float(np.sin(t * 24.0 + sx))), float(dp[2])) @ mat4_rot_y(t * 18.0), emissive=1.65, alpha=0.90)
+        if 0.54 <= u_st <= 0.92:
+            up_p = (u_st - 0.54) / 0.38
+            _draw_cloud_burst(draw_fn, meshes, gnd_ctr + fwd_w * 1.45, up_p, 8, 2.40, t)
+            _draw_pink_ring(draw_fn, meshes, gnd_ctr + fwd_w * 1.45 + up_w * (0.45 + up_p * 1.85), 0.40 + up_p * 1.95, emissive=1.60, alpha=0.85 * (1.0 - up_p))
+    elif st == "BURROW_UPPERCUT" and 0.54 <= u_st <= 0.94:
+        ep = (u_st - 0.54) / 0.40
+        _draw_cloud_burst(draw_fn, meshes, gnd_ctr, ep, 10, 2.85, t)
+        _draw_pink_ring(draw_fn, meshes, gnd_ctr + up_w * 0.20, 0.45 + ep * 2.85, emissive=1.65, alpha=0.88 * (1.0 - ep))
+    elif st == "FLEX_SHOCKWAVE" and 0.42 <= u_st <= 0.86:
+        fxp = (u_st - 0.42) / 0.44
+        _draw_cloud_burst(draw_fn, meshes, gnd_ctr, fxp, 8, 2.55, t)
+        _draw_pink_ring(draw_fn, meshes, gnd_ctr + up_w * 1.10, 0.45 + fxp * 2.95, emissive=1.70, alpha=0.90 * (1.0 - fxp))
+        _draw_pink_ring(draw_fn, meshes, gnd_ctr + up_w * 1.10, 0.25 + fxp * 2.15, emissive=1.55, alpha=0.72 * (1.0 - fxp), rot_x=float(np.pi * 0.5))
+
+    # 6. PHASE 2 SURREAL HAM-BEAR ARMOR: Dangling SpringChain Ham-Bear TOPS (shoulders) & BOTTOMS (hips)!
+    if phase2:
+        # Shoulder Ham-Bear TOPS (bobbing/dragging with SpringChain, or rocketing forward on stretchy flesh tendrils during HAM_BITE_LASH!)
+        for side_s, key_k, sx in (("r", "hb_top_r", 0.34), ("l", "hb_top_l", -0.34)):
+            anch = (u_torso @ np.array([sx, 0.96, -0.14, 1.0], dtype=np.float32))[:3]
+            if st == "HAM_BITE_LASH" and 0.26 <= u_st <= 0.84:
+                ext = heval(u_st, [(0.26, 0.0, 0.0), (0.42, 3.15, 11.0), (0.64, 3.25, 0.0), (0.84, 0.0, 0.0)])
+                wob = float(np.sin(t * 32.0 + sx * 4.0)) * 0.16 * min(1.0, ext / 2.0)
+                tip = anch + fwd_w * ext + right_w * (sx * 0.55 + wob) + up_w * (0.25 * float(np.sin(min(1.0, ext / 3.2) * np.pi)) - 0.22)
+                if ext > 0.15:
+                    draw_fn(meshes["hb_tendril"], make_limb_mat(anch, tip, 1.0), emissive=emissive + 0.22)
+                tm = np.eye(4, dtype=np.float32)
+                tm[:3, :3] = p_root[:3, :3]
+                tm[:3, 3] = tip
+                _draw_ham_bear_top(draw_fn, meshes, tm @ mat4_scale(1.22, 1.22, 1.22), emissive + 0.28, t, chomp=1.0 if 0.36 <= u_st <= 0.68 else 0.2)
+                if 0.40 <= u_st <= 0.64:
+                    _draw_pink_ring(draw_fn, meshes, tip + fwd_w * 0.25, 0.32 + 0.18 * abs(float(np.sin(t * 24.0))), emissive=1.55, alpha=0.70, rot_x=float(np.pi * 0.5))
+            elif key_k in springs:
+                pts = springs[key_k].step(anch, dt=1.0 / 30.0, wind_vec=-fwd_w * 2.5 + right_w * (sx * 2.2))
+                draw_fn(meshes["hb_tendril"], make_limb_mat(pts[0], pts[-1], 1.0), emissive=emissive + 0.12)
+                tm = np.eye(4, dtype=np.float32)
+                tm[:3, :3] = p_root[:3, :3]
+                tm[:3, 3] = pts[-1]
+                _draw_ham_bear_top(draw_fn, meshes, tm @ mat4_rot_z(-sx * 0.55), emissive + 0.10, t)
+
+        # Hip Ham-Bear BOTTOMS (bobbing/dragging with SpringChain, or firing Mario 64 stretch kicks during HAM_KICK_VOLLEY!)
+        for side_s, key_k, sx in (("r", "hb_bot_r", 0.28), ("l", "hb_bot_l", -0.28)):
+            anch = (p_root @ np.array([sx, 0.36, -0.14, 1.0], dtype=np.float32))[:3]
+            if st == "HAM_KICK_VOLLEY" and 0.28 <= u_st <= 0.86:
+                ext = heval(u_st, [(0.28, 0.0, 0.0), (0.44, 3.25, 11.0), (0.68, 3.35, 0.0), (0.86, 0.0, 0.0)])
+                tip = anch + fwd_w * ext + right_w * (sx * 0.85) + up_w * (0.32 * float(np.sin(min(1.0, ext / 3.2) * np.pi)))
+                if ext > 0.15:
+                    draw_fn(meshes["hb_tendril"], make_limb_mat(anch, tip, 1.0), emissive=emissive + 0.22)
+                bm = np.eye(4, dtype=np.float32)
+                bm[:3, :3] = p_root[:3, :3]
+                bm[:3, 3] = tip
+                _draw_ham_bear_bottom(draw_fn, meshes, bm @ mat4_scale(1.25, 1.25, 1.25), emissive + 0.28, t, kick=1.0 if 0.38 <= u_st <= 0.72 else 0.2)
+                if 0.42 <= u_st <= 0.68:
+                    _draw_cloud_burst(draw_fn, meshes, np.array([float(tip[0]), 0.15, float(tip[2])], dtype=np.float32), (u_st - 0.42) / 0.26, 4, 1.35, t)
+            elif key_k in springs:
+                pts = springs[key_k].step(anch, dt=1.0 / 30.0, wind_vec=-fwd_w * 2.2 + right_w * (sx * 2.8))
+                draw_fn(meshes["hb_tendril"], make_limb_mat(pts[0], pts[-1], 1.0), emissive=emissive + 0.12)
+                bm = np.eye(4, dtype=np.float32)
+                bm[:3, :3] = p_root[:3, :3]
+                bm[:3, 3] = pts[-1]
+                _draw_ham_bear_bottom(draw_fn, meshes, bm @ mat4_rot_z(-sx * 0.45), emissive + 0.10, t)
+
+
+# ---------------------------------------------------------------------------
+# Boss AI Move Selector (Phase 1 Dual Greatswords -> Phase 2 Ham-Bear Chaos!)
+# ---------------------------------------------------------------------------
+
+def pick_mr_mole_move(actor: dict, dist: float, rng) -> str:
+    phase2 = _is_phase2(actor)
+    last = actor.get("last_move", "")
+    if phase2:
+        cands = (
+            [
+                ("SCISSOR_CLAP", 0.18), ("PAIRED_FLURRY", 0.18), ("SPARKLE_DRAG", 0.14),
+                ("HAM_BITE_LASH", 0.18), ("HAM_KICK_VOLLEY", 0.18), ("BURROW_UPPERCUT", 0.08), ("FLEX_SHOCKWAVE", 0.06),
+            ]
+            if dist < 3.85 else
+            [
+                ("BURROW_UPPERCUT", 0.24), ("SPARKLE_DRAG", 0.22),
+                ("HAM_KICK_VOLLEY", 0.24), ("HAM_BITE_LASH", 0.22), ("SCISSOR_CLAP", 0.08),
+            ]
+        )
+    else:
+        cands = (
+            [
+                ("SCISSOR_CLAP", 0.28), ("PAIRED_FLURRY", 0.28),
+                ("SPARKLE_DRAG", 0.20), ("FLEX_SHOCKWAVE", 0.12), ("BURROW_UPPERCUT", 0.12),
+            ]
+            if dist < 3.85 else
+            [("BURROW_UPPERCUT", 0.42), ("SPARKLE_DRAG", 0.36), ("SCISSOR_CLAP", 0.22)]
+        )
+    adj = [(m, w * (0.28 if m == last else 1.0)) for m, w in cands]
+    tot = sum(w for _, w in adj)
+    r = float(rng.random()) * tot
+    acc = 0.0
+    for m, w in adj:
+        acc += w
+        if r <= acc:
+            actor["last_move"] = m
+            return m
+    actor["last_move"] = adj[-1][0]
+    return adj[-1][0]
+
+
+# ---------------------------------------------------------------------------
+# Exported Boss ActorSpec (is_boss=True -> Bottom-Center Boss Health Bar!)
+# ---------------------------------------------------------------------------
+
+MR_MOLE_SPEC = ActorSpec(
+    name="mr_mole",
+    rig=MR_MOLE_RIG,
+    moves=MR_MOLE_MOVES,
+    eval_pose=eval_mr_mole_pose,
+    draw_actor=draw_mr_mole,
+    pick_move=pick_mr_mole_move,
+    walk_state="STRUT_WALK",
+    flinch_state="FLINCH",
+    hit_capsules={
+        "dual_swords": ("hand_r", (0.0, 0.0, 0.0), "pelvis", (0.0, 0.85, 3.85), 0.65),
+        "flex":        ("pelvis", (0.0, 0.20, 0.0), "pelvis", (0.0, 1.25, 0.0), 2.15),
+        "ham_lash":    ("torso",  (0.0, 0.55, 0.0), "pelvis", (0.0, 0.65, 4.45), 0.58),
+    },
+    body_capsule_radius=0.46,
+    shadow_radius=1.55,
+    max_hp=360,
+    max_poise=95.0,
+    is_boss=True,
+    display_name="MR. MOLE, TWIN-BLADE TITAN",
+    walk_speed_far=2.55,
+    walk_speed_mid=1.95,
+    walk_phase_rate=5.2,
+    turn_rate=4.6,
+    preferred_min=2.25,
+    preferred_max=3.75,
+    strafe_speed=1.05,
+    initial_py_off=0.56,
+    initial_atk_cd=0.80,
+)
