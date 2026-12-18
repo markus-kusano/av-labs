@@ -60,22 +60,78 @@ HAM_BEAR_RIG = RigSpec(
 
 HAM_BEAR_MOVES = {
     # Locomotion / utility / hit-react
-    "HAM_DASH":      {"enabled": True,  "dur": 0.56, "demo_dur": 0.85, "track_end": 0.76, "active": None,         "threat_range": 0.00, "is_heavy": False, "category": "gap_close"},
+    "HAM_DASH": {
+        "enabled": True, "dur": 0.56, "demo_dur": 0.85, "track_end": 0.76, "track_speed": 7.0,
+        "no_entry_yaw_snap": True, "end_cd": 0.15, "active": None, "threat_range": 0.00, "is_heavy": False,
+        "category": "gap_close",
+        "chains": ({"at_u": 0.78, "max_dist": 2.85, "prob": 1.0, "next": "HAM_BITE"},),
+    },
     "HAM_BITE":      {"enabled": True,  "dur": 1.15, "demo_dur": 1.35, "track_end": 0.28, "active": (0.31, 0.45), "threat_range": 2.65, "is_heavy": True,  "category": "dash_followup"},
     "BELLY_PAT":     {"enabled": True,  "dur": 2.10, "demo_dur": 2.40, "track_end": 0.00, "active": None,         "threat_range": 0.00, "is_heavy": False, "category": "taunt"},
-    "FLINCH":        {"enabled": True,  "dur": 0.55, "demo_dur": 0.65, "track_end": 0.00, "active": None,         "threat_range": 0.00, "is_heavy": False, "category": "hitreact"},
+    "FLINCH":        {"enabled": True,  "dur": 0.58, "demo_dur": 0.65, "track_end": 0.00, "active": None,         "threat_range": 0.00, "is_heavy": False, "category": "hitreact"},
     # Saved original Crab Kick (disabled in active combat AI without commenting out; still renderable via --demo-bear=CRAB_KICK)
-    "CRAB_KICK":     {"enabled": False, "dur": 2.45, "demo_dur": 2.80, "track_end": 0.24, "active": (0.35, 0.47), "threat_range": 2.15, "is_heavy": True,  "category": "close_kick"},
+    "CRAB_KICK": {
+        "enabled": False, "dur": 2.45, "demo_dur": 2.80, "track_end": 0.24, "active": (0.35, 0.47),
+        "threat_range": 2.15, "is_heavy": True, "category": "close_kick",
+        "dust_events": (
+            {"u0": 0.23, "u1": 0.30, "socket": "hand_r", "count": 2},
+            {"u0": 0.55, "u1": 0.64, "socket": "foot_r", "count": 2},
+        ),
+    },
     # New snappy & surreal kick moves
-    "CAPOEIRA_KICK": {"enabled": True,  "dur": 1.85, "demo_dur": 2.10, "track_end": 0.14, "active": (0.18, 0.34), "threat_range": 2.55, "is_heavy": True,  "category": "close_kick"},
-    "LIMBO_KICK":    {"enabled": True,  "dur": 1.80, "demo_dur": 2.05, "track_end": 0.12, "active": (0.17, 0.32), "threat_range": 2.25, "is_heavy": True,  "category": "close_kick"},
-    "FLASH_KICK":    {"enabled": True,  "dur": 1.65, "demo_dur": 1.90, "track_end": 0.10, "active": (0.14, 0.30), "threat_range": 2.45, "is_heavy": True,  "category": "close_kick"},
-    "SLINKY_KICK":   {"enabled": True,  "dur": 2.10, "demo_dur": 2.35, "track_end": 0.18, "active": (0.28, 0.46), "threat_range": 3.45, "is_heavy": True,  "category": "mid_kick"},
+    "CAPOEIRA_KICK": {
+        "enabled": True, "dur": 1.85, "demo_dur": 2.10, "track_end": 0.14, "active": (0.18, 0.34),
+        "threat_range": 2.55, "is_heavy": True, "category": "close_kick",
+        "dust_events": (
+            {"u0": 0.11, "u1": 0.17, "socket": "hand_r", "count": 2},
+            {"u0": 0.50, "u1": 0.58, "socket": "foot_r", "count": 2},
+        ),
+    },
+    "LIMBO_KICK": {
+        "enabled": True, "dur": 1.80, "demo_dur": 2.05, "track_end": 0.12, "active": (0.17, 0.32),
+        "threat_range": 2.25, "is_heavy": True, "category": "close_kick",
+        "dust_events": (
+            {"u0": 0.12, "u1": 0.18, "socket": "hand_r", "count": 2},
+            {"u0": 0.52, "u1": 0.60, "socket": "foot_r", "count": 2},
+        ),
+    },
+    "FLASH_KICK": {
+        "enabled": True, "dur": 1.65, "demo_dur": 1.90, "track_end": 0.10, "active": (0.14, 0.30),
+        "threat_range": 2.45, "is_heavy": True, "category": "close_kick",
+        "dust_events": (
+            {"u0": 0.39, "u1": 0.45, "socket": "hand_r", "count": 2},
+            {"u0": 0.54, "u1": 0.62, "socket": "foot_r", "count": 2},
+        ),
+    },
+    "SLINKY_KICK": {
+        "enabled": True, "dur": 2.10, "demo_dur": 2.35, "track_end": 0.18, "active": (0.28, 0.46),
+        "threat_range": 3.45, "is_heavy": True, "category": "mid_kick",
+        "dust_events": (
+            {"u0": 0.52, "u1": 0.60, "socket": "foot_l", "count": 2},
+            {"u0": 0.63, "u1": 0.69, "socket": "foot_r", "count": 3, "shake": 0.18},
+        ),
+    },
     # Turkey Maul punches
-    "TURKEY_HOOK":   {"enabled": True,  "dur": 1.85, "demo_dur": 2.20, "track_end": 0.36, "active": (0.40, 0.56), "threat_range": 2.65, "is_heavy": True,  "category": "close_punch"},
-    "TURKEY_HOOK_2": {"enabled": True,  "dur": 1.15, "demo_dur": 1.35, "track_end": 0.00, "active": (0.24, 0.40), "threat_range": 2.65, "is_heavy": False, "category": "combo"},
-    "TURKEY_HOOK_3": {"enabled": True,  "dur": 1.95, "demo_dur": 2.20, "track_end": 0.38, "active": (0.40, 0.56), "threat_range": 2.65, "is_heavy": True,  "category": "combo"},
-    "TURKEY_JAB":    {"enabled": True,  "dur": 2.15, "demo_dur": 2.40, "track_end": 0.40, "active": (0.40, 0.56), "threat_range": 3.35, "is_heavy": True,  "category": "mid_punch"},
+    "TURKEY_HOOK": {
+        "enabled": True, "dur": 1.85, "demo_dur": 2.20, "track_end": 0.36, "active": (0.40, 0.56),
+        "threat_range": 2.65, "is_heavy": True, "category": "close_punch",
+        "chains": ({"at_u": 0.56, "max_dist": 3.25, "prob": 0.74, "next": "TURKEY_HOOK_2"},),
+    },
+    "TURKEY_HOOK_2": {
+        "enabled": True, "dur": 1.15, "demo_dur": 1.35, "track_end": 0.00, "active": (0.24, 0.40),
+        "threat_range": 2.65, "is_heavy": False, "category": "combo",
+        "chains": ({"at_u": 0.56, "max_dist": 3.15, "prob": 0.74, "next": "TURKEY_HOOK_3"},),
+    },
+    "TURKEY_HOOK_3": {
+        "enabled": True, "dur": 1.95, "demo_dur": 2.20, "track_end": 0.38, "active": (0.40, 0.56),
+        "threat_range": 2.65, "is_heavy": True, "category": "combo",
+        "dust_events": ({"u0": 0.49, "u1": 0.59, "socket": "hand_l", "count": 4, "spread": 0.28, "vx": 2.4, "vy": (0.8, 2.0), "life": 0.58, "shake": 0.28},),
+    },
+    "TURKEY_JAB": {
+        "enabled": True, "dur": 2.15, "demo_dur": 2.40, "track_end": 0.40, "active": (0.40, 0.56),
+        "threat_range": 3.35, "is_heavy": True, "category": "mid_punch",
+        "dust_events": ({"u0": 0.43, "u1": 0.56, "socket": "foot_l", "count": 3, "spread": 0.18, "vx": 1.2, "vy": (0.4, 1.1), "life": 0.48, "shake": 0.22},),
+    },
 }
 
 
@@ -2345,3 +2401,52 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
         er_m = h_root @ mat4_translate(s_ear * 0.155, 0.27, -0.01) @ mat4_rot_z(-s_ear * 0.42)
         draw_fn(meshes["ear_outer"], er_m, emissive=emissive)
         draw_fn(meshes["ear_inner"], er_m @ mat4_translate(0.0, 0.01, 0.025), emissive=emissive + 0.06)
+
+
+# ---------------------------------------------------------------------------
+# Generic Combat Actor Spec (plugs straight into visuals/combat_actor.py!)
+# ---------------------------------------------------------------------------
+
+def pick_ham_bear_move(actor: dict, dist: float, rng) -> str:
+    """Distance-aware move selector for Ham-Bear (picks strictly from enabled moves)."""
+    close_kicks = enabled_ham_bear_moves("close_kick")
+    mid_kicks = enabled_ham_bear_moves("mid_kick")
+    r_pick = float(rng.random())
+    if dist > 3.45:
+        return "HAM_DASH"
+    if dist < 2.35:
+        if close_kicks and r_pick < 0.55:
+            return close_kicks[int(rng.integers(0, len(close_kicks)))]
+        return "TURKEY_HOOK"
+    if dist < 3.10:
+        if mid_kicks and r_pick < 0.35:
+            return mid_kicks[int(rng.integers(0, len(mid_kicks)))]
+        return "TURKEY_HOOK" if r_pick < 0.68 else "TURKEY_JAB"
+    if mid_kicks and r_pick < 0.32:
+        return mid_kicks[int(rng.integers(0, len(mid_kicks)))]
+    return "TURKEY_JAB" if r_pick < 0.66 else "HAM_DASH"
+
+
+from combat_actor import ActorSpec  # noqa: E402
+
+HAM_BEAR_SPEC = ActorSpec(
+    name="ham_bear",
+    rig=HAM_BEAR_RIG,
+    moves=HAM_BEAR_MOVES,
+    eval_pose=eval_ham_bear_pose,
+    draw_actor=draw_ham_bear,
+    pick_move=pick_ham_bear_move,
+    walk_state="HAM_WALK",
+    flinch_state="FLINCH",
+    hit_capsules={
+        "head":   ("torso",   "head",   0.30),  # Bloody jaw/skull bite!
+        "foot_l": ("knee_l",  "foot_l", 0.22),  # High kicks & Slinky Kick!
+        "hand_l": ("elbow_l", "hand_l", 0.28),  # Giant raw turkey maul!
+        "hand_r": ("elbow_r", "hand_r", 0.18),  # Boxer right fist!
+    },
+    body_capsule_radius=0.38,
+    shadow_radius=1.45,
+    max_hp=260,
+    max_poise=75.0,
+)
+

@@ -24,9 +24,15 @@ from rig import (
     socket_world_pos,
     swept_capsule_hit,
 )
+from combat_actor import (
+    render_and_collide_actor,
+    spawn_actor,
+    step_actor_fsm,
+)
 from ham_bear import (
     HAM_BEAR_MOVES,
     HAM_BEAR_RIG,
+    HAM_BEAR_SPEC,
     build_ham_bear_meshes,
     draw_ham_bear,
     enabled_ham_bear_moves,
@@ -1525,6 +1531,8 @@ def main():
     last_demo_label = ""  # Pure Pro AI from frame 1 — no blind hardcoded whiffs!
     enemies = []
     stigs = []
+    # TODO(generic-enemies): Remove legacy enemy lists/spawners/loops (enemies, stigs, beard_papas, layer_cakes)
+    # once migrated to the generic combat_actor.ActorSpec system used by Ham-Bear and all future characters.
     beard_papas = []
     cream_puffs = []
     layer_cakes = []
@@ -1709,31 +1717,13 @@ def main():
             next_camp_id += 1
             next_camp_z -= float(rng.uniform(14.5, 19.5))
 
-    ham_bears = []
+    generic_enemies = []
     teehee_hitstop = 0.0
     prev_blade_base = None
     prev_blade_tip = None
     if DEMO_FIGHT:
         player_hp = 24
-        ham_bears.append({
-            "x": 0.0, "z": -23.0, "y": terrain_h(0.0, -23.0),
-            "start_x": 0.0, "start_z": -23.0,
-            "yaw": 0.0,  # Faces +Z toward Mr. Teehee at z=-18.0
-            "state": "HAM_WALK",
-            "timer": 0.0, "dur": 1.0,
-            "wph": 0.0,
-            "atk_cd": 0.75,
-            "hit_done": False,
-            "hitstop": 0.0,
-            "hp": 260, "max_hp": 260,
-            "poise": 75.0, "max_poise": 75.0,
-            "emissive": 0.0,
-            "strafe_dir": 1.0,
-            "pose": None, "py_off": 0.47, "hit_bone": None, "u": 0.0,
-            # Generic 4-field Combat Intent contract (so Teehee's AI needs zero per-enemy move names!)
-            "phase": "NEUTRAL", "threat_range": 0.0, "time_to_hit": 9.9, "is_heavy": False,
-            "prev_limb_a": None, "prev_limb_b": None,
-        })
+        generic_enemies.append(spawn_actor(HAM_BEAR_SPEC, 0.0, -23.0, 0.0, terrain_h, ham_bear_meshes))
     elif not MOVESET_DEMO:
         populate_forest_camps(ai_px, ai_pz)
 
@@ -2635,164 +2625,16 @@ def main():
                     new_cakes.append(ck)
             layer_cakes = new_cakes
 
-            # --- Ham-Bear Autonomous Boss FSM AI (Driven by HAM_BEAR_MOVES registry!) ---
-            HB_DURS = {k: v["dur"] for k, v in HAM_BEAR_MOVES.items()}
-            _hb_close_kicks = enabled_ham_bear_moves("close_kick")
-            _hb_mid_kicks = enabled_ham_bear_moves("mid_kick")
-            _hb_sc = HAM_BEAR_RIG.root_scale
-            for hb in ham_bears:
-                hb["emissive"] = max(0.0, hb["emissive"] - dt_p * 2.8)
-                dx_h = ai_px - hb["x"]
-                dz_h = ai_pz - hb["z"]
-                dist_h = float(np.hypot(dx_h, dz_h)) + 1e-6
-                des_yaw_h = float(np.arctan2(dx_h, dz_h))
+            # --- Generic Articulated Enemy / Boss FSM (Ham-Bear & all future characters!) ---
+            for ge in generic_enemies:
+                step_actor_fsm(ge, ai_px, ai_pz, dt_p, t, terrain_h, rng)
 
-                # Real hitstop freeze: skip advancing animation timer while hitstop > 0!
-                if hb["hitstop"] > 0.0:
-                    hb["hitstop"] = max(0.0, hb["hitstop"] - dt_p)
-                    hb_dt = 0.0
-                else:
-                    hb_dt = dt_p
-
-                hb["timer"] += hb_dt
-                hb["atk_cd"] = max(0.0, hb["atk_cd"] - hb_dt)
-
-                if hb["state"] == "HAM_WALK":
-                    dy_h = (des_yaw_h - hb["yaw"] + np.pi) % (2.0 * np.pi) - np.pi
-                    hb["yaw"] += float(np.clip(dy_h, -5.2 * hb_dt, 5.2 * hb_dt))
-                    hb["wph"] += hb_dt * 7.6
-                    fx_h, fz_h = dx_h / dist_h, dz_h / dist_h
-                    rx_h, rz_h = -fz_h, fx_h
-                    if dist_h > 2.10:
-                        spd_h = 3.15 if dist_h > 3.0 else 2.55
-                        hb["x"] += (fx_h * spd_h + rx_h * 0.30 * hb["strafe_dir"]) * hb_dt
-                        hb["z"] += (fz_h * spd_h + rz_h * 0.30 * hb["strafe_dir"]) * hb_dt
-                    elif dist_h < 1.50:
-                        hb["x"] -= fx_h * 0.85 * hb_dt
-                        hb["z"] -= fz_h * 0.85 * hb_dt
-                    else:
-                        hb["x"] += rx_h * 1.25 * hb["strafe_dir"] * hb_dt
-                        hb["z"] += rz_h * 1.25 * hb["strafe_dir"] * hb_dt
-                    hb["start_x"], hb["start_z"] = hb["x"], hb["z"]
-                    hb["u"] = (hb["timer"] % 1.0)
-
-                    # Pick next boss action from enabled moves in HAM_BEAR_MOVES!
-                    if hb["atk_cd"] <= 0.0:
-                        r_pick = float(rng.random())
-                        if dist_h > 3.45:
-                            nxt = "HAM_DASH"  # Feral burst-dash (chains to HAM_BITE if close, else stops as dash!)
-                        elif dist_h < 2.35:
-                            if _hb_close_kicks and r_pick < 0.55:
-                                nxt = _hb_close_kicks[int(rng.integers(0, len(_hb_close_kicks)))]
-                            else:
-                                nxt = "TURKEY_HOOK"
-                        elif dist_h < 3.10:
-                            if _hb_mid_kicks and r_pick < 0.35:
-                                nxt = _hb_mid_kicks[int(rng.integers(0, len(_hb_mid_kicks)))]
-                            elif r_pick < 0.68:
-                                nxt = "TURKEY_HOOK"
-                            else:
-                                nxt = "TURKEY_JAB"
-                        else:
-                            if _hb_mid_kicks and r_pick < 0.32:
-                                nxt = _hb_mid_kicks[int(rng.integers(0, len(_hb_mid_kicks)))]
-                            else:
-                                nxt = "TURKEY_JAB" if r_pick < 0.66 else "HAM_DASH"
-                        hb["state"] = nxt
-                        hb["timer"] = 0.0
-                        hb["dur"] = HB_DURS[nxt]
-                        hb["start_x"], hb["start_z"] = hb["x"], hb["z"]
-                        if nxt != "HAM_DASH":
-                            hb["yaw"] = des_yaw_h
-                        hb["hit_done"] = False
-                        hb["strafe_dir"] = -hb["strafe_dir"] if rng.random() < 0.5 else hb["strafe_dir"]
-                else:
-                    hb["u"] = float(np.clip(hb["timer"] / max(0.01, hb["dur"]), 0.0, 1.0))
-                    # Dark Souls Windup / Charge Rotational Tracking from HAM_BEAR_MOVES registry!
-                    _trk_lim = HAM_BEAR_MOVES.get(hb["state"], {}).get("track_end", 0.0)
-                    if hb["u"] < _trk_lim:
-                        dy_h = (des_yaw_h - hb["yaw"] + np.pi) % (2.0 * np.pi) - np.pi
-                        _trk_spd = 7.0 if hb["state"] == "HAM_DASH" else 3.8
-                        hb["yaw"] += float(np.clip(dy_h, -_trk_spd * hb_dt, _trk_spd * hb_dt))
-
-                b_pose_f, b_py_f, b_step_f, b_hit_f = eval_ham_bear_pose(hb["state"], hb["u"], hb["wph"], t)
-                hb["pose"] = b_pose_f
-                hb["py_off"] = b_py_f
-                hb["hit_bone"] = b_hit_f
-                if hb["state"] != "HAM_WALK":
-                    hb["x"] = hb["start_x"] + float(np.sin(hb["yaw"])) * (b_step_f * _hb_sc)
-                    hb["z"] = hb["start_z"] + float(np.cos(hb["yaw"])) * (b_step_f * _hb_sc)
-                hb["y"] = terrain_h(hb["x"], hb["z"]) + b_py_f * HAM_BEAR_RIG.height_scale
-
-                # Publish generic 4-field Combat Intent from HAM_BEAR_MOVES registry!
-                _hb_u = hb["u"]
-                _hb_st = hb["state"]
-                _hb_meta = HAM_BEAR_MOVES.get(_hb_st, {})
-                _hb_act = _hb_meta.get("active")
-                if _hb_st in ("HAM_WALK", "HAM_DASH"):
-                    hb["phase"], hb["threat_range"], hb["time_to_hit"], hb["is_heavy"] = "NEUTRAL", 0.0, 9.9, False
-                elif _hb_act is None:
-                    hb["phase"], hb["threat_range"], hb["time_to_hit"], hb["is_heavy"] = "RECOVER", 0.0, 9.9, False
-                else:
-                    _hb_active_start, _hb_active_end = _hb_act
-                    hb["threat_range"] = _hb_meta.get("threat_range", 2.5) * _hb_sc
-                    hb["is_heavy"] = _hb_meta.get("is_heavy", True)
-                    if _hb_u < _hb_active_start:
-                        hb["phase"] = "WINDUP"
-                        hb["time_to_hit"] = max(0.0, (_hb_active_start - _hb_u) * hb["dur"])
-                    elif _hb_u <= _hb_active_end:
-                        hb["phase"] = "ACTIVE"
-                        hb["time_to_hit"] = 0.0
-                    else:
-                        hb["phase"] = "RECOVER"
-                        hb["time_to_hit"] = 9.9
-
-                # Conditional Dash -> Bite handoff at u >= 0.78: if close enough, go straight into HAM_BITE; else finish braking dash!
-                if hb["state"] == "HAM_DASH" and hb["u"] >= 0.78 and hb["hitstop"] <= 0.0:
-                    if dist_h < 2.85:
-                        hb["state"] = "HAM_BITE"
-                        hb["timer"] = 0.0
-                        hb["dur"] = HB_DURS["HAM_BITE"]
-                        hb["start_x"], hb["start_z"] = hb["x"], hb["z"]
-                        hb["hit_done"] = False
-                # Cancelable 3-hit Turkey Combo handoffs at u >= 0.56 (zero pop!)
-                elif hb["state"] == "TURKEY_HOOK" and hb["u"] >= 0.56 and hb["hitstop"] <= 0.0:
-                    if dist_h < 3.25 and rng.random() < 0.74:
-                        hb["state"] = "TURKEY_HOOK_2"
-                        hb["timer"] = 0.0
-                        hb["dur"] = HB_DURS["TURKEY_HOOK_2"]
-                        hb["start_x"], hb["start_z"] = hb["x"], hb["z"]
-                        hb["hit_done"] = False
-                elif hb["state"] == "TURKEY_HOOK_2" and hb["u"] >= 0.56 and hb["hitstop"] <= 0.0:
-                    if dist_h < 3.15 and rng.random() < 0.74:
-                        hb["state"] = "TURKEY_HOOK_3"
-                        hb["timer"] = 0.0
-                        hb["dur"] = HB_DURS["TURKEY_HOOK_3"]
-                        hb["start_x"], hb["start_z"] = hb["x"], hb["z"]
-                        hb["hit_done"] = False
-
-                # Finish HAM_DASH (didn't bite because target was too far) -> stops cleanly as a gap-closing dash!
-                if hb["state"] == "HAM_DASH" and hb["timer"] >= hb["dur"] and hb["hitstop"] <= 0.0:
-                    hb["state"] = "HAM_WALK"
-                    hb["timer"] = 0.0
-                    hb["start_x"], hb["start_z"] = hb["x"], hb["z"]
-                    hb["atk_cd"] = 0.15  # Ready to follow up immediately after stopping!
-                # Finish attack / flinch -> return to HAM_WALK with shorter, relentless cooldown
-                elif hb["state"] != "HAM_WALK" and hb["timer"] >= hb["dur"] and hb["hitstop"] <= 0.0:
-                    was_flinch = (hb["state"] == "FLINCH")
-                    hb["state"] = "HAM_WALK"
-                    hb["timer"] = 0.0
-                    hb["start_x"], hb["start_z"] = hb["x"], hb["z"]
-                    hb["atk_cd"] = float(rng.uniform(0.22, 0.50)) if not was_flinch else 0.25
-                    if was_flinch:
-                        hb["poise"] = hb["max_poise"]
-
-            # Find nearest AGGRO'd enemy (Crumbin, Stig, Beard Papa, Pink Layer Cake, or Ham-Bear) for Teehee AI!
+            # TODO(generic-enemies): Remove legacy enemy pools (living, aggro_stigs, aggro_papas, aggro_cakes) once migrated.
             living = [e for e in enemies if e["state"] in ("SPAWN", "CHASE", "DODGE", "WINDUP", "COMBO_PAUSE", "LUNGE", "RECOVER", "FLINCH")]
             aggro_stigs = [s for s in stigs if s["state"] in ("SLINKY", "CHARGE", "ROLL", "RECOVER", "FLINCH")]
             aggro_papas = [bp for bp in beard_papas if bp["state"] in ("EXPLOSIVE_HOP", "ZOMBIE_SHAMBLE", "PUNCH", "SCUTTLE_BACK", "HELI_WINDUP", "HELI_RETREAT", "FLINCH")]
             aggro_cakes = [ck for ck in layer_cakes if ck["state"] in ("STUMBLE", "WINDUP", "SLAM_GRAB", "RECOVER", "FLINCH")]
-            combat_pool = living + aggro_stigs + aggro_papas + aggro_cakes + ham_bears
+            combat_pool = living + aggro_stigs + aggro_papas + aggro_cakes + generic_enemies
             target_e = min(combat_pool, key=lambda e: np.hypot(e["x"] - ai_px, e["z"] - ai_pz)) if combat_pool else None
 
             STAMINA_COSTS = {
@@ -4643,9 +4485,9 @@ def main():
                 py + 0.36 + (iy - (py + 0.65)) * 0.20,
                 pz + (lz_vec / ld_vec) * look_mag
             ], dtype=np.float32)
-            if DEMO_FIGHT and ham_bears:
-                # Cinematic 3/4 duel camera framing BOTH Mr. Teehee & Ham-Bear clearly!
-                hb0 = ham_bears[0]
+            if DEMO_FIGHT and generic_enemies:
+                # Cinematic 3/4 duel camera framing BOTH Mr. Teehee & the generic boss clearly!
+                hb0 = generic_enemies[0]
                 mx = 0.5 * (px + hb0["x"])
                 mz = 0.5 * (pz + hb0["z"])
                 my = 0.5 * (py + hb0["y"])
@@ -5487,116 +5329,44 @@ def main():
             prev_blade_base = None
             prev_blade_tip = None
 
-        for hb in ham_bears:
-            if hb["pose"] is not None:
-                # High-frequency micro-jitter during hitstop when victim!
-                _jx = float(np.sin(i * 2.4) * 0.035) if (hb["hitstop"] > 0.0 and hb["emissive"] > 0.1) else 0.0
-                _jz = float(np.cos(i * 2.9) * 0.035) if (hb["hitstop"] > 0.0 and hb["emissive"] > 0.1) else 0.0
-                draw(shadow_mesh, mat4_translate(hb["x"], terrain_h(hb["x"], hb["z"]) + 0.03, hb["z"]) @ mat4_scale(1.45 * HAM_BEAR_RIG.root_scale, 1.0, 1.45 * HAM_BEAR_RIG.root_scale))
-                hb_j = eval_skeleton(hb["pose"], HAM_BEAR_RIG, hb["x"] + _jx, hb["y"], hb["z"] + _jz, hb["yaw"], terrain_h_fn=terrain_h)
-
-                # --- EXACT 3D SWEPT CAPSULE HIT DETECTION (zero early phantom hits!) ---
-                # 1. Mr. Teehee's Black Knight Greatsword blade capsule (r=0.14m) vs Ham-Bear pelvis->head capsule (r=0.38*scale)
-                if show_player and show_slash and not ai_hit_done and teehee_hitstop <= 0.0:
-                    _b_base = socket_world_pos(tj, "weapon_r_raw", (0.0, 0.28, 0.0))
-                    _b_tip  = socket_world_pos(tj, "weapon_r_raw", (0.0, 1.96, 0.0))
-                    _hb_p0  = socket_world_pos(hb_j, "pelvis")
-                    _hb_p1  = socket_world_pos(hb_j, "head")
-                    _hit_ok, _hit_pt = swept_capsule_hit(_b_base, _b_tip, _hb_p0, _hb_p1, 0.14 + 0.38 * HAM_BEAR_RIG.root_scale, prev_blade_base, prev_blade_tip)
-                    if _hit_ok:
-                        is_hvy_atk = ai_state in HEAVY_ATTACK_STATES
-                        atk_dmg = equipped_weapon["heavy_dmg"] if is_hvy_atk else equipped_weapon["light_dmg"]
-                        atk_poise = equipped_weapon["heavy_poise_dmg"] if is_hvy_atk else equipped_weapon["light_poise_dmg"]
-                        hb["hp"] = max(20, hb["hp"] - atk_dmg)
-                        hb["poise"] -= atk_poise
-                        hb["emissive"] = 0.95
-                        ai_hit_done = True
-                        cam_shake = max(cam_shake, 0.24 if is_hvy_atk else 0.14)
-                        teehee_hitstop = 0.14 if is_hvy_atk else 0.09
-                        hb["hitstop"] = 0.16 if is_hvy_atk else 0.10
-                        for _ in range(9 if is_hvy_atk else 6):
-                            blood_puffs.append({
-                                "pos": _hit_pt.copy() + np.array([float(rng.uniform(-0.18, 0.18)), float(rng.uniform(-0.15, 0.15)), float(rng.uniform(-0.18, 0.18))], dtype=np.float32),
-                                "vel": np.array([float(rng.uniform(-2.2, 2.2)), float(rng.uniform(0.8, 2.4)), float(rng.uniform(-2.2, 2.2))], dtype=np.float32),
-                                "age": 0.0, "life": 0.50,
-                            })
-                        if hb["poise"] <= 0.0:
-                            hb["state"] = "FLINCH"
-                            hb["timer"] = 0.0
-                            hb["dur"] = 0.58
-                            hb["start_x"], hb["start_z"] = hb["x"], hb["z"]
-                            hb["yaw"] = float(np.arctan2(ai_px - hb["x"], ai_pz - hb["z"]))
-                            hb["poise"] = hb["max_poise"]
-
-                # 2. Ham-Bear's active 3D limb/turkey/skull capsule (scaled by root_scale) vs Mr. Teehee pelvis->head capsule (r=0.28m)
-                _hb_bone = hb["hit_bone"]
-                if show_player and _hb_bone is not None and not hb["hit_done"] and hb["hitstop"] <= 0.0:
-                    if _hb_bone == "head":
-                        _la, _lb, _lr = socket_world_pos(hb_j, "torso"), socket_world_pos(hb_j, "head"), 0.30 * HAM_BEAR_RIG.root_scale  # Bloody jaw/skull bite!
-                    elif _hb_bone == "foot_l":
-                        _la, _lb, _lr = socket_world_pos(hb_j, "knee_l"), socket_world_pos(hb_j, "foot_l"), 0.22 * HAM_BEAR_RIG.root_scale
-                    elif _hb_bone == "hand_l":
-                        _la, _lb, _lr = socket_world_pos(hb_j, "elbow_l"), socket_world_pos(hb_j, "hand_l"), 0.28 * HAM_BEAR_RIG.root_scale  # Giant raw turkey maul!
-                    else:
-                        _la, _lb, _lr = socket_world_pos(hb_j, "elbow_r"), socket_world_pos(hb_j, "hand_r"), 0.18 * HAM_BEAR_RIG.root_scale
-                    _th_p0 = socket_world_pos(tj, "pelvis")
-                    _th_p1 = socket_world_pos(tj, "head")
-                    _hb_ok, _hb_pt = swept_capsule_hit(_la, _lb, _th_p0, _th_p1, _lr + 0.28, hb["prev_limb_a"], hb["prev_limb_b"])
-                    hb["prev_limb_a"], hb["prev_limb_b"] = _la.copy(), _lb.copy()
-                    if _hb_ok and invuln_timer <= 0.0 and ai_state not in ("DODGE_LEFT", "DODGE_RIGHT", "DODGE_BACK", "ROLL", "FLINCH"):
-                        hb["hit_done"] = True
-                        is_heavy_hb = hb["is_heavy"]
-                        player_hp = max(2, player_hp - (4 if is_heavy_hb else 2))
-                        invuln_timer = 0.50
-                        player_hit_flash = 0.45
-                        cam_shake = max(cam_shake, 0.30 if is_heavy_hb else 0.16)
-                        hb["hitstop"] = 0.14 if is_heavy_hb else 0.09
-                        teehee_hitstop = 0.16 if is_heavy_hb else 0.10
-                        ai_state = "FLINCH"
-                        ai_timer = 0.0
-                        ai_dur = 0.46 if is_heavy_hb else 0.34
-                        ai_start_pos = np.array([ai_px, ai_pz], dtype=np.float32)
-                        _kdx, _kdz = ai_px - hb["x"], ai_pz - hb["z"]
-                        _kd = float(np.hypot(_kdx, _kdz)) + 1e-6
-                        ai_move_dir = np.array([_kdx / _kd, _kdz / _kd], dtype=np.float32)
-                        for _ in range(9 if is_heavy_hb else 5):
-                            blood_puffs.append({
-                                "pos": _hb_pt.copy() + np.array([float(rng.uniform(-0.18, 0.18)), float(rng.uniform(-0.15, 0.15)), float(rng.uniform(-0.18, 0.18))], dtype=np.float32),
-                                "vel": np.array([float(rng.uniform(-2.2, 2.2)), float(rng.uniform(0.9, 2.5)), float(rng.uniform(-2.2, 2.2))], dtype=np.float32),
-                                "age": 0.0, "life": 0.48,
-                            })
-                else:
-                    hb["prev_limb_a"], hb["prev_limb_b"] = None, None
-
-                draw_ham_bear(draw, hb_j, ham_bear_meshes, hb["pose"], emissive=hb["emissive"], t=t)
-                _hu = hb["u"]
-                if hb["state"] == "CRAB_KICK" and ((0.23 < _hu < 0.30) or (0.55 < _hu < 0.64)):
-                    _dk = "hand_r" if _hu < 0.45 else "foot_r"
-                    _hp = socket_world_pos(hb_j, _dk)
-                    for _ in range(2):
-                        dust_puffs.append({
-                            "pos": np.array([_hp[0] + float(rng.uniform(-0.18, 0.18)), terrain_h(_hp[0], _hp[2]) + 0.10, _hp[2] + float(rng.uniform(-0.18, 0.18))], dtype=np.float32),
-                            "vel": np.array([float(rng.uniform(-1.6, 1.6)), float(rng.uniform(0.5, 1.3)), float(rng.uniform(-1.6, 1.6))], dtype=np.float32),
-                            "age": 0.0, "life": 0.45,
-                        })
-                elif hb["state"] == "TURKEY_HOOK_3" and (0.49 < _hu < 0.59):
-                    cam_shake = max(cam_shake, 0.28)
-                    _hp = socket_world_pos(hb_j, "hand_l")
-                    for _ in range(4):
-                        dust_puffs.append({
-                            "pos": np.array([_hp[0] + float(rng.uniform(-0.28, 0.28)), terrain_h(_hp[0], _hp[2]) + 0.12, _hp[2] + float(rng.uniform(-0.28, 0.28))], dtype=np.float32),
-                            "vel": np.array([float(rng.uniform(-2.4, 2.4)), float(rng.uniform(0.8, 2.0)), float(rng.uniform(-2.4, 2.4))], dtype=np.float32),
-                            "age": 0.0, "life": 0.58,
-                        })
-                elif hb["state"] == "TURKEY_JAB" and (0.43 < _hu < 0.56):
-                    cam_shake = max(cam_shake, 0.22)
-                    _hp = socket_world_pos(hb_j, "foot_l")
-                    for _ in range(3):
-                        dust_puffs.append({
-                            "pos": np.array([_hp[0] + float(rng.uniform(-0.18, 0.18)), terrain_h(_hp[0], _hp[2]) + 0.08, _hp[2] + float(rng.uniform(-0.18, 0.18))], dtype=np.float32),
-                            "vel": np.array([float(rng.uniform(-1.2, 1.2)), float(rng.uniform(0.4, 1.1)), float(rng.uniform(-1.2, 1.2))], dtype=np.float32),
-                            "age": 0.0, "life": 0.48,
-                        })
+        # --- Generic Articulated Enemies / Bosses: Render + Exact 3D Swept Capsule Combat ---
+        if generic_enemies:
+            _is_hvy_p = (ai_state in HEAVY_ATTACK_STATES) if (show_player and show_slash) else False
+            _p_dmg = equipped_weapon["heavy_dmg"] if _is_hvy_p else equipped_weapon["light_dmg"]
+            _p_poise = equipped_weapon["heavy_poise_dmg"] if _is_hvy_p else equipped_weapon["light_poise_dmg"]
+            _p_vuln = (invuln_timer <= 0.0 and ai_state not in ("DODGE_LEFT", "DODGE_RIGHT", "DODGE_BACK", "ROLL", "FLINCH"))
+            for ge in generic_enemies:
+                _ev = render_and_collide_actor(
+                    ge, i, t, draw, shadow_mesh, terrain_h, rng,
+                    show_player=show_player, tj=(tj if show_player else None),
+                    player_can_hit=(show_slash and not ai_hit_done and teehee_hitstop <= 0.0),
+                    player_is_heavy=_is_hvy_p,
+                    player_dmg=_p_dmg,
+                    player_poise_dmg=_p_poise,
+                    prev_blade_base=prev_blade_base,
+                    prev_blade_tip=prev_blade_tip,
+                    player_vulnerable=_p_vuln,
+                    player_pos=(ai_px, ai_pz),
+                    blood_puffs=blood_puffs,
+                    dust_puffs=dust_puffs,
+                )
+                cam_shake = max(cam_shake, _ev["cam_shake"])
+                teehee_hitstop = max(teehee_hitstop, _ev["teehee_hitstop"])
+                if _ev["actor_hit"]:
+                    ai_hit_done = True
+                if _ev["player_hit"]:
+                    _is_hvy_e = _ev["player_hit_heavy"]
+                    player_hp = max(2, player_hp - (4 if _is_hvy_e else 2))
+                    invuln_timer = 0.50
+                    player_hit_flash = 0.45
+                    ai_state = "FLINCH"
+                    ai_timer = 0.0
+                    ai_dur = 0.46 if _is_hvy_e else 0.34
+                    ai_start_pos = np.array([ai_px, ai_pz], dtype=np.float32)
+                    _kdx, _kdz = ai_px - ge["x"], ai_pz - ge["z"]
+                    _kd = float(np.hypot(_kdx, _kdz)) + 1e-6
+                    ai_move_dir = np.array([_kdx / _kd, _kdz / _kd], dtype=np.float32)
+                    _p_vuln = False
 
         if show_player and show_slash:
             prev_blade_base = socket_world_pos(tj, "weapon_r_raw", (0.0, 0.28, 0.0))

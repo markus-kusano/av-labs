@@ -1,0 +1,359 @@
+"""Generic articulated enemy / boss runner for av-labs.
+
+Any character built on `visuals/rig.py` (Ham-Bear and all future enemies/bosses)
+plugs into `shadow_forest.py` by defining an `ActorSpec` and move registry —
+with zero character-specific FSM, hitbox, or combat-intent code in `shadow_forest.py`.
+"""
+
+from dataclasses import dataclass, field
+from typing import Callable, Dict, Optional, Tuple
+import numpy as np
+
+from rig import (
+    RigSpec,
+    eval_skeleton,
+    mat4_scale,
+    mat4_translate,
+    socket_world_pos,
+    swept_capsule_hit,
+)
+
+
+@dataclass
+class ActorSpec:
+    """Declarative combat & animation blueprint for any articulated enemy/boss."""
+    name: str
+    rig: RigSpec
+    moves: Dict[str, dict]
+    eval_pose: Callable
+    draw_actor: Callable
+    pick_move: Callable
+    walk_state: str = "WALK"
+    flinch_state: str = "FLINCH"
+    hit_capsules: Dict[str, Tuple[str, str, float]] = field(default_factory=lambda: {
+        "head":   ("torso",   "head",   0.26),
+        "foot_l": ("knee_l",  "foot_l", 0.22),
+        "foot_r": ("knee_r",  "foot_r", 0.22),
+        "hand_l": ("elbow_l", "hand_l", 0.22),
+        "hand_r": ("elbow_r", "hand_r", 0.18),
+    })
+    body_capsule_radius: float = 0.38
+    shadow_radius: float = 1.45
+    max_hp: int = 260
+    max_poise: float = 75.0
+    walk_speed_far: float = 3.15
+    walk_speed_mid: float = 2.55
+    walk_phase_rate: float = 7.6
+    turn_rate: float = 5.2
+    preferred_min: float = 1.50
+    preferred_max: float = 2.10
+    strafe_speed: float = 1.25
+    initial_py_off: float = 0.47
+    initial_atk_cd: float = 0.75
+
+
+def spawn_actor(
+    spec: ActorSpec,
+    x: float,
+    z: float,
+    yaw: float,
+    terrain_h_fn: Callable[[float, float], float],
+    meshes: dict,
+) -> dict:
+    """Creates a live runtime state dict for any `ActorSpec`."""
+    return {
+        "spec": spec,
+        "meshes": meshes,
+        "x": float(x),
+        "z": float(z),
+        "y": float(terrain_h_fn(x, z)),
+        "start_x": float(x),
+        "start_z": float(z),
+        "yaw": float(yaw),
+        "state": spec.walk_state,
+        "timer": 0.0,
+        "dur": 1.0,
+        "wph": 0.0,
+        "atk_cd": spec.initial_atk_cd,
+        "hit_done": False,
+        "hitstop": 0.0,
+        "hp": spec.max_hp,
+        "max_hp": spec.max_hp,
+        "poise": spec.max_poise,
+        "max_poise": spec.max_poise,
+        "emissive": 0.0,
+        "strafe_dir": 1.0,
+        "pose": None,
+        "py_off": spec.initial_py_off,
+        "hit_bone": None,
+        "u": 0.0,
+        # Generic 4-field Combat Intent contract (consumed by Mr. Teehee's AI!)
+        "phase": "NEUTRAL",
+        "threat_range": 0.0,
+        "time_to_hit": 9.9,
+        "is_heavy": False,
+        "prev_limb_a": None,
+        "prev_limb_b": None,
+    }
+
+
+def _start_move(actor: dict, move_name: str, des_yaw: float, rng) -> None:
+    spec: ActorSpec = actor["spec"]
+    meta = spec.moves[move_name]
+    actor["state"] = move_name
+    actor["timer"] = 0.0
+    actor["dur"] = float(meta["dur"])
+    actor["start_x"], actor["start_z"] = actor["x"], actor["z"]
+    if not meta.get("no_entry_yaw_snap", False):
+        actor["yaw"] = des_yaw
+    actor["hit_done"] = False
+    actor["strafe_dir"] = -actor["strafe_dir"] if rng.random() < 0.5 else actor["strafe_dir"]
+
+
+def step_actor_fsm(
+    actor: dict,
+    target_x: float,
+    target_z: float,
+    dt: float,
+    t: float,
+    terrain_h_fn: Callable[[float, float], float],
+    rng,
+) -> None:
+    """Advances one generic articulated enemy/boss by `dt` seconds."""
+    spec: ActorSpec = actor["spec"]
+    sc = spec.rig.root_scale
+
+    actor["emissive"] = max(0.0, actor["emissive"] - dt * 2.8)
+    dx = target_x - actor["x"]
+    dz = target_z - actor["z"]
+    dist = float(np.hypot(dx, dz)) + 1e-6
+    des_yaw = float(np.arctan2(dx, dz))
+
+    # Hitstop freeze: pause animation timer while hitstop > 0
+    if actor["hitstop"] > 0.0:
+        actor["hitstop"] = max(0.0, actor["hitstop"] - dt)
+        adt = 0.0
+    else:
+        adt = dt
+
+    actor["timer"] += adt
+    actor["atk_cd"] = max(0.0, actor["atk_cd"] - adt)
+
+    if actor["state"] == spec.walk_state:
+        dy = (des_yaw - actor["yaw"] + np.pi) % (2.0 * np.pi) - np.pi
+        actor["yaw"] += float(np.clip(dy, -spec.turn_rate * adt, spec.turn_rate * adt))
+        actor["wph"] += adt * spec.walk_phase_rate
+        fx, fz = dx / dist, dz / dist
+        rx, rz = -fz, fx
+        if dist > spec.preferred_max:
+            spd = spec.walk_speed_far if dist > 3.0 else spec.walk_speed_mid
+            actor["x"] += (fx * spd + rx * 0.30 * actor["strafe_dir"]) * adt
+            actor["z"] += (fz * spd + rz * 0.30 * actor["strafe_dir"]) * adt
+        elif dist < spec.preferred_min:
+            actor["x"] -= fx * 0.85 * adt
+            actor["z"] -= fz * 0.85 * adt
+        else:
+            actor["x"] += rx * spec.strafe_speed * actor["strafe_dir"] * adt
+            actor["z"] += rz * spec.strafe_speed * actor["strafe_dir"] * adt
+        actor["start_x"], actor["start_z"] = actor["x"], actor["z"]
+        actor["u"] = actor["timer"] % 1.0
+
+        if actor["atk_cd"] <= 0.0:
+            nxt = spec.pick_move(actor, dist, rng)
+            if nxt is not None and nxt in spec.moves:
+                _start_move(actor, nxt, des_yaw, rng)
+    else:
+        actor["u"] = float(np.clip(actor["timer"] / max(0.01, actor["dur"]), 0.0, 1.0))
+        meta = spec.moves.get(actor["state"], {})
+        trk_lim = float(meta.get("track_end", 0.0))
+        if actor["u"] < trk_lim:
+            dy = (des_yaw - actor["yaw"] + np.pi) % (2.0 * np.pi) - np.pi
+            trk_spd = float(meta.get("track_speed", 3.8))
+            actor["yaw"] += float(np.clip(dy, -trk_spd * adt, trk_spd * adt))
+
+    pose, py_off, step_d, hit_bone = spec.eval_pose(actor["state"], actor["u"], actor["wph"], t)
+    actor["pose"] = pose
+    actor["py_off"] = py_off
+    actor["hit_bone"] = hit_bone
+    if actor["state"] != spec.walk_state:
+        actor["x"] = actor["start_x"] + float(np.sin(actor["yaw"])) * (step_d * sc)
+        actor["z"] = actor["start_z"] + float(np.cos(actor["yaw"])) * (step_d * sc)
+    actor["y"] = float(terrain_h_fn(actor["x"], actor["z"])) + py_off * spec.rig.height_scale
+
+    # Publish generic 4-field Combat Intent so player AI needs ZERO enemy move names
+    st = actor["state"]
+    u = actor["u"]
+    meta = spec.moves.get(st, {})
+    act_win = meta.get("active")
+    if st == spec.walk_state or meta.get("category") == "gap_close":
+        actor["phase"], actor["threat_range"], actor["time_to_hit"], actor["is_heavy"] = "NEUTRAL", 0.0, 9.9, False
+    elif act_win is None:
+        actor["phase"], actor["threat_range"], actor["time_to_hit"], actor["is_heavy"] = "RECOVER", 0.0, 9.9, False
+    else:
+        a0, a1 = act_win
+        actor["threat_range"] = float(meta.get("threat_range", 2.5)) * sc
+        actor["is_heavy"] = bool(meta.get("is_heavy", True))
+        if u < a0:
+            actor["phase"] = "WINDUP"
+            actor["time_to_hit"] = max(0.0, (a0 - u) * actor["dur"])
+        elif u <= a1:
+            actor["phase"] = "ACTIVE"
+            actor["time_to_hit"] = 0.0
+        else:
+            actor["phase"] = "RECOVER"
+            actor["time_to_hit"] = 9.9
+
+    # Declarative combo / conditional chain handoffs (e.g. HAM_DASH -> HAM_BITE, TURKEY_HOOK -> 2 -> 3)
+    if actor["hitstop"] <= 0.0 and st != spec.walk_state:
+        chained = False
+        for ch in meta.get("chains", ()):
+            if u >= ch["at_u"] and dist < ch["max_dist"]:
+                if ch.get("prob", 1.0) >= 1.0 or rng.random() < ch["prob"]:
+                    nxt_m = ch["next"]
+                    if nxt_m in spec.moves and spec.moves[nxt_m].get("enabled", True):
+                        actor["state"] = nxt_m
+                        actor["timer"] = 0.0
+                        actor["dur"] = float(spec.moves[nxt_m]["dur"])
+                        actor["start_x"], actor["start_z"] = actor["x"], actor["z"]
+                        actor["hit_done"] = False
+                        chained = True
+                        break
+        if not chained and actor["timer"] >= actor["dur"]:
+            was_flinch = (st == spec.flinch_state)
+            end_cd = meta.get("end_cd")
+            actor["state"] = spec.walk_state
+            actor["timer"] = 0.0
+            actor["start_x"], actor["start_z"] = actor["x"], actor["z"]
+            if end_cd is not None:
+                actor["atk_cd"] = float(end_cd)
+            elif was_flinch:
+                actor["atk_cd"] = 0.25
+                actor["poise"] = actor["max_poise"]
+            else:
+                actor["atk_cd"] = float(rng.uniform(0.22, 0.50))
+
+
+def render_and_collide_actor(
+    actor: dict,
+    frame_idx: int,
+    t: float,
+    draw_fn: Callable,
+    shadow_mesh,
+    terrain_h_fn: Callable[[float, float], float],
+    rng,
+    show_player: bool,
+    tj: Optional[dict],
+    player_can_hit: bool,
+    player_is_heavy: bool,
+    player_dmg: int,
+    player_poise_dmg: float,
+    prev_blade_base: Optional[np.ndarray],
+    prev_blade_tip: Optional[np.ndarray],
+    player_vulnerable: bool,
+    player_pos: Tuple[float, float],
+    blood_puffs: list,
+    dust_puffs: list,
+) -> dict:
+    """Evaluates skeleton, draws shadow + actor, runs exact 3D swept capsule combat & dust VFX.
+
+    Returns a dict of combat events for the caller:
+      `{"actor_hit": bool, "player_hit": bool, "player_hit_heavy": bool, "cam_shake": float, "teehee_hitstop": float}`
+    """
+    out = {"actor_hit": False, "player_hit": False, "player_hit_heavy": False, "cam_shake": 0.0, "teehee_hitstop": 0.0}
+    if actor["pose"] is None:
+        return out
+
+    spec: ActorSpec = actor["spec"]
+    sc = spec.rig.root_scale
+
+    # High-frequency hitstop micro-jitter when actor is the victim
+    jx = float(np.sin(frame_idx * 2.4) * 0.035) if (actor["hitstop"] > 0.0 and actor["emissive"] > 0.1) else 0.0
+    jz = float(np.cos(frame_idx * 2.9) * 0.035) if (actor["hitstop"] > 0.0 and actor["emissive"] > 0.1) else 0.0
+
+    draw_fn(
+        shadow_mesh,
+        mat4_translate(actor["x"], terrain_h_fn(actor["x"], actor["z"]) + 0.03, actor["z"])
+        @ mat4_scale(spec.shadow_radius * sc, 1.0, spec.shadow_radius * sc),
+    )
+    aj = eval_skeleton(actor["pose"], spec.rig, actor["x"] + jx, actor["y"], actor["z"] + jz, actor["yaw"], terrain_h_fn=terrain_h_fn)
+
+    # 1. Player weapon 3D swept capsule vs actor body capsule
+    if show_player and tj is not None and player_can_hit:
+        b_base = socket_world_pos(tj, "weapon_r_raw", (0.0, 0.28, 0.0))
+        b_tip  = socket_world_pos(tj, "weapon_r_raw", (0.0, 1.96, 0.0))
+        ap0    = socket_world_pos(aj, "pelvis")
+        ap1    = socket_world_pos(aj, "head")
+        hit_ok, hit_pt = swept_capsule_hit(
+            b_base, b_tip, ap0, ap1,
+            0.14 + spec.body_capsule_radius * sc,
+            prev_blade_base, prev_blade_tip,
+        )
+        if hit_ok:
+            actor["hp"] = max(20, actor["hp"] - player_dmg)
+            actor["poise"] -= player_poise_dmg
+            actor["emissive"] = 0.95
+            actor["hitstop"] = 0.16 if player_is_heavy else 0.10
+            out["actor_hit"] = True
+            out["cam_shake"] = max(out["cam_shake"], 0.24 if player_is_heavy else 0.14)
+            out["teehee_hitstop"] = max(out["teehee_hitstop"], 0.14 if player_is_heavy else 0.09)
+            for _ in range(9 if player_is_heavy else 6):
+                blood_puffs.append({
+                    "pos": hit_pt.copy() + np.array([float(rng.uniform(-0.18, 0.18)), float(rng.uniform(-0.15, 0.15)), float(rng.uniform(-0.18, 0.18))], dtype=np.float32),
+                    "vel": np.array([float(rng.uniform(-2.2, 2.2)), float(rng.uniform(0.8, 2.4)), float(rng.uniform(-2.2, 2.2))], dtype=np.float32),
+                    "age": 0.0, "life": 0.50,
+                })
+            if actor["poise"] <= 0.0:
+                actor["state"] = spec.flinch_state
+                actor["timer"] = 0.0
+                actor["dur"] = float(spec.moves.get(spec.flinch_state, {}).get("dur", 0.58))
+                actor["start_x"], actor["start_z"] = actor["x"], actor["z"]
+                actor["yaw"] = float(np.arctan2(player_pos[0] - actor["x"], player_pos[1] - actor["z"]))
+                actor["poise"] = actor["max_poise"]
+
+    # 2. Actor active limb/weapon 3D swept capsule vs player body capsule
+    h_bone = actor["hit_bone"]
+    if show_player and tj is not None and h_bone is not None and not actor["hit_done"] and actor["hitstop"] <= 0.0:
+        ba, bb, rad = spec.hit_capsules.get(h_bone, ("elbow_r", "hand_r", 0.18))
+        la = socket_world_pos(aj, ba)
+        lb = socket_world_pos(aj, bb)
+        tp0 = socket_world_pos(tj, "pelvis")
+        tp1 = socket_world_pos(tj, "head")
+        hb_ok, hb_pt = swept_capsule_hit(la, lb, tp0, tp1, rad * sc + 0.28, actor["prev_limb_a"], actor["prev_limb_b"])
+        actor["prev_limb_a"], actor["prev_limb_b"] = la.copy(), lb.copy()
+        if hb_ok and player_vulnerable:
+            actor["hit_done"] = True
+            is_hvy = bool(actor["is_heavy"])
+            actor["hitstop"] = 0.14 if is_hvy else 0.09
+            out["player_hit"] = True
+            out["player_hit_heavy"] = is_hvy
+            out["cam_shake"] = max(out["cam_shake"], 0.30 if is_hvy else 0.16)
+            out["teehee_hitstop"] = max(out["teehee_hitstop"], 0.16 if is_hvy else 0.10)
+            for _ in range(9 if is_hvy else 5):
+                blood_puffs.append({
+                    "pos": hb_pt.copy() + np.array([float(rng.uniform(-0.18, 0.18)), float(rng.uniform(-0.15, 0.15)), float(rng.uniform(-0.18, 0.18))], dtype=np.float32),
+                    "vel": np.array([float(rng.uniform(-2.2, 2.2)), float(rng.uniform(0.9, 2.5)), float(rng.uniform(-2.2, 2.2))], dtype=np.float32),
+                    "age": 0.0, "life": 0.48,
+                })
+    else:
+        actor["prev_limb_a"], actor["prev_limb_b"] = None, None
+
+    # 3. Draw actor meshes & declarative ground-impact dust VFX
+    spec.draw_actor(draw_fn, aj, actor["meshes"], actor["pose"], emissive=actor["emissive"], t=t)
+    u = actor["u"]
+    meta = spec.moves.get(actor["state"], {})
+    for ev in meta.get("dust_events", ()):
+        if ev["u0"] < u < ev["u1"]:
+            if ev.get("shake", 0.0) > 0.0:
+                out["cam_shake"] = max(out["cam_shake"], float(ev["shake"]))
+            hp = socket_world_pos(aj, ev["socket"])
+            sp = float(ev.get("spread", 0.18))
+            vx = float(ev.get("vx", 1.6))
+            vy0, vy1 = ev.get("vy", (0.5, 1.3))
+            for _ in range(int(ev.get("count", 2))):
+                dust_puffs.append({
+                    "pos": np.array([hp[0] + float(rng.uniform(-sp, sp)), terrain_h_fn(hp[0], hp[2]) + 0.10, hp[2] + float(rng.uniform(-sp, sp))], dtype=np.float32),
+                    "vel": np.array([float(rng.uniform(-vx, vx)), float(rng.uniform(vy0, vy1)), float(rng.uniform(-vx, vx))], dtype=np.float32),
+                    "age": 0.0, "life": float(ev.get("life", 0.48)),
+                })
+
+    return out
