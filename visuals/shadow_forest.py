@@ -21,6 +21,7 @@ from combat_sfx import mix_combat_sfx
 from rig import (
     ArmPose,
     Pose,
+    SpringChain,
     TEEHEE_RIG,
     draw_limbs,
     eval_skeleton,
@@ -1409,25 +1410,34 @@ def main():
     tex_chain.repeat_y = True
 
     lower_skirt = upload_mesh(make_lathe([
-        (0.22, 0.00), (0.19, 0.22), (0.125, 0.44),
+        (0.185, 0.20), (0.165, 0.32), (0.125, 0.44),
     ], segs=10, color=(1.00, 0.88, 0.95), rx_scale=1.14, rz_scale=0.88, uv_u_repeat=3.0))
     upper_torso = upload_mesh(make_lathe([
         (0.125, 0.43), (0.23, 0.66), (0.185, 0.79), (0.09, 0.84),
     ], segs=10, color=(1.00, 0.90, 0.96), rx_scale=1.18, rz_scale=0.88, uv_u_repeat=2.0))
     dark_belt = upload_mesh(make_lathe([(0.145, 0.40), (0.145, 0.48)], segs=10, color=(0.76, 0.44, 0.64), rx_scale=1.16, rz_scale=0.92))
     gold_buckle = upload_mesh(make_box(0.095, 0.07, 0.055, (1.00, 0.76, 0.90)))
-    # Luminous Pastel-Sakura Gothic Knight Armor pieces (spiked collar, layered pauldrons, V-breastplate, flared hip tassets!)
+    # Luminous Pastel-Sakura Gothic Knight Armor pieces (spiked collar, layered pauldrons, V-breastplate, curved swaying tassets & faulds!)
     bk_collar_wing = upload_mesh(make_lathe([(0.072, 0.0), (0.048, 0.16), (0.01, 0.30)], segs=4, color=(0.94, 0.68, 0.84)))
     bk_pauldron_top = upload_mesh(make_lathe([(0.14, -0.05), (0.13, 0.05), (0.075, 0.11), (0.01, 0.13)], segs=6, color=(0.98, 0.76, 0.90)))
     bk_pauldron_mid = upload_mesh(make_lathe([(0.12, -0.11), (0.11, -0.02)], segs=6, color=(1.00, 0.64, 0.84)))
-    bk_tasset = upload_mesh(make_box(0.12, 0.34, 0.18, (0.94, 0.70, 0.85)))
+    bk_tasset = upload_mesh(make_lathe([
+        (0.088, 0.00), (0.102, -0.11), (0.094, -0.24), (0.064, -0.34), (0.016, -0.39),
+    ], segs=8, color=(0.94, 0.70, 0.85), rx_scale=0.45, rz_scale=1.22, uv_u_repeat=1.5))
+    bk_fauld = upload_mesh(make_lathe([
+        (0.095, 0.00), (0.108, -0.12), (0.098, -0.26), (0.068, -0.37), (0.016, -0.43),
+    ], segs=8, color=(0.98, 0.84, 0.92), rx_scale=1.15, rz_scale=0.32, uv_u_repeat=1.5))
     bk_chevron = upload_mesh(make_lathe([(0.12, 0.0), (0.065, -0.16), (0.01, -0.25)], segs=4, color=(1.00, 0.66, 0.86)))
     lantern_frame = upload_mesh(make_box(0.09, 0.15, 0.09, (0.64, 0.40, 0.56)))
     lantern_core = upload_mesh(make_octa_puff(0.050, (1.0, 0.84, 0.48)))
     chest_strap = upload_mesh(make_box(0.07, 0.48, 0.30, (0.72, 0.42, 0.60)))
 
     skin_head = upload_mesh(make_octa_puff(0.155, (0.98, 0.84, 0.78)))
-    hair_back = upload_mesh(make_box(0.25, 0.23, 0.12, (0.24, 0.16, 0.20)))
+    # Sculpted tapered hair lock segments driven by SpringChain secondary motion (replaces flat hair_back brick!)
+    hair_seg_top = upload_mesh(make_lathe([(0.052, 0.0), (0.056, -0.06), (0.048, -0.12)], segs=7, color=(0.24, 0.15, 0.21), rx_scale=1.35, rz_scale=0.70))
+    hair_seg_mid = upload_mesh(make_lathe([(0.048, 0.0), (0.044, -0.06), (0.036, -0.12)], segs=7, color=(0.22, 0.14, 0.20), rx_scale=1.30, rz_scale=0.68))
+    hair_seg_tip = upload_mesh(make_lathe([(0.036, 0.0), (0.024, -0.065), (0.005, -0.12)], segs=7, color=(0.19, 0.12, 0.18), rx_scale=1.20, rz_scale=0.65))
+    hair_segs_all = (hair_seg_top, hair_seg_mid, hair_seg_tip)
     link_cap = upload_mesh(make_lathe([
         (0.26, -0.025), (0.195, 0.025), (0.185, 0.13), (0.145, 0.205), (0.01, 0.24)
     ], segs=10, color=(1.0, 0.96, 0.98), uv_u_repeat=4.0))
@@ -1681,6 +1691,10 @@ def main():
     ai_grab_pos = None
     parry_flash_timer = 0.0
     guard_recoil = 0.0
+    hair_chains = [
+        SpringChain(num_nodes=4, seg_len=0.11, gravity=-12.5, drag=0.83, constraint_iters=4)
+        for _ in range(3)
+    ]
     spark_puffs = []
     shockwaves = []
     afterimages = []
@@ -5615,11 +5629,25 @@ def main():
                 sh_z = sh_l_z if s_col < 0 else sh_r_z
                 draw(bk_pauldron_top, u_torso_mat @ mat4_translate(s_col * 0.24, 0.74 + sh_y, sh_z) @ mat4_rot_y(-s_col * sh_z * 2.4) @ mat4_rot_z(-s_col * (0.42 - sh_y * 2.5)), tex=tex_armor, emissive=0.08 + body_em)
                 draw(bk_pauldron_mid, u_torso_mat @ mat4_translate(s_col * 0.26, 0.71 + sh_y, sh_z) @ mat4_rot_y(-s_col * sh_z * 2.4) @ mat4_rot_z(-s_col * (0.48 - sh_y * 2.5)), emissive=0.10 + body_em)
-                # Flared Black Knight Side Hip Tassets flanking her chainmail skirt!
-                draw(bk_tasset, p_root @ mat4_translate(s_col * 0.18, 0.26, 0.0) @ mat4_rot_z(s_col * 0.28), tex=tex_armor, emissive=0.06 + body_em)
+                # Curved Gothic Side Hip Tassets dynamically flaring with leg strides & lunges!
+                _leg_sw = (leg_l_ang if s_col < 0 else leg_r_ang) if foot_lunge else (np.sin(walk_phase) * 0.42 * (-s_col) if walk_phase > 0 else 0.0)
+                _tas_flare = 0.24 + abs(_leg_sw) * 0.34
+                _tas_pitch = float(np.clip(_leg_sw * 0.45, -0.45, 0.45))
+                draw(bk_tasset, p_root @ mat4_translate(s_col * 0.165, 0.41, 0.0) @ mat4_rot_x(_tas_pitch) @ mat4_rot_z(s_col * _tas_flare), tex=tex_armor, emissive=0.06 + body_em)
+            # Split Front & Back Gothic Faulds swinging cleanly with stride/lunge (zero thigh clipping!)
+            _stride_amp = max(abs(leg_l_ang), abs(leg_r_ang)) if foot_lunge else (abs(np.sin(walk_phase)) * 0.40 if walk_phase > 0 else 0.0)
+            draw(bk_fauld, p_root @ mat4_translate(0.0, 0.41, 0.135) @ mat4_rot_x(-0.14 - _stride_amp * 0.45), tex=tex_chain, emissive=0.04 + body_em)
+            draw(bk_fauld, p_root @ mat4_translate(0.0, 0.41, -0.135) @ mat4_rot_x(0.16 + _stride_amp * 0.42), tex=tex_chain, emissive=0.04 + body_em)
 
             draw(skin_head, h_root, emissive=body_em)
-            draw(hair_back, h_root @ mat4_translate(0, 0.015, -0.11), emissive=body_em)
+            # Flowing 3-lock SpringChain hair trailing behind her cherry cap!
+            _hb_dir = -(h_root[:3, 2])
+            _hb_wind = _hb_dir * 3.8 + np.array([0.0, -0.6, 0.0], dtype=np.float32)
+            for _hci, _hx in enumerate((-0.075, 0.0, 0.075)):
+                _h_anch = (h_root @ np.array([_hx, 0.035, -0.115, 1.0], dtype=np.float32))[:3]
+                hair_chains[_hci].step(_h_anch, max(1e-4, dt_p), terrain_h_fn=terrain_h, wind_vec=_hb_wind)
+                for _si, _sm in enumerate(hair_chains[_hci].segment_matrices(0.12)):
+                    draw(hair_segs_all[min(_si, 2)], _sm, emissive=body_em)
             draw(link_cap, h_root @ mat4_translate(0, 0.065, -0.01) @ mat4_rot_x(-0.10), tex_hat, emissive=body_em)
             draw(hat_stem, h_root @ mat4_translate(-0.032, 0.195, -0.20) @ mat4_rot_z(0.28), emissive=body_em)
             draw(hat_stem, h_root @ mat4_translate(0.032, 0.195, -0.20) @ mat4_rot_z(-0.28), emissive=body_em)

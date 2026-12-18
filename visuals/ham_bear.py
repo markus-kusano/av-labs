@@ -248,22 +248,32 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
     upper_arm = upload_mesh(make_lathe([
         (0.096, 0.0), (0.108, -0.15), (0.080, -0.34)
     ], segs=7, color=fur_light))
-    elbow = upload_mesh(make_octa_puff(0.075, fur_mid))
+    elbow = upload_mesh(make_lathe([
+        (0.015, 0.072), (0.072, 0.025), (0.072, -0.025), (0.015, -0.072)
+    ], segs=8, color=fur_mid))
     forearm = upload_mesh(make_lathe([
         (0.090, 0.0), (0.106, -0.16), (0.082, -0.33)
-    ], segs=7, color=fur_mid))
-    fist = upload_mesh(make_octa_puff(0.128, fur_dark))
-    fist_pad = upload_mesh(make_octa_puff(0.074, pink_soft))
+    ], segs=8, color=fur_mid))
+    fist = upload_mesh(make_lathe([
+        (0.022, 0.115), (0.112, 0.055), (0.125, -0.020), (0.098, -0.095), (0.020, -0.122)
+    ], segs=8, color=fur_dark, rx_scale=1.06, rz_scale=1.12))
+    fist_pad = upload_mesh(make_lathe([
+        (0.015, 0.062), (0.068, 0.020), (0.068, -0.020), (0.015, -0.062)
+    ], segs=8, color=pink_soft, rx_scale=1.08, rz_scale=0.82))
 
-    # Leaner springy athletic legs + chunky bear feet
+    # Leaner springy athletic legs + sculpted rounded bear paws (no blocky bricks!)
     thigh = upload_mesh(make_lathe([
         (0.102, 0.0), (0.095, -0.16), (0.074, -0.35)
-    ], segs=7, color=fur_mid))
-    knee = upload_mesh(make_octa_puff(0.074, fur_light))
+    ], segs=8, color=fur_mid))
+    knee = upload_mesh(make_lathe([
+        (0.015, 0.070), (0.072, 0.025), (0.072, -0.025), (0.015, -0.070)
+    ], segs=8, color=fur_light))
     shin = upload_mesh(make_lathe([
         (0.082, 0.0), (0.086, -0.22), (0.076, -0.36)
-    ], segs=7, color=fur_dark))
-    foot_paw = upload_mesh(make_box(0.16, 0.09, 0.25, fur_dark))
+    ], segs=8, color=fur_dark))
+    foot_paw = upload_mesh(make_lathe([
+        (0.064, -0.08), (0.094, 0.02), (0.106, 0.13), (0.086, 0.21), (0.024, 0.25)
+    ], segs=8, color=fur_dark, rx_scale=1.12, rz_scale=0.55))
 
     # Wind Waker ReDead-tapered spindly-base bear head with MAULED / EATEN-OFF BLOODY SNOUT HOLE!
     head_cranium = upload_mesh(make_lathe([
@@ -2419,7 +2429,7 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
     draw_limbs(draw_fn, joints, meshes, emissive=emissive)
     draw_fn(meshes["fist_pad"], joints["hand_r"] @ mat4_translate(0.0, -0.02, 0.06), emissive=emissive)
     for k in ("r", "l"):
-        draw_fn(meshes["foot_paw"], joints[f"foot_{k}"] @ mat4_translate(0.0, 0.03, 0.07), emissive=emissive)
+        draw_fn(meshes["foot_paw"], joints[f"foot_{k}"] @ mat4_translate(0.0, 0.035, 0.02) @ mat4_rot_x(float(np.pi * 0.5)), emissive=emissive)
 
     # 5b. RAW UNCOOKED TURKEY MAUL slid right over Ham-Bear's LEFT fist (joints["hand_l"])!
     # Flipped 180 deg around Y so drumsticks stick out BEHIND him when his arm hangs at his side, and scaled slightly smaller (0.80x).
