@@ -1270,9 +1270,9 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.18,  0.08,  1.2),
             (0.32,  0.86,  3.5),  # Keeps trailing chest & head cleanly ~0.8m above dirt during launch!
             (0.44,  0.96,  0.0),  # Horizontal elastic suspension at max stretch!
-            (0.56,  0.34, -3.5),  # Zips forward at waist height during rubber-band yank!
-            (0.64, -0.06, -0.6),  # Squashes down onto pelvis while chomping & mauling forward!
-            (0.76,  0.08,  0.0),  # Rebound pop
+            (0.56,  0.42, -2.2),  # Zips forward at chest height during rubber-band yank!
+            (0.64,  0.22, -0.4),  # Stays cleanly elevated & parallel while chomping & mauling forward!
+            (0.76,  0.14, -0.4),  # Rebound pop
             (0.88,  0.00,  0.0),
             (1.00,  0.00,  0.0),
         ])
@@ -1307,8 +1307,8 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.18, -0.32,       -3.0),  # Falls back & coils
             (0.34, -0.58,       -0.4),  # Pelvis tilted back so kicking leg spears forward!
             (0.46, -0.45,        2.2),
-            (0.58,  0.22,        3.0),  # Upright braced stance to catch upper torso
-            (0.66,  0.54,        0.0),  # Absorbs torso slam!
+            (0.58,  0.14,        2.2),  # Upright braced stance to catch upper torso
+            (0.66,  0.26,        0.0),  # Keeps torso parallel instead of nosediving into dirt!
             (0.82, ARCH_PELVIS,  0.0),
             (1.00, ARCH_PELVIS,  0.0),
         ])
@@ -1316,14 +1316,14 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.00, ARCH_LEAN,  0.0),
             (0.18, -1.55,     -1.5),   # Falling back
             (0.44, -0.82,      2.5),   # Dragged taut horizontally behind pelvis!
-            (0.56,  0.72,      9.0),   # FLIES HEAD-FIRST FORWARD during rubber-band yank!
-            (0.64,  1.22,      1.5),   # FEROCIOUS FORWARD POUNCE driving head & arms out in front!
-            (0.73,  0.96,     -7.0),   # Chomping & raking at peak reach
+            (0.56,  0.48,      6.5),   # FLIES HEAD-FIRST FORWARD parallel to ground!
+            (0.64,  0.74,      0.8),   # FEROCIOUS PARALLEL FORWARD POUNCE at chest/face height!
+            (0.73,  0.58,     -6.0),   # Chomping & raking at peak reach
             (0.83, -1.68,     -3.0),   # Whiplash bounce backward into deep arch!
             (0.92, ARCH_LEAN,  0.0),
             (1.00, ARCH_LEAN,  0.0),
         ])
-        # FEROCIOUS DOUBLE-ARM FLYOVER POUNCE + FORWARD CLAW & TURKEY-MAUL RAKE!
+        # FEROCIOUS DOUBLE-ARM FLYOVER POUNCE + FORWARD CLAW & TURKEY-MAUL RAKE (parallel at chest height!)
         _arm_thrust = heval(u, [(0.00, 0.0, 0.0), (0.52, 0.0, 0.0), (0.63, 0.12, 0.0), (0.72, 0.10, 0.0), (0.84, 0.0, 0.0), (1.00, 0.0, 0.0)])
         arm_r = ArmPose(
             mode="fk",
@@ -1331,15 +1331,15 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
                 (0.00, ARCH_SWING,  0.0),
                 (0.18,  2.85,       2.0),   # Plants back on dirt during fall
                 (0.44,  2.70,      -1.0),   # Anchored back as pelvis rockets away
-                (0.54,  2.85,      -3.0),   # Winds wide overhead mid-flyover!
-                (0.63, -1.48,     -14.0),   # VIOLENT FORWARD CLAW LUNGE past pelvis!
-                (0.72, -1.15,       4.0),   # Raking claw swipe through target!
+                (0.54,  2.75,      -3.0),   # Winds wide overhead mid-flyover!
+                (0.63, -0.92,     -12.0),   # VIOLENT FORWARD CLAW LUNGE straight ahead!
+                (0.72, -0.78,       3.5),   # Raking claw swipe through target!
                 (0.86, ARCH_SWING,  0.0),
                 (1.00, ARCH_SWING,  0.0),
             ]),
             yaw=heval(u, [(0.00, 0.12, 0.0), (0.54, -0.55, 0.0), (0.63, 0.45, 4.0), (0.72, 0.82, 0.0), (0.86, 0.12, 0.0), (1.00, 0.12, 0.0)]),
             roll=heval(u, [(0.00, 0.52, 0.0), (0.54, 1.15, 0.0), (0.63, 0.25, 0.0), (0.72, -0.15, 0.0), (0.86, 0.52, 0.0), (1.00, 0.52, 0.0)]),
-            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.18, 0.65, 0.0), (0.54, 0.55, 0.0), (0.63, 0.14, 0.0), (0.72, 0.85, 0.0), (0.86, ARCH_ELB, 0.0), (1.00, ARCH_ELB, 0.0)]),
+            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.18, 0.65, 0.0), (0.54, 0.55, 0.0), (0.63, 0.16, 0.0), (0.72, 0.82, 0.0), (0.86, ARCH_ELB, 0.0), (1.00, ARCH_ELB, 0.0)]),
             thrust_z=_arm_thrust,
         )
         arm_l = ArmPose(
@@ -1348,15 +1348,15 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
                 (0.00, ARCH_SWING,  0.0),
                 (0.18,  2.15,       0.0),
                 (0.44,  2.55,       0.0),   # Heavy turkey dragging behind during stretch
-                (0.54,  2.95,      -3.0),   # Hoists raw turkey maul wide overhead mid-flight!
-                (0.64, -1.58,     -14.0),   # FEROCIOUS FORWARD TURKEY-MAUL SLAM past pelvis!
-                (0.73, -1.18,       4.0),   # Crushing inward maul rake!
+                (0.54,  2.85,      -3.0),   # Hoists raw turkey maul wide overhead mid-flight!
+                (0.64, -1.00,     -12.0),   # FEROCIOUS FORWARD TURKEY-MAUL SLAM straight ahead!
+                (0.73, -0.80,       3.5),   # Crushing inward maul rake!
                 (0.88, ARCH_SWING,  0.0),
                 (1.00, ARCH_SWING,  0.0),
             ]),
             yaw=heval(u, [(0.00, -0.12, 0.0), (0.54, 0.55, 0.0), (0.64, -0.45, -4.0), (0.73, -0.82, 0.0), (0.88, -0.12, 0.0), (1.00, -0.12, 0.0)]),
             roll=heval(u, [(0.00, -0.52, 0.0), (0.54, -1.20, 0.0), (0.64, -0.22, 0.0), (0.73, 0.18, 0.0), (0.88, -0.52, 0.0), (1.00, -0.52, 0.0)]),
-            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.54, 0.50, 0.0), (0.64, 0.12, 0.0), (0.73, 0.80, 0.0), (0.88, ARCH_ELB, 0.0), (1.00, ARCH_ELB, 0.0)]),
+            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.54, 0.50, 0.0), (0.64, 0.14, 0.0), (0.73, 0.78, 0.0), (0.88, ARCH_ELB, 0.0), (1.00, ARCH_ELB, 0.0)]),
             thrust_z=_arm_thrust,
         )
         # Flying horizontal/upward catapult kick (foot_l spears straight forward, leg_r tucks tight!)
