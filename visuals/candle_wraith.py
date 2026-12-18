@@ -182,12 +182,14 @@ CANDLE_SACK_MOVES = {
         ),
     },
     "STILT_TOPPLE": {
-        "enabled": True, "dur": 1.95, "demo_dur": 2.35, "track_end": 0.48, "track_speed": 4.6,
-        "active": (0.60, 0.78), "threat_range": 3.85, "is_heavy": True, "dmg": 25,
+        "enabled": True, "dur": 2.05, "demo_dur": 2.45, "track_end": 0.44, "track_speed": 5.0,
+        "active": (0.48, 0.82), "threat_range": 4.05, "is_heavy": True, "dmg": 26,
         "hyper_armor": True, "launcher": True,
-        "category": "surreal_stilt",
+        "category": "surreal_rocket",
         "dust_events": (
-            {"u0": 0.62, "u1": 0.74, "socket": "hand_l", "count": 6, "spread": 0.38, "vx": 3.1, "vy": (0.9, 2.3), "life": 0.60, "shake": 0.32},
+            {"u0": 0.16, "u1": 0.24, "socket": "pelvis", "count": 5, "spread": 0.36, "vx": 2.6, "vy": (0.6, 1.8), "life": 0.48, "shake": 0.18},
+            {"u0": 0.52, "u1": 0.60, "socket": "pelvis", "count": 7, "spread": 0.44, "vx": 3.4, "vy": (1.0, 2.5), "life": 0.62, "shake": 0.34},
+            {"u0": 0.74, "u1": 0.82, "socket": "pelvis", "count": 8, "spread": 0.50, "vx": 3.8, "vy": (1.1, 2.8), "life": 0.68, "shake": 0.40},
         ),
     },
     "SACK_SLAM": {
@@ -727,26 +729,41 @@ def eval_candle_sack_pose(state: str, u: float, wph: float, t: float) -> tuple:
         return pose, py_off, step_d, hit_bone
 
     if state == "STILT_TOPPLE":
-        # Surreal Stilt-Balance Topple: plants stick into dirt -> perches whole body atop it -> topples into crushing sack slam!
+        # Surreal Sakurai Rocket Tenderizer: crouches -> blasts vertically like a rocket -> hangs at apex -> slams down 2x via elastic bounce using his pewter base as a meat tenderizer!
         pose.foot_lunge = True
-        wob = float(np.sin(t * 28.0)) * 0.06 if 0.26 <= u <= 0.52 else 0.0
-        step_d = heval(u, [(0.00, 0.00, 0.0), (0.24, 0.15, 0.0), (0.50, 0.25, 0.0), (0.68, 1.65, 3.6), (0.82, 1.76, 0.0), (1.00, 1.48, 0.0)])
-        # Whole Slenderman body rises high atop the vertical stick (0.26->0.50), then plunges down!
-        py_off = heval(u, [(0.00, 0.56, 0.0), (0.20, 0.48, 0.0), (0.32, 1.42, 0.0), (0.50, 1.45, 0.0), (0.66, 0.42, 0.0), (0.82, 0.46, 0.0), (1.00, 0.56, 0.0)])
-        pose.torso_lean = heval(u, [(0.00, 0.07, 0.0), (0.32, -0.06, 0.0), (0.50, 0.18, 0.0), (0.68, 0.78, 0.0), (0.82, 0.62, 0.0), (1.00, 0.07, 0.0)])
-        pose.rag_roll = wob
-        pose.torso_twist = heval(u, [(0.00, -0.10, 0.0), (0.48, 0.38, 0.0), (0.68, -0.42, 0.0), (1.00, -0.10, 0.0)])
-        pose.head_yaw = -pose.torso_twist * 0.72
-        pose.leg_l_ang, pose.leg_r_ang = (-0.10, 0.10) if 0.26 <= u <= 0.54 else (-0.36, 0.38)
-        pose.knee_l_ang, pose.knee_r_ang = (0.12, 0.12) if 0.26 <= u <= 0.54 else (0.46, 0.36)
-        # Right hand plants stick straight down beneath him; left hand hoists present sack sky-high for the topple crash!
-        sw_r = heval(u, [(0.00, 0.62, 0.0), (0.24, 0.35, 0.0), (0.50, 0.32, 0.0), (0.68, 0.72, 0.0), (1.00, 0.62, 0.0)])
-        sw_l = heval(u, [(0.00, 0.82, 0.0), (0.32, -2.25, 0.0), (0.52, -2.28, 0.0), (0.66, 0.14, 0.0), (0.82, 0.18, 0.0), (1.00, 0.82, 0.0)])
-        el_l = heval(u, [(0.00, 0.12, 0.0), (0.48, 0.75, 0.0), (0.66, 0.05, 0.0), (1.00, 0.12, 0.0)])
-        pose.arm_r = ArmPose(mode="fk", swing=sw_r, yaw=-0.10, roll=0.06, elbow=0.18)
-        pose.arm_l = ArmPose(mode="fk", swing=sw_l, yaw=0.12, roll=-0.10, elbow=el_l)
-        if 0.60 <= u <= 0.78:
-            hit_bone = "sack"
+        step_d = heval(u, [
+            (0.00, 0.00, 0.0), (0.16, 0.00, 0.0), (0.38, 0.75, 2.0),
+            (0.54, 1.35, 2.4), (0.66, 1.75, 2.0), (0.76, 2.05, 0.0), (1.00, 1.85, 0.0),
+        ])
+        # Dramatic Sakurai acceleration: squash (0.16) -> explosive vertical rocket (0.34) -> apex hang (0.44) -> SLAM #1 (0.54) -> bounce (0.66) -> SLAM #2 (0.76)!
+        py_off = heval(u, [
+            (0.00, 0.56, 0.0),
+            (0.16, 0.38, 0.0),
+            (0.32, 2.35, 8.0),
+            (0.42, 2.45, 0.0),
+            (0.54, 0.38, -18.0),
+            (0.58, 0.44, 4.0),
+            (0.66, 1.32, 0.0),
+            (0.76, 0.36, -15.0),
+            (0.84, 0.42, 0.0),
+            (1.00, 0.56, 0.0),
+        ])
+        # Ramrod-straight pewter missile posture on launch & slams; slight impact crunch on landings!
+        pose.torso_lean = heval(u, [
+            (0.00, 0.07, 0.0), (0.16, 0.24, 0.0), (0.30, -0.04, 0.0), (0.46, 0.04, 0.0),
+            (0.54, 0.16, 0.0), (0.66, -0.02, 0.0), (0.76, 0.20, 0.0), (1.00, 0.07, 0.0),
+        ])
+        pose.torso_twist = 0.0
+        pose.head_yaw = 0.0
+        pose.leg_l_ang, pose.leg_r_ang = (0.0, 0.0) if 0.18 <= u <= 0.80 else (-0.18, 0.18)
+        pose.knee_l_ang, pose.knee_r_ang = (0.42, 0.42) if (u < 0.18 or (0.52 <= u <= 0.58) or (0.74 <= u <= 0.84)) else (0.06, 0.06)
+        # Arms pinned cleanly at sides like rocket fins while keeping stick balanced straight up on his right palm!
+        sw_r = heval(u, [(0.00, 0.62, 0.0), (0.16, 0.82, 0.0), (0.34, 0.92, 0.0), (0.78, 0.88, 0.0), (1.00, 0.62, 0.0)])
+        sw_l = heval(u, [(0.00, 0.82, 0.0), (0.16, 0.94, 0.0), (0.34, 0.98, 0.0), (0.78, 0.92, 0.0), (1.00, 0.82, 0.0)])
+        pose.arm_r = ArmPose(mode="fk", swing=sw_r, yaw=-0.06, roll=0.06, elbow=0.14)
+        pose.arm_l = ArmPose(mode="fk", swing=sw_l, yaw=0.08, roll=-0.06, elbow=0.10)
+        if (0.48 <= u <= 0.60) or (0.70 <= u <= 0.82):
+            hit_bone = "base"
         return pose, py_off, step_d, hit_bone
 
     if state == "SACK_SLAM":
@@ -1249,43 +1266,108 @@ def draw_candle_sack(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: 
         _ctr_off = heval(u_st, [(0.00, 0.0, 0.0), (0.24, -0.52, 0.0), (0.76, -0.52, 0.0), (1.00, 0.0, 0.0)])
         st_m = st_base @ mat4_rot_y(_spin_y) @ mat4_rot_x(_p_ang) @ mat4_translate(0.0, _ctr_off, 0.0) @ mat4_scale(_stick_pop, 1.0, _stick_pop)
     elif st == "STILT_TOPPLE":
-        # Stilt-Balance Topple: jams stick straight DOWN into the ground beneath him while he perches atop it!
-        if 0.16 <= u_st <= 0.60:
-            _p_ang = heval(u_st, [(0.16, 0.0, 0.0), (0.26, float(np.pi), 0.0), (0.52, float(np.pi), 0.0), (0.60, 0.85, 0.0)])
-            st_m = st_base @ mat4_rot_x(_p_ang)
-        else:
-            _p_ang = heval(u_st, [(0.60, 0.85, 0.0), (0.74, 0.35, 0.0), (1.00, 0.0, 0.0)]) if u_st > 0.60 else 0.0
-            st_m = st_base @ mat4_rot_x(_p_ang)
+        # Keeps stick balanced straight UP on his cupped palm during the Rocket Tenderizer launch & 2x smash!
+        st_m = st_base
     else:
         # Surreal vertical balance straight UP from his cupped open bottom palm!
         st_m = st_base
     draw_fn(meshes["stick_knob"], st_m, emissive=emissive + 0.06)
     draw_fn(meshes["palm_stick"], st_m, emissive=emissive + (0.32 if _stick_pop > 1.0 else 0.04))
 
+    # Mewtwo-style pastel-purple psychic VFX for stick moves (consistent with Flail twin!)
+    fwd_s = p_root[:3, 2]
+    right_s = p_root[:3, 0]
+    up_s = np.array([0.0, 1.0, 0.0], dtype=np.float32)
+    if st == "PALM_FLICK" and 0.22 <= u_st <= 0.54:
+        pf_u = (u_st - 0.22) / 0.32
+        _draw_psychic_ring(draw_fn, meshes, _h_pos + fwd_s * 0.25, 0.14 + pf_u * 0.42, emissive=1.45, alpha=0.72 * (1.0 - pf_u), rot_x=float(np.pi * 0.5))
+        tip_s = (st_m @ np.array([0.0, 1.72, 0.0, 1.0], dtype=np.float32))[:3]
+        for psi in range(3):
+            sp_p = tip_s + fwd_s * (psi * 0.18 * pf_u) + right_s * (float(np.sin(t * 32.0 + psi * 2.1)) * 0.16)
+            draw_fn(meshes["psychic_spark"], mat4_translate(float(sp_p[0]), max(0.12, float(sp_p[1])), float(sp_p[2])) @ mat4_rot_y(t * 20.0 + psi), emissive=1.55, alpha=0.82 * (1.0 - pf_u * 0.6))
+    elif st == "WAITER_SPIN" and 0.24 <= u_st <= 0.78:
+        # Spinning pastel-purple psychic halo + orbiting purple sparks around the helicopter stick!
+        _draw_psychic_ring(draw_fn, meshes, _h_pos + up_s * 0.04, 0.92, emissive=1.45, alpha=0.55)
+        for wsi in range(4):
+            wa = t * 24.0 + (wsi / 4.0) * 2.0 * np.pi
+            wp = _h_pos + fwd_s * (float(np.cos(wa)) * 1.08) + right_s * (float(np.sin(wa)) * 1.08)
+            draw_fn(meshes["psychic_spark"], mat4_translate(float(wp[0]), max(0.15, float(wp[1])), float(wp[2])) @ mat4_rot_y(t * 18.0 + wsi), emissive=1.55, alpha=0.80)
+    elif st == "STILT_TOPPLE":
+        # Rocket Tenderizer purple ignition rings, vertical rocket exhaust, and 2x meat-tenderizer ground shockwaves!
+        base_pt = (p_root @ np.array([0.0, -0.84, 0.0, 1.0], dtype=np.float32))[:3]
+        gnd_pt = np.array([float(base_pt[0]), 0.10, float(base_pt[2])], dtype=np.float32)
+        if 0.14 <= u_st <= 0.40:
+            # Rocket launch exhaust: expanding ground blast ring + rising purple speed rings & smoke plume beneath his base!
+            lu = (u_st - 0.14) / 0.26
+            _draw_psychic_ring(draw_fn, meshes, gnd_pt, 0.25 + lu * 1.35, emissive=1.55, alpha=0.82 * (1.0 - lu))
+            for rri in range(3):
+                rr_p = base_pt - up_s * (0.18 + rri * 0.45)
+                if rr_p[1] > 0.08:
+                    _draw_psychic_ring(draw_fn, meshes, rr_p, 0.34 + rri * 0.12, emissive=1.50, alpha=0.68 - rri * 0.18)
+                    draw_fn(meshes["psychic_smoke"], mat4_translate(float(rr_p[0]), float(rr_p[1]), float(rr_p[2])) @ mat4_scale(1.1 + rri * 0.25, 1.1, 1.1 + rri * 0.25), emissive=0.55, alpha=0.48 - rri * 0.12)
+        if (0.44 <= u_st <= 0.56) or (0.68 <= u_st <= 0.78):
+            # Downward meteor drop trail: purple speed rings & sparks streaming UP off his plummeting pewter base!
+            for dri in range(2):
+                dr_p = base_pt + up_s * (0.45 + dri * 0.65)
+                _draw_psychic_ring(draw_fn, meshes, dr_p, 0.46 + dri * 0.14, emissive=1.50, alpha=0.60 - dri * 0.20)
+                sp_d = dr_p + right_s * (float(np.sin(t * 30.0 + dri * 2.4)) * 0.36)
+                draw_fn(meshes["psychic_spark"], mat4_translate(float(sp_d[0]), float(sp_d[1]), float(sp_d[2])) @ mat4_rot_y(t * 22.0), emissive=1.60, alpha=0.80)
+        if 0.52 <= u_st <= 0.72:
+            # SLAM #1 meat-tenderizer shockwave ring + upward spark burst!
+            s1u = (u_st - 0.52) / 0.20
+            _draw_psychic_ring(draw_fn, meshes, gnd_pt, 0.28 + s1u * 1.75, emissive=1.60, alpha=0.85 * (1.0 - s1u))
+            for s1i in range(4):
+                sa = (s1i / 4.0) * 2.0 * np.pi + 0.4
+                sp1 = gnd_pt + np.array([float(np.cos(sa)) * (0.35 + s1u * 1.15), 0.15 + s1u * 0.85 - s1u * s1u * 0.55, float(np.sin(sa)) * (0.35 + s1u * 1.15)], dtype=np.float32)
+                draw_fn(meshes["psychic_spark"], mat4_translate(float(sp1[0]), max(0.10, float(sp1[1])), float(sp1[2])) @ mat4_rot_y(t * 24.0 + s1i), emissive=1.65, alpha=0.88 * (1.0 - s1u))
+        if 0.74 <= u_st <= 0.96:
+            # SLAM #2 double-ring crushing meat-tenderizer shockwave!
+            s2u = (u_st - 0.74) / 0.22
+            _draw_psychic_ring(draw_fn, meshes, gnd_pt, 0.30 + s2u * 2.15, emissive=1.65, alpha=0.90 * (1.0 - s2u))
+            _draw_psychic_ring(draw_fn, meshes, gnd_pt + up_s * 0.14, 0.18 + s2u * 1.35, emissive=1.50, alpha=0.72 * (1.0 - s2u))
+            for s2i in range(5):
+                sa = (s2i / 5.0) * 2.0 * np.pi + 0.8
+                sp2 = gnd_pt + np.array([float(np.cos(sa)) * (0.40 + s2u * 1.45), 0.18 + s2u * 1.05 - s2u * s2u * 0.65, float(np.sin(sa)) * (0.40 + s2u * 1.45)], dtype=np.float32)
+                draw_fn(meshes["psychic_spark"], mat4_translate(float(sp2[0]), max(0.10, float(sp2[1])), float(sp2[2])) @ mat4_rot_y(t * 26.0 + s2i), emissive=1.70, alpha=0.90 * (1.0 - s2u))
+
     # 2. SLOW HAND: Heavy bulging sack of presents with creepy pewter teddy bear peeking out!
     hl = joints["hand_l"]
-    _bag_pop = 1.28 if (st in ("SACK_SLAM", "SACK_SWEEP", "STILT_TOPPLE") and 0.44 <= u_st <= 0.78) else 1.0
+    _bag_pop = 1.28 if (st in ("SACK_SLAM", "SACK_SWEEP") and 0.44 <= u_st <= 0.68) else 1.0
     bag_m = hl @ mat4_translate(0.0, -0.02, 0.04) @ mat4_scale(_bag_pop, _bag_pop, _bag_pop)
     draw_fn(meshes["present_sack"], bag_m, emissive=emissive + (0.18 if _bag_pop > 1.0 else 0.0))
     draw_fn(meshes["gift_box"], bag_m @ mat4_translate(-0.12, -0.22, 0.14) @ mat4_rot_z(0.28), emissive=emissive + 0.05)
+
+    # Mewtwo purple psychic VFX for SACK_SLAM & SACK_SWEEP!
+    bag_tip = (bag_m @ np.array([0.0, -0.45, 0.08, 1.0], dtype=np.float32))[:3]
+    if st == "SACK_SLAM" and 0.50 <= u_st <= 0.76:
+        bsu = (u_st - 0.50) / 0.26
+        _draw_psychic_ring(draw_fn, meshes, np.array([float(bag_tip[0]), 0.10, float(bag_tip[2])], dtype=np.float32), 0.25 + bsu * 1.55, emissive=1.55, alpha=0.80 * (1.0 - bsu))
+    elif st == "SACK_SWEEP" and 0.40 <= u_st <= 0.68:
+        for bsi in range(3):
+            bp = bag_tip - right_s * (bsi * 0.28) + up_s * (float(np.sin(t * 24.0 + bsi)) * 0.16)
+            draw_fn(meshes["psychic_spark"], mat4_translate(float(bp[0]), max(0.12, float(bp[1])), float(bp[2])) @ mat4_rot_y(t * 20.0 + bsi), emissive=1.50, alpha=0.72 - bsi * 0.18)
 
     # Creepy pewter teddy bear: either peeking out OR launching on an elastic spring during TEDDY_JACKBOX!
     if st == "TEDDY_JACKBOX" and 0.30 <= u_st <= 0.78:
         jb_ext = heval(u_st, [(0.30, 0.0, 0.0), (0.42, 2.75, 10.0), (0.58, 2.85, 0.0), (0.78, 0.0, 0.0)])
         td_sc = 1.0 + 0.55 * min(1.0, jb_ext / 2.2)
         sack_mouth = (bag_m @ np.array([0.08, -0.04, 0.16, 1.0], dtype=np.float32))[:3]
-        fwd_s = p_root[:3, 2]
-        right_s = p_root[:3, 0]
         wiggle = float(np.sin(t * 36.0)) * 0.09 * min(1.0, jb_ext / 1.5)
         td_pos = sack_mouth + fwd_s * jb_ext + right_s * wiggle + np.array([0.0, 0.18 * float(np.sin(min(1.0, jb_ext / 2.75) * np.pi)), 0.0], dtype=np.float32)
-        # Draw elastic corrugated spring coil connecting sack mouth -> launched teddy head!
+        # Draw elastic corrugated spring coil + Mewtwo purple launch ring & trailing psychic sparks!
         if jb_ext > 0.12:
             draw_fn(meshes["teddy_spring"], make_limb_mat(sack_mouth, td_pos, 1.0), emissive=emissive + 0.28)
+            _draw_psychic_ring(draw_fn, meshes, sack_mouth + fwd_s * 0.15, 0.34, emissive=1.45, alpha=0.62, rot_x=float(np.pi * 0.5))
+            for jsi in range(1, 4):
+                jp = sack_mouth * (1.0 - jsi * 0.26) + td_pos * (jsi * 0.26) + up_s * (float(np.sin(t * 28.0 + jsi * 1.8)) * 0.16)
+                draw_fn(meshes["psychic_spark"], mat4_translate(float(jp[0]), max(0.14, float(jp[1])), float(jp[2])) @ mat4_rot_y(t * 22.0 + jsi), emissive=1.55, alpha=0.76 - jsi * 0.14)
         td_m = np.eye(4, dtype=np.float32)
         td_m[:3, :3] = _p_rot
         td_m[:3, 3] = td_pos
         td_m = td_m @ mat4_scale(td_sc, td_sc, td_sc)
         td_em = emissive + 0.45
+        # Ghostly purple Mewtwo aura around the chomping teddy head!
+        draw_fn(meshes["psychic_ghost"], td_m @ mat4_scale(0.95, 0.95, 0.95), emissive=1.35, alpha=0.30)
     else:
         _td_bounce = 0.08 * abs(float(np.sin(t * 14.0))) if st in ("SACK_SLAM", "SACK_SWEEP", "STILT_TOPPLE") else 0.02 * float(np.sin(t * 3.5))
         td_m = bag_m @ mat4_translate(0.10, -0.06 + _td_bounce, 0.14) @ mat4_rot_z(-0.24) @ mat4_rot_x(0.18)
@@ -1414,6 +1496,7 @@ CANDLE_SACK_SPEC = ActorSpec(
         "stick": ("hand_r", (0.0, 0.0, 0.0), "pelvis", (0.0, 0.65, 2.55), 0.28),
         "sack":  ("elbow_l", (0.0, 0.0, 0.0), "hand_l", (0.0, -0.58, 0.10), 0.38),
         "teddy": ("hand_l", (0.0, 0.0, 0.0), "pelvis", (0.0, 0.68, 3.30), 0.32),
+        "base":  ("pelvis", (0.0, -0.82, 0.0), "pelvis", (0.0, -0.10, 0.0), 0.72),
     },
     body_capsule_radius=0.28,
     shadow_radius=1.00,

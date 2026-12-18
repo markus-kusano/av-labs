@@ -5084,7 +5084,7 @@ def main():
                 elif ct_d < 9.2:
                     cw_st, cw_u, demo_label, cw_ang = "TEDDY_JACKBOX", min(1.0, (ct_d - 6.5) / 2.00), "FRENZIED: TEDDY JACK-IN-THE-BOX", -1.18
                 elif ct_d < 12.2:
-                    cw_st, cw_u, demo_label, cw_ang = "STILT_TOPPLE", min(1.0, (ct_d - 9.2) / 2.35), "FRENZIED: STILT-BALANCE TOPPLE", -1.24
+                    cw_st, cw_u, demo_label, cw_ang = "STILT_TOPPLE", min(1.0, (ct_d - 9.2) / 2.45), "FRENZIED: ROCKET TENDERIZER 2X", -1.24
                 elif ct_d < 14.4:
                     cw_st, cw_u, demo_label, cw_ang = "SACK_SLAM", min(1.0, (ct_d - 12.2) / 2.00), "FRENZIED: HEAVY PRESENT SLAM", -1.20
                 else:
