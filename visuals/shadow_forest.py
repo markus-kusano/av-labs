@@ -33,6 +33,7 @@ from ham_bear import (
 DEMO_MOVE = None
 DEMO_BEAR = False
 DEMO_BEAR_MOVE = None
+DEMO_FIGHT = False
 for _ai, _arg in enumerate(sys.argv[1:], 1):
     if _arg.startswith("--demo="):
         DEMO_MOVE = _arg.split("=", 1)[1].strip().upper()
@@ -43,9 +44,13 @@ for _ai, _arg in enumerate(sys.argv[1:], 1):
     elif _arg.startswith("--demo-bear="):
         DEMO_BEAR = True
         DEMO_BEAR_MOVE = _arg.split("=", 1)[1].strip().upper()
+    elif _arg == "--demo-fight":
+        DEMO_FIGHT = True
 MOVESET_DEMO = ("--demo" in sys.argv) or (DEMO_MOVE is not None) or DEMO_BEAR
 WAV_PATH = "/home/antigravity/av-labs/out/stage15_b_bukem_dnb_extended.wav"
-if DEMO_BEAR:
+if DEMO_FIGHT:
+    OUT_MP4 = "/home/antigravity/av-labs/out/teehee_vs_hambear.mp4"
+elif DEMO_BEAR:
     OUT_MP4 = "/home/antigravity/av-labs/out/ham_bear_demo.mp4"
 elif MOVESET_DEMO:
     OUT_MP4 = "/home/antigravity/av-labs/out/moveset_demo.mp4"
@@ -58,7 +63,10 @@ if "--out" in sys.argv:
 
 W, H = 960, 720
 FPS = 30
-DURATION = (((4.8 if DEMO_BEAR_MOVE == "TURKEY_COMBO" else 3.4) if DEMO_BEAR_MOVE else 16.3) if DEMO_BEAR else (4.6 if DEMO_MOVE else 25.5)) if MOVESET_DEMO else 30.0
+if DEMO_FIGHT:
+    DURATION = 16.0
+else:
+    DURATION = (((4.8 if DEMO_BEAR_MOVE == "TURKEY_COMBO" else 3.4) if DEMO_BEAR_MOVE else 16.8) if DEMO_BEAR else (4.6 if DEMO_MOVE else 25.5)) if MOVESET_DEMO else 30.0
 SKIP_INTRO = True  # Set False to include the 7.6s fairy hallway + sky-fall intro
 
 
@@ -1697,7 +1705,27 @@ def main():
             next_camp_id += 1
             next_camp_z -= float(rng.uniform(14.5, 19.5))
 
-    if not MOVESET_DEMO:
+    ham_bears = []
+    teehee_hitstop = 0.0
+    if DEMO_FIGHT:
+        player_hp = 24
+        ham_bears.append({
+            "x": 0.0, "z": -23.0, "y": terrain_h(0.0, -23.0),
+            "start_x": 0.0, "start_z": -23.0,
+            "yaw": 0.0,  # Faces +Z toward Mr. Teehee at z=-18.0
+            "state": "HAM_WALK",
+            "timer": 0.0, "dur": 1.0,
+            "wph": 0.0,
+            "atk_cd": 0.75,
+            "hit_done": False,
+            "hitstop": 0.0,
+            "hp": 260, "max_hp": 260,
+            "poise": 75.0, "max_poise": 75.0,
+            "emissive": 0.0,
+            "strafe_dir": 1.0,
+            "pose": None, "py_off": 0.47, "hit_bone": None, "u": 0.0,
+        })
+    elif not MOVESET_DEMO:
         populate_forest_camps(ai_px, ai_pz)
 
     print(f"Rendering {num_frames} frames (Stage 17ZY: Spooky Tall Spindly Detailed Gothic Trees (Sparser Map, Clear Camera Sightlines) + Full Tuned DS1 BKGS Moveset)...", flush=True)
@@ -1857,7 +1885,7 @@ def main():
             walk_phase = 0.0
 
             # Populate standing enemy camps ahead as Mr. Teehee explores the endless forest!
-            if not MOVESET_DEMO:
+            if not MOVESET_DEMO and not DEMO_FIGHT:
                 populate_forest_camps(ai_px, ai_pz)
             aggro_camps = set(e["camp_id"] for e in enemies if e["state"] not in ("IDLE", "DYING", "DEAD"))
             aggro_camps.update(s["camp_id"] for s in stigs if s["state"] not in ("IDLE", "DYING", "DEAD"))
@@ -2598,12 +2626,140 @@ def main():
                     new_cakes.append(ck)
             layer_cakes = new_cakes
 
-            # Find nearest AGGRO'd enemy (Crumbin, Stig, Beard Papa, or Pink Layer Cake) for Teehee AI!
+            # --- Ham-Bear Autonomous Boss FSM AI (with cancelable 3-hit Turkey Combo & Real Hitstop!) ---
+            HB_DURS = {
+                "BELLY_PAT": 2.2, "CRAB_KICK": 2.6, "TURKEY_HOOK": 2.0,
+                "TURKEY_HOOK_2": 1.25, "TURKEY_HOOK_3": 2.05, "TURKEY_JAB": 2.25, "FLINCH": 0.58,
+            }
+            for hb in ham_bears:
+                hb["emissive"] = max(0.0, hb["emissive"] - dt_p * 2.8)
+                dx_h = ai_px - hb["x"]
+                dz_h = ai_pz - hb["z"]
+                dist_h = float(np.hypot(dx_h, dz_h)) + 1e-6
+                des_yaw_h = float(np.arctan2(dx_h, dz_h))
+
+                # Real hitstop freeze: skip advancing animation timer while hitstop > 0!
+                if hb["hitstop"] > 0.0:
+                    hb["hitstop"] = max(0.0, hb["hitstop"] - dt_p)
+                    hb_dt = 0.0
+                else:
+                    hb_dt = dt_p
+
+                hb["timer"] += hb_dt
+                hb["atk_cd"] = max(0.0, hb["atk_cd"] - hb_dt)
+
+                if hb["state"] == "HAM_WALK":
+                    dy_h = (des_yaw_h - hb["yaw"] + np.pi) % (2.0 * np.pi) - np.pi
+                    hb["yaw"] += float(np.clip(dy_h, -4.5 * hb_dt, 4.5 * hb_dt))
+                    hb["wph"] += hb_dt * 6.8
+                    fx_h, fz_h = dx_h / dist_h, dz_h / dist_h
+                    rx_h, rz_h = -fz_h, fx_h
+                    if dist_h > 2.65:
+                        spd_h = 1.85
+                        hb["x"] += (fx_h * spd_h + rx_h * 0.45 * hb["strafe_dir"]) * hb_dt
+                        hb["z"] += (fz_h * spd_h + rz_h * 0.45 * hb["strafe_dir"]) * hb_dt
+                    elif dist_h < 1.85:
+                        hb["x"] -= fx_h * 0.9 * hb_dt
+                        hb["z"] -= fz_h * 0.9 * hb_dt
+                    else:
+                        hb["x"] += rx_h * 1.15 * hb["strafe_dir"] * hb_dt
+                        hb["z"] += rz_h * 1.15 * hb["strafe_dir"] * hb_dt
+                    hb["start_x"], hb["start_z"] = hb["x"], hb["z"]
+                    hb["u"] = (hb["timer"] % 1.0)
+
+                    # Pick next boss attack autonomously based on spacing!
+                    if hb["atk_cd"] <= 0.0 and dist_h < 5.2:
+                        r_pick = float(rng.random())
+                        if dist_h < 2.75:
+                            nxt = "CRAB_KICK" if r_pick < 0.46 else "TURKEY_HOOK"
+                        elif dist_h < 4.75:
+                            nxt = "TURKEY_JAB" if r_pick < 0.56 else "TURKEY_HOOK"
+                        else:
+                            nxt = "TURKEY_JAB" if r_pick < 0.80 else "BELLY_PAT"
+                        hb["state"] = nxt
+                        hb["timer"] = 0.0
+                        hb["dur"] = HB_DURS[nxt]
+                        hb["start_x"], hb["start_z"] = hb["x"], hb["z"]
+                        hb["yaw"] = des_yaw_h
+                        hb["hit_done"] = False
+                        hb["strafe_dir"] = -hb["strafe_dir"] if rng.random() < 0.5 else hb["strafe_dir"]
+                else:
+                    hb["u"] = float(np.clip(hb["timer"] / max(0.01, hb["dur"]), 0.0, 1.0))
+                    # Gentle tracking during early windup of attacks
+                    if hb["state"] in ("TURKEY_HOOK", "TURKEY_JAB", "CRAB_KICK", "TURKEY_HOOK_3") and hb["u"] < 0.28:
+                        dy_h = (des_yaw_h - hb["yaw"] + np.pi) % (2.0 * np.pi) - np.pi
+                        hb["yaw"] += float(np.clip(dy_h, -3.2 * hb_dt, 3.2 * hb_dt))
+
+                b_pose_f, b_py_f, b_step_f, b_hit_f = eval_ham_bear_pose(hb["state"], hb["u"], hb["wph"], t)
+                hb["pose"] = b_pose_f
+                hb["py_off"] = b_py_f
+                hb["hit_bone"] = b_hit_f
+                if hb["state"] != "HAM_WALK":
+                    hb["x"] = hb["start_x"] + float(np.sin(hb["yaw"])) * b_step_f
+                    hb["z"] = hb["start_z"] + float(np.cos(hb["yaw"])) * b_step_f
+                hb["y"] = terrain_h(hb["x"], hb["z"]) + b_py_f * HAM_BEAR_RIG.height_scale
+
+                # Active hitbox check against Mr. Teehee (with REAL HITSTOP!)
+                if b_hit_f is not None and not hb["hit_done"] and hb["hitstop"] <= 0.0:
+                    bj_chk = eval_skeleton(b_pose_f, HAM_BEAR_RIG, hb["x"], hb["y"], hb["z"], hb["yaw"], terrain_h_fn=terrain_h)
+                    h_pos = socket_world_pos(bj_chk, b_hit_f)
+                    th_pos = np.array([ai_px, terrain_h(ai_px, ai_pz) + 0.85, ai_pz], dtype=np.float32)
+                    hit_rad = 1.55 if hb["state"] in ("TURKEY_HOOK", "TURKEY_HOOK_3", "TURKEY_JAB") else 1.40
+                    if float(np.linalg.norm(h_pos - th_pos)) < hit_rad:
+                        if invuln_timer <= 0.0 and ai_state not in ("DODGE_LEFT", "DODGE_RIGHT", "DODGE_BACK", "ROLL", "FLINCH"):
+                            hb["hit_done"] = True
+                            is_heavy_hb = hb["state"] in ("CRAB_KICK", "TURKEY_HOOK", "TURKEY_HOOK_3", "TURKEY_JAB")
+                            player_hp = max(2, player_hp - (4 if is_heavy_hb else 2))
+                            invuln_timer = 0.50
+                            player_hit_flash = 0.45
+                            cam_shake = max(cam_shake, 0.30 if is_heavy_hb else 0.16)
+                            # TRIGGER HITSTOP on both attacker & victim!
+                            hb["hitstop"] = 0.14 if is_heavy_hb else 0.09
+                            teehee_hitstop = 0.16 if is_heavy_hb else 0.10
+                            ai_state = "FLINCH"
+                            ai_timer = 0.0
+                            ai_dur = 0.46 if is_heavy_hb else 0.34
+                            ai_start_pos = np.array([ai_px, ai_pz], dtype=np.float32)
+                            ai_move_dir = np.array([dx_h / dist_h, dz_h / dist_h], dtype=np.float32)
+                            for _ in range(9 if is_heavy_hb else 5):
+                                blood_puffs.append({
+                                    "pos": th_pos.copy() + np.array([float(rng.uniform(-0.22, 0.22)), float(rng.uniform(-0.15, 0.25)), float(rng.uniform(-0.22, 0.22))], dtype=np.float32),
+                                    "vel": np.array([float(rng.uniform(-2.2, 2.2)), float(rng.uniform(0.9, 2.5)), float(rng.uniform(-2.2, 2.2))], dtype=np.float32),
+                                    "age": 0.0, "life": 0.48,
+                                })
+
+                # Cancelable 3-hit Turkey Combo handoffs at u >= 0.56 (zero pop!)
+                if hb["state"] == "TURKEY_HOOK" and hb["u"] >= 0.56 and hb["hitstop"] <= 0.0:
+                    if dist_h < 3.65 and rng.random() < 0.72:
+                        hb["state"] = "TURKEY_HOOK_2"
+                        hb["timer"] = 0.0
+                        hb["dur"] = HB_DURS["TURKEY_HOOK_2"]
+                        hb["start_x"], hb["start_z"] = hb["x"], hb["z"]
+                        hb["hit_done"] = False
+                elif hb["state"] == "TURKEY_HOOK_2" and hb["u"] >= 0.56 and hb["hitstop"] <= 0.0:
+                    if dist_h < 3.55 and rng.random() < 0.72:
+                        hb["state"] = "TURKEY_HOOK_3"
+                        hb["timer"] = 0.0
+                        hb["dur"] = HB_DURS["TURKEY_HOOK_3"]
+                        hb["start_x"], hb["start_z"] = hb["x"], hb["z"]
+                        hb["hit_done"] = False
+
+                # Finish attack / flinch -> return to HAM_WALK
+                if hb["state"] != "HAM_WALK" and hb["timer"] >= hb["dur"] and hb["hitstop"] <= 0.0:
+                    was_flinch = (hb["state"] == "FLINCH")
+                    hb["state"] = "HAM_WALK"
+                    hb["timer"] = 0.0
+                    hb["start_x"], hb["start_z"] = hb["x"], hb["z"]
+                    hb["atk_cd"] = float(rng.uniform(0.35, 0.75)) if not was_flinch else 0.30
+                    if was_flinch:
+                        hb["poise"] = hb["max_poise"]
+
+            # Find nearest AGGRO'd enemy (Crumbin, Stig, Beard Papa, Pink Layer Cake, or Ham-Bear) for Teehee AI!
             living = [e for e in enemies if e["state"] in ("SPAWN", "CHASE", "DODGE", "WINDUP", "COMBO_PAUSE", "LUNGE", "RECOVER", "FLINCH")]
             aggro_stigs = [s for s in stigs if s["state"] in ("SLINKY", "CHARGE", "ROLL", "RECOVER", "FLINCH")]
             aggro_papas = [bp for bp in beard_papas if bp["state"] in ("EXPLOSIVE_HOP", "ZOMBIE_SHAMBLE", "PUNCH", "SCUTTLE_BACK", "HELI_WINDUP", "HELI_RETREAT", "FLINCH")]
             aggro_cakes = [ck for ck in layer_cakes if ck["state"] in ("STUMBLE", "WINDUP", "SLAM_GRAB", "RECOVER", "FLINCH")]
-            combat_pool = living + aggro_stigs + aggro_papas + aggro_cakes
+            combat_pool = living + aggro_stigs + aggro_papas + aggro_cakes + ham_bears
             target_e = min(combat_pool, key=lambda e: np.hypot(e["x"] - ai_px, e["z"] - ai_pz)) if combat_pool else None
 
             STAMINA_COSTS = {
@@ -2736,7 +2892,10 @@ def main():
                     kept_hearts.append(hd)
             heart_drops = kept_hearts
 
-            ai_timer += dt_p
+            if teehee_hitstop > 0.0:
+                teehee_hitstop = max(0.0, teehee_hitstop - dt_p)
+            else:
+                ai_timer += dt_p
 
             # --- Multi-Enemy Personal-Space Repulsion Steering (prevents walking into any bystander) ---
             all_hostiles = combat_pool
@@ -2817,6 +2976,12 @@ def main():
                         db_t = float(np.hypot(bp["x"] - ai_px, bp["z"] - ai_pz))
                         if bp["state"] == "PUNCH" and bp["timer"] > 0.16 and db_t < 2.65:
                             urgent_threats.append(bp)
+                    for hb in ham_bears:
+                        dh_t = float(np.hypot(hb["x"] - ai_px, hb["z"] - ai_pz))
+                        if hb["state"] in ("CRAB_KICK", "TURKEY_HOOK", "TURKEY_HOOK_2", "TURKEY_HOOK_3", "TURKEY_JAB"):
+                            _h_rng = 4.35 if hb["state"] == "TURKEY_JAB" else 3.45
+                            if 0.24 <= hb["u"] <= 0.52 and dh_t < _h_rng:
+                                urgent_threats.append(hb)
                     for cp in cream_puffs:
                         dcp = float(np.hypot(cp["x"] - ai_px, cp["z"] - ai_pz))
                         if dcp < 2.50 and cp["y"] < terrain_h(ai_px, ai_pz) + 2.4:
@@ -2923,25 +3088,25 @@ def main():
                         ai_px += (mvx / mvl) * 4.3 * dt_p
                         ai_pz += (mvz / mvl) * 4.3 * dt_p
                         walk_phase = t * 8.4
-                    elif not recovering_stamina and safe_commit and target_e["state"] in ("FLINCH", "RECOVER") and 1.85 <= dist_e <= 3.50 and not any_imminent and atk_cd <= 0.0 and player_stamina >= (30.0 if mob_pressure else 42.0):
+                    elif not recovering_stamina and safe_commit and (target_e["state"] in ("FLINCH", "RECOVER", "BELLY_PAT") or (target_e in ham_bears and target_e["u"] > 0.56)) and 1.85 <= dist_e <= 3.60 and not any_imminent and atk_cd <= 0.0 and player_stamina >= (30.0 if mob_pressure else 38.0):
                         # Punish open enemy! Primary R1 combo in a mob, Heavy Slam or 360 Uppercut when isolated!
                         just_dodged_side = False
                         just_dodged_back = False
                         if mob_pressure:
                             start_ai_move("LIGHT_HORIZONTAL")
                         else:
-                            start_ai_move(str(rng.choice(["HEAVY_SLAM_1", "HEAVY_VERTICAL"])))
-                    elif not recovering_stamina and safe_commit and target_e["state"] in ("RECOVER", "FLINCH", "SLINKY", "ZOMBIE_SHAMBLE", "SCUTTLE_BACK") and 4.35 <= dist_e <= 5.85 and not any_imminent and atk_cd <= 0.0 and player_stamina >= 38.0:
+                            start_ai_move(str(rng.choice(["LIGHT_HORIZONTAL", "HEAVY_SLAM_1", "HEAVY_VERTICAL"])))
+                    elif not recovering_stamina and safe_commit and target_e["state"] in ("RECOVER", "FLINCH", "SLINKY", "ZOMBIE_SHAMBLE", "SCUTTLE_BACK", "HAM_WALK", "BELLY_PAT") and 4.15 <= dist_e <= 5.85 and not any_imminent and atk_cd <= 0.0 and player_stamina >= 38.0:
                         # Authentic DS1 Running Attack to sprint in and cleave open/mid-range enemies!
                         just_dodged_side = False
                         just_dodged_back = False
                         start_ai_move("RUNNING_ATTACK")
-                    elif not recovering_stamina and safe_commit and target_e["state"] in ("RECOVER", "FLINCH") and 3.55 <= dist_e <= 4.55 and not any_imminent and atk_cd <= 0.0 and player_stamina >= 42.0:
+                    elif not recovering_stamina and safe_commit and (target_e["state"] in ("RECOVER", "FLINCH", "HAM_WALK") or (target_e in ham_bears and target_e["u"] > 0.56)) and 3.40 <= dist_e <= 4.55 and not any_imminent and atk_cd <= 0.0 and player_stamina >= 40.0:
                         # Authentic DS1 Rolling Thrust Poke to gap-close and pierce recovering enemies!
                         just_dodged_side = False
                         just_dodged_back = False
                         start_ai_move("ROLL_TO_SLASH")
-                    elif not mob_pressure and not recovering_stamina and safe_commit and 2.00 <= dist_e <= 3.40 and target_e["state"] in ("CHASE", "SLINKY", "STUMBLE", "ZOMBIE_SHAMBLE", "SCUTTLE_BACK", "HELI_WINDUP") and target_e["timer"] < 0.45 and not any_imminent and atk_cd <= 0.0 and player_stamina >= 32.0:
+                    elif not mob_pressure and not recovering_stamina and safe_commit and 1.90 <= dist_e <= 3.45 and ((target_e["state"] in ("CHASE", "SLINKY", "STUMBLE", "ZOMBIE_SHAMBLE", "SCUTTLE_BACK", "HELI_WINDUP") and target_e["timer"] < 0.45) or target_e["state"] == "HAM_WALK") and not any_imminent and atk_cd <= 0.0 and player_stamina >= 32.0:
                         # ONLY play proactively when the coast is clear (1v1 duel, no mob pressure)!
                         just_dodged_side = False
                         just_dodged_back = False
@@ -4156,7 +4321,36 @@ def main():
                         ai_px = float(ai_start_pos[0] + ai_move_dir[0] * step_d)
                         ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * step_d)
 
-                # Hit detection during active slash (Weapon Damage + Poise System!)
+                # Hit detection during active slash (Weapon Damage + Poise + Real Hitstop!)
+                if show_slash and not ai_hit_done:
+                    is_hvy_atk = ai_state in HEAVY_ATTACK_STATES
+                    atk_dmg = equipped_weapon["heavy_dmg"] if is_hvy_atk else equipped_weapon["light_dmg"]
+                    atk_poise = equipped_weapon["heavy_poise_dmg"] if is_hvy_atk else equipped_weapon["light_poise_dmg"]
+                    atk_reach = equipped_weapon["poke_reach"] if ai_state == "ROLL_TO_SLASH" else (equipped_weapon["reach"] + (0.25 if ai_state in ("HEAVY_VERTICAL", "HEAVY_HORIZONTAL", "RUNNING_ATTACK") else 0.0))
+                    for hb in ham_bears:
+                        if np.hypot(hb["x"] - ai_px, hb["z"] - ai_pz) < (atk_reach + 0.45):
+                            hb["hp"] = max(20, hb["hp"] - atk_dmg)
+                            hb["poise"] -= atk_poise
+                            hb["emissive"] = 0.95
+                            ai_hit_done = True
+                            cam_shake = max(cam_shake, 0.24 if is_hvy_atk else 0.14)
+                            # TRIGGER HITSTOP on both Teehee & Ham-Bear!
+                            teehee_hitstop = 0.14 if is_hvy_atk else 0.09
+                            hb["hitstop"] = 0.16 if is_hvy_atk else 0.10
+                            for _ in range(9 if is_hvy_atk else 6):
+                                blood_puffs.append({
+                                    "pos": np.array([hb["x"] + float(rng.uniform(-0.30, 0.30)), hb["y"] + 0.75, hb["z"] + float(rng.uniform(-0.30, 0.30))], dtype=np.float32),
+                                    "vel": np.array([float(rng.uniform(-2.0, 2.0)), float(rng.uniform(0.8, 2.4)), float(rng.uniform(-2.0, 2.0))], dtype=np.float32),
+                                    "age": 0.0, "life": 0.50,
+                                })
+                            if hb["poise"] <= 0.0:
+                                hb["state"] = "FLINCH"
+                                hb["timer"] = 0.0
+                                hb["dur"] = 0.58
+                                hb["start_x"], hb["start_z"] = hb["x"], hb["z"]
+                                hb["yaw"] = float(np.arctan2(ai_px - hb["x"], ai_pz - hb["z"]))
+                                hb["poise"] = hb["max_poise"]
+                            break
                 if show_slash and not ai_hit_done:
                     is_hvy_atk = ai_state in HEAVY_ATTACK_STATES
                     atk_dmg = equipped_weapon["heavy_dmg"] if is_hvy_atk else equipped_weapon["light_dmg"]
@@ -4422,7 +4616,27 @@ def main():
                 py + 0.36 + (iy - (py + 0.65)) * 0.20,
                 pz + (lz_vec / ld_vec) * look_mag
             ], dtype=np.float32)
-            if MOVESET_DEMO:
+            if DEMO_FIGHT and ham_bears:
+                # Cinematic 3/4 duel camera framing BOTH Mr. Teehee & Ham-Bear clearly!
+                hb0 = ham_bears[0]
+                mx = 0.5 * (px + hb0["x"])
+                mz = 0.5 * (pz + hb0["z"])
+                my = 0.5 * (py + hb0["y"])
+                sep = float(np.hypot(hb0["x"] - px, hb0["z"] - pz))
+                duel_dir_x = (hb0["x"] - px) / (sep + 1e-6)
+                duel_dir_z = (hb0["z"] - pz) / (sep + 1e-6)
+                # Perpendicular side vector (slightly behind Teehee's right shoulder for awesome 3/4 duel angle)
+                side_x = -duel_dir_z * 0.88 - duel_dir_x * 0.48
+                side_z =  duel_dir_x * 0.88 - duel_dir_z * 0.48
+                sn = float(np.hypot(side_x, side_z)) + 1e-6
+                side_x, side_z = side_x / sn, side_z / sn
+                d_cam = float(np.clip(4.8 + sep * 0.55, 5.4, 8.2))
+                eye_x = mx + side_x * d_cam
+                eye_z = mz + side_z * d_cam
+                eye_y = max(my + 2.45, terrain_h(eye_x, eye_z) + 1.55)
+                des_eye = np.array([eye_x, eye_y, eye_z], dtype=np.float32)
+                des_tgt = np.array([mx, my + 0.55, mz], dtype=np.float32)
+            elif MOVESET_DEMO:
                 # Crisp 3/4 side-profile showcase camera so full body, feet, shoulder-rest, and sword arcs read 100% clearly!
                 d_ang = 1.12 + 0.22 * np.sin(t * 0.38)
                 des_eye = np.array([px + np.sin(d_ang) * 5.2, py + 2.10, pz + np.cos(d_ang) * 5.2], dtype=np.float32)
@@ -4461,32 +4675,35 @@ def main():
                     b_u = float(np.clip((bt - 0.3) / _dur, 0.0, 1.0))
                     demo_label = f"HAM-BEAR: {DEMO_BEAR_MOVE.replace('_', ' ')}"
                     b_ang = -1.22 if DEMO_BEAR_MOVE in ("CRAB_KICK", "TURKEY_JAB") else (-0.62 if DEMO_BEAR_MOVE.startswith("TURKEY") else 0.85)
-            elif bt < 4.2:
-                b_state, b_u, demo_label = "HAM_WALK", (bt / 4.2), "HAM-BEAR: WAVY WALK"
+            elif bt < 4.0:
+                b_state, b_u, demo_label = "HAM_WALK", (bt / 4.0), "HAM-BEAR: WAVY WALK"
                 bear_x, bear_z, bear_yaw = 0.0, -18.0 - bt * 1.15, np.pi
                 b_wph = bt * 6.8
-                # Front-facing camera sweeping smoothly to full side profile so both wavy walk & intense back-bend read!
-                b_ang = -0.05 + 1.40 * (bt / 4.2)
-            elif bt < 6.8:
-                b_state, b_u, demo_label = "BELLY_PAT", (bt - 4.2) / 2.6, "HAM-BEAR: BELLY PAT"
+                b_ang = -0.05 + 1.40 * (bt / 4.0)
+            elif bt < 6.4:
+                b_state, b_u, demo_label = "BELLY_PAT", (bt - 4.0) / 2.4, "HAM-BEAR: BELLY PAT"
                 bear_x, bear_z, bear_yaw, b_wph = 0.0, -22.8, np.pi, 0.0
                 b_ang = 0.42
-            elif bt < 9.0:
-                b_state, b_u, demo_label = "JAB_CROSS", (bt - 6.8) / 2.2, "HAM-BEAR: BOXING 1-2"
-                bear_x, bear_z, bear_yaw, b_wph = 0.0, -22.8, np.pi, 0.0
-                b_ang = 0.88
-            elif bt < 11.2:
-                b_state, b_u, demo_label = "GORILLA_HOOK", (bt - 9.0) / 2.2, "HAM-BEAR: GORILLA HOOK"
-                bear_x, bear_z, bear_yaw, b_wph = 0.0, -22.8, np.pi, 0.0
-                b_ang = 0.88
-            elif bt < 13.5:
-                b_state, b_u, demo_label = "DOUBLE_SLAM", (bt - 11.2) / 2.3, "HAM-BEAR: DOUBLE SLAM"
-                bear_x, bear_z, bear_yaw, b_wph = 0.0, -22.8, np.pi, 0.0
-                b_ang = 0.82
-            else:
-                b_state, b_u, demo_label = "CRAB_KICK", min(1.0, (bt - 13.5) / 2.8), "HAM-BEAR: CRAB KICK"
+            elif bt < 9.2:
+                b_state, b_u, demo_label = "CRAB_KICK", (bt - 6.4) / 2.8, "HAM-BEAR: CRAB KICK"
                 bear_x, bear_z, bear_yaw, b_wph = 0.0, -22.8, np.pi, 0.0
                 b_ang = -1.18
+            elif bt < 13.8:
+                bear_x, bear_z, bear_yaw, b_wph = 0.0, -22.8, np.pi, 0.0
+                t_c = bt - 9.2
+                if t_c < 1.232:
+                    b_state, b_u, demo_label = "TURKEY_HOOK", t_c / 2.2, "HAM-BEAR: TURKEY COMBO (1/3)"
+                elif t_c < 1.988:
+                    b_state, b_u, demo_label = "TURKEY_HOOK_2", (t_c - 1.232) / 1.35, "HAM-BEAR: TURKEY COMBO (2/3)"
+                    bear_z -= 0.90
+                else:
+                    b_state, b_u, demo_label = "TURKEY_HOOK_3", min(1.0, (t_c - 1.988) / 2.2), "HAM-BEAR: TURKEY COMBO (3/3)"
+                    bear_z -= 1.44
+                b_ang = -0.68
+            else:
+                b_state, b_u, demo_label = "TURKEY_JAB", min(1.0, (bt - 13.8) / 2.4), "HAM-BEAR: TURKEY JAB"
+                bear_x, bear_z, bear_yaw, b_wph = 0.0, -22.8, np.pi, 0.0
+                b_ang = -1.22
             b_pose, b_py_off, b_step, b_hit = eval_ham_bear_pose(b_state, b_u, b_wph, bt)
             bear_z -= b_step  # Facing -Z (bear_yaw=pi)
             bear_y = terrain_h(bear_x, bear_z) + b_py_off * HAM_BEAR_RIG.height_scale
@@ -5219,6 +5436,43 @@ def main():
                         "vel": np.array([float(rng.uniform(-1.2, 1.2)), float(rng.uniform(0.4, 1.1)), float(rng.uniform(1.8, 3.6))], dtype=np.float32),
                         "age": 0.0, "life": 0.50,
                     })
+
+        for hb in ham_bears:
+            if hb["pose"] is not None:
+                # High-frequency micro-jitter during hitstop when victim!
+                _jx = float(np.sin(i * 2.4) * 0.035) if (hb["hitstop"] > 0.0 and hb["emissive"] > 0.1) else 0.0
+                _jz = float(np.cos(i * 2.9) * 0.035) if (hb["hitstop"] > 0.0 and hb["emissive"] > 0.1) else 0.0
+                draw(shadow_mesh, mat4_translate(hb["x"], terrain_h(hb["x"], hb["z"]) + 0.03, hb["z"]) @ mat4_scale(1.45, 1.0, 1.45))
+                hb_j = eval_skeleton(hb["pose"], HAM_BEAR_RIG, hb["x"] + _jx, hb["y"], hb["z"] + _jz, hb["yaw"], terrain_h_fn=terrain_h)
+                draw_ham_bear(draw, hb_j, ham_bear_meshes, hb["pose"], emissive=hb["emissive"], t=t)
+                _hu = hb["u"]
+                if hb["state"] == "CRAB_KICK" and ((0.23 < _hu < 0.30) or (0.55 < _hu < 0.64)):
+                    _dk = "hand_r" if _hu < 0.45 else "foot_r"
+                    _hp = socket_world_pos(hb_j, _dk)
+                    for _ in range(2):
+                        dust_puffs.append({
+                            "pos": np.array([_hp[0] + float(rng.uniform(-0.18, 0.18)), terrain_h(_hp[0], _hp[2]) + 0.10, _hp[2] + float(rng.uniform(-0.18, 0.18))], dtype=np.float32),
+                            "vel": np.array([float(rng.uniform(-1.6, 1.6)), float(rng.uniform(0.5, 1.3)), float(rng.uniform(-1.6, 1.6))], dtype=np.float32),
+                            "age": 0.0, "life": 0.45,
+                        })
+                elif hb["state"] == "TURKEY_HOOK_3" and (0.49 < _hu < 0.59):
+                    cam_shake = max(cam_shake, 0.28)
+                    _hp = socket_world_pos(hb_j, "hand_l")
+                    for _ in range(4):
+                        dust_puffs.append({
+                            "pos": np.array([_hp[0] + float(rng.uniform(-0.28, 0.28)), terrain_h(_hp[0], _hp[2]) + 0.12, _hp[2] + float(rng.uniform(-0.28, 0.28))], dtype=np.float32),
+                            "vel": np.array([float(rng.uniform(-2.4, 2.4)), float(rng.uniform(0.8, 2.0)), float(rng.uniform(-2.4, 2.4))], dtype=np.float32),
+                            "age": 0.0, "life": 0.58,
+                        })
+                elif hb["state"] == "TURKEY_JAB" and (0.43 < _hu < 0.56):
+                    cam_shake = max(cam_shake, 0.22)
+                    _hp = socket_world_pos(hb_j, "foot_l")
+                    for _ in range(3):
+                        dust_puffs.append({
+                            "pos": np.array([_hp[0] + float(rng.uniform(-0.18, 0.18)), terrain_h(_hp[0], _hp[2]) + 0.08, _hp[2] + float(rng.uniform(-0.18, 0.18))], dtype=np.float32),
+                            "vel": np.array([float(rng.uniform(-1.2, 1.2)), float(rng.uniform(0.4, 1.1)), float(rng.uniform(-1.2, 1.2))], dtype=np.float32),
+                            "age": 0.0, "life": 0.48,
+                        })
 
         # OoT Motion-Blur Black & Pink Action Trail Ribbon
         trail_life = 0.28

@@ -373,84 +373,6 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
         )
         return pose, pose.py_off, 0.0, None
 
-    elif state == "JAB_CROSS":
-        # Whips FORWARD out of the arched back-bend into a snappy 1-2 (Jab -> Cross), then snaps back into the arch!
-        step_d = heval(u, [(0.00, 0.0, 0.0), (0.24, 0.38, 0.5), (0.44, 0.34, 0.0), (0.60, 0.98, 0.3), (0.76, 1.00, 0.0), (1.00, 0.80, 0.0)])
-        t_twist = heval(u, [(0.00, 0.0, 0.0), (0.14,-0.25, 0.0), (0.26, 0.65, 0.0), (0.44,-0.72, 0.0), (0.60, 0.90, 0.0), (0.76, 0.68, 0.0), (1.00, 0.0, 0.0)])
-        t_lean = heval(u, [(0.00, ARCH_LEAN, 0.0), (0.14, -0.35, 0.0), (0.26, 0.34, 0.0), (0.44, -0.45, 0.0), (0.60, 0.46, 0.0), (0.76, 0.32, 0.0), (1.00, ARCH_LEAN, 0.0)])
-        p_pitch = heval(u, [(0.00, ARCH_PELVIS, 0.0), (0.26, 0.06, 0.0), (0.44, 0.22, 0.0), (0.60, 0.04, 0.0), (1.00, ARCH_PELVIS, 0.0)])
-        py_off = heval(u, [(0.00, 0.47, 0.0), (0.26, 0.45, 0.0), (0.44, 0.47, 0.0), (0.60, 0.43, 0.0), (1.00, 0.47, 0.0)])
-        l_sw = heval(u, [(0.00, ARCH_SWING, 0.0), (0.14, 0.62, 0.0), (0.26,-0.78, 0.0), (0.42, 0.45, 0.0), (0.60, 0.65, 0.0), (1.00, ARCH_SWING, 0.0)])
-        l_elb = heval(u, [(0.00, ARCH_ELB, 0.0), (0.14, 1.48, 0.0), (0.26, 0.08, 0.0), (0.44, 1.38, 0.0), (1.00, ARCH_ELB, 0.0)])
-        l_yaw = heval(u, [(0.00,-0.12, 0.0), (0.26, 0.08, 0.0), (0.60, 0.32, 0.0), (1.00,-0.12, 0.0)])
-        r_sw = heval(u, [(0.00, ARCH_SWING, 0.0), (0.26, 0.85, 0.0), (0.44, 1.15, 0.0), (0.60,-0.88, 0.0), (0.76,-0.68, 0.0), (1.00, ARCH_SWING, 0.0)])
-        r_elb = heval(u, [(0.00, ARCH_ELB, 0.0), (0.44, 1.55, 0.0), (0.60, 0.06, 0.0), (0.76, 0.18, 0.0), (1.00, ARCH_ELB, 0.0)])
-        r_yaw = heval(u, [(0.00, 0.12, 0.0), (0.44,-0.45, 0.0), (0.60,-0.10, 0.0), (1.00, 0.12, 0.0)])
-        arm_l = ArmPose(mode="fk", swing=l_sw, yaw=l_yaw, roll=heval(u, [(0.00,-0.52, 0.0), (0.26,-0.25, 0.0), (0.60,-0.30, 0.0), (1.00,-0.52, 0.0)]), elbow=l_elb)
-        arm_r = ArmPose(mode="fk", swing=r_sw, yaw=r_yaw, roll=heval(u, [(0.00, 0.52, 0.0), (0.44, 0.32, 0.0), (0.60, 0.25, 0.0), (1.00, 0.52, 0.0)]), elbow=r_elb)
-        pose = Pose(
-            py_off=py_off, torso_lean=t_lean, torso_twist=t_twist, pelvis_pitch=p_pitch,
-            waist_z_off=heval(u, [(0.00, ARCH_WZ, 0.0), (0.26, 0.02, 0.0), (0.60, 0.03, 0.0), (1.00, ARCH_WZ, 0.0)]),
-            rag_roll=heval(u, [(0.00, 0.0, 0.0), (0.26,-0.26, 0.0), (0.44, 0.32, 0.0), (0.60,-0.36, 0.0), (1.00, 0.0, 0.0)]),
-            sh_l_z=heval(u, [(0.00, ARCH_SH_Z, 0.0), (0.26, 0.12, 0.0), (0.60,-0.06, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
-            sh_r_z=heval(u, [(0.00, ARCH_SH_Z, 0.0), (0.44,-0.10, 0.0), (0.60, 0.14, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
-            sh_l_y=heval(u, [(0.00, ARCH_SH_Y, 0.0), (0.26, 0.03, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
-            sh_r_y=heval(u, [(0.00, ARCH_SH_Y, 0.0), (0.60, 0.04, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
-            head_pitch=heval(u, [(0.00, ARCH_HP, 0.0), (0.26,-0.20, 0.0), (0.60,-0.22, 0.0), (1.00, ARCH_HP, 0.0)]) + 0.10 * h_snap_p,
-            head_roll=0.22 * h_snap_r + 0.08 * h_shud_r,
-            foot_lunge=True,
-            leg_l_ang=heval(u, [(0.00,-0.46, 0.0), (0.26,-0.64, 0.0), (0.60,-0.78, 0.0), (1.00,-0.46, 0.0)]),
-            leg_r_ang=heval(u, [(0.00,-0.46, 0.0), (0.26, 0.08, 0.0), (0.60, 0.24, 0.0), (1.00,-0.46, 0.0)]),
-            leg_l_roll=-0.16, leg_r_roll=0.16,
-            knee_l_ang=heval(u, [(0.00, 0.76, 0.0), (0.26, 0.94, 0.0), (0.60, 1.08, 0.0), (1.00, 0.76, 0.0)]),
-            knee_r_ang=heval(u, [(0.00, 0.76, 0.0), (0.26, 0.38, 0.0), (0.60, 0.30, 0.0), (1.00, 0.76, 0.0)]),
-            arm_r=arm_r, arm_l=arm_l,
-        )
-        hit = "hand_l" if (0.20 < u < 0.31) else ("hand_r" if (0.52 < u < 0.67) else None)
-        return pose, py_off, step_d, hit
-
-    elif state == "GORILLA_HOOK":
-        # Coils even deeper back & twisted out of the back-bend -> catapults forward in a devastating looping hook!
-        step_d = heval(u, [(0.00, 0.0, 0.0), (0.36,-0.18, 0.0), (0.55, 1.05, 0.4), (0.72, 1.12, 0.0), (1.00, 0.90, 0.0)])
-        t_twist = heval(u, [(0.00, 0.0, 0.0), (0.36,-1.15, 0.0), (0.55, 1.20, 0.0), (0.74, 0.95, 0.0), (1.00, 0.0, 0.0)])
-        py_off = heval(u, [(0.00, 0.47, 0.0), (0.36, 0.43, 0.0), (0.55, 0.45, 0.0), (1.00, 0.47, 0.0)])
-        arm_r = ArmPose(
-            mode="fk",
-            swing=heval(u, [(0.00, ARCH_SWING, 0.0), (0.36, 1.10, 0.0), (0.55,-0.55, 0.0), (0.72,-0.30, 0.0), (1.00, ARCH_SWING, 0.0)]),
-            yaw=heval(u, [(0.00, 0.12, 0.0), (0.36,-1.15, 0.0), (0.55, 0.95, 0.0), (0.74, 0.82, 0.0), (1.00, 0.12, 0.0)]),
-            roll=heval(u, [(0.00, 0.52, 0.0), (0.36, 1.12, 0.0), (0.55, 0.95, 0.0), (1.00, 0.52, 0.0)]),
-            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.36, 0.72, 0.0), (0.55, 0.48, 0.0), (1.00, ARCH_ELB, 0.0)]),
-        )
-        arm_l = ArmPose(
-            mode="fk",
-            swing=heval(u, [(0.00, ARCH_SWING, 0.0), (0.36, 0.35, 0.0), (0.55, 0.85, 0.0), (1.00, ARCH_SWING, 0.0)]),
-            yaw=heval(u, [(0.00,-0.12, 0.0), (0.36, 0.45, 0.0), (0.55,-0.35, 0.0), (1.00,-0.12, 0.0)]),
-            roll=-0.52,
-            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.36, 1.15, 0.0), (0.55, 1.25, 0.0), (1.00, ARCH_ELB, 0.0)]),
-        )
-        pose = Pose(
-            py_off=py_off,
-            torso_lean=heval(u, [(0.00, ARCH_LEAN, 0.0), (0.36, ARCH_LEAN - 0.12, 0.0), (0.55, 0.42, 0.0), (0.74, 0.25, 0.0), (1.00, ARCH_LEAN, 0.0)]),
-            torso_twist=t_twist,
-            pelvis_pitch=heval(u, [(0.00, ARCH_PELVIS, 0.0), (0.36, 0.30, 0.0), (0.55, 0.04, 0.0), (1.00, ARCH_PELVIS, 0.0)]),
-            waist_z_off=heval(u, [(0.00, ARCH_WZ, 0.0), (0.36, -0.06, 0.0), (0.55, 0.03, 0.0), (1.00, ARCH_WZ, 0.0)]),
-            rag_roll=heval(u, [(0.00, 0.0, 0.0), (0.36, 0.46, 0.0), (0.55,-0.46, 0.0), (0.74,-0.32, 0.0), (1.00, 0.0, 0.0)]),
-            head_pitch=heval(u, [(0.00, ARCH_HP, 0.0), (0.36, 0.25, 0.0), (0.55,-0.22, 0.0), (1.00, ARCH_HP, 0.0)]) + 0.12 * h_snap_p,
-            head_roll=0.25 * h_snap_r + 0.09 * h_shud_r,
-            sh_r_z=heval(u, [(0.00, ARCH_SH_Z, 0.0), (0.36,-0.12, 0.0), (0.55, 0.14, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
-            sh_l_z=ARCH_SH_Z,
-            sh_r_y=ARCH_SH_Y, sh_l_y=ARCH_SH_Y,
-            foot_lunge=True,
-            leg_l_ang=heval(u, [(0.00,-0.46, 0.0), (0.36,-0.55, 0.0), (0.55,-0.80, 0.0), (1.00,-0.46, 0.0)]),
-            leg_r_ang=heval(u, [(0.00,-0.46, 0.0), (0.36,-0.62, 0.0), (0.55, 0.28, 0.0), (1.00,-0.46, 0.0)]),
-            leg_l_roll=-0.18, leg_r_roll=0.18,
-            knee_l_ang=heval(u, [(0.00, 0.76, 0.0), (0.36, 0.85, 0.0), (0.55, 1.15, 0.0), (1.00, 0.76, 0.0)]),
-            knee_r_ang=heval(u, [(0.00, 0.76, 0.0), (0.36, 0.98, 0.0), (0.55, 0.32, 0.0), (1.00, 0.76, 0.0)]),
-            arm_r=arm_r, arm_l=arm_l,
-        )
-        hit = "hand_r" if (0.46 < u < 0.62) else None
-        return pose, py_off, step_d, hit
-
     elif state == "CRAB_KICK":
         # Drunken-master zombie -> MUSCLES-GIVING-OUT FALL -> VERTICAL HANDSTAND -> SLOW BACK-BENDING BRIDGE DESCENT!
         # 1. 0.00-0.27: Erratic zombie twitching -> back collapses deeper as muscles give out, accelerating backward onto hand_r.
@@ -1435,34 +1357,42 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
         return pose, py_off, step_d, hit
 
     else:
-        # DOUBLE_SLAM: Arches WAY BACK like a catapult with fists overhead -> whips violently forward slamming dirt!
-        step_d = heval(u, [(0.00, 0.0, 0.0), (0.38,-0.12, 0.0), (0.56, 0.68, 0.2), (0.76, 0.72, 0.0), (1.00, 0.62, 0.0)])
-        py_off = heval(u, [(0.00, 0.47, 0.0), (0.38, 0.62, 0.0), (0.56, 0.34, 0.0), (0.74, 0.36, 0.0), (1.00, 0.47, 0.0)])
-        a_sw = heval(u, [(0.00, ARCH_SWING, 0.0), (0.38,-1.85, 0.0), (0.56, 0.08, 0.0), (0.74, 0.14, 0.0), (1.00, ARCH_SWING, 0.0)])
-        a_elb = heval(u, [(0.00, ARCH_ELB, 0.0), (0.38, 0.55, 0.0), (0.56, 0.18, 0.0), (0.74, 0.22, 0.0), (1.00, ARCH_ELB, 0.0)])
-        arm_r = ArmPose(mode="fk", swing=a_sw, yaw=0.14, roll=0.48, elbow=a_elb)
-        arm_l = ArmPose(mode="fk", swing=a_sw, yaw=-0.14, roll=-0.48, elbow=a_elb)
+        # FLINCH: Stagger-recoil when Teehee breaks Ham-Bear's poise with a heavy greatsword blow!
+        step_d = heval(u, [(0.00, 0.0, 0.0), (0.28, -0.58, -1.5), (0.65, -0.62, 0.0), (1.00, -0.52, 0.0)])
+        py_off = heval(u, [(0.00, 0.47, 0.0), (0.28, 0.43, 0.0), (1.00, 0.47, 0.0)])
+        arm_r = ArmPose(
+            mode="fk",
+            swing=heval(u, [(0.00, ARCH_SWING, 0.0), (0.28, -0.45, 0.0), (1.00, ARCH_SWING, 0.0)]),
+            yaw=heval(u, [(0.00, 0.12, 0.0), (0.28, -0.65, 0.0), (1.00, 0.12, 0.0)]),
+            roll=heval(u, [(0.00, 0.52, 0.0), (0.28, 1.05, 0.0), (1.00, 0.52, 0.0)]),
+            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.28, 0.65, 0.0), (1.00, ARCH_ELB, 0.0)]),
+        )
+        arm_l = ArmPose(
+            mode="fk",
+            swing=heval(u, [(0.00, ARCH_SWING, 0.0), (0.28, -0.35, 0.0), (1.00, ARCH_SWING, 0.0)]),
+            yaw=heval(u, [(0.00, -0.12, 0.0), (0.28, 0.65, 0.0), (1.00, -0.12, 0.0)]),
+            roll=heval(u, [(0.00, -0.52, 0.0), (0.28, -1.05, 0.0), (1.00, -0.52, 0.0)]),
+            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.28, 0.65, 0.0), (1.00, ARCH_ELB, 0.0)]),
+        )
         pose = Pose(
             py_off=py_off,
-            torso_lean=heval(u, [(0.00, ARCH_LEAN, 0.0), (0.38, ARCH_LEAN - 0.24, 0.0), (0.56, 0.78, 0.0), (0.74, 0.68, 0.0), (1.00, ARCH_LEAN, 0.0)]),
-            pelvis_pitch=heval(u, [(0.00, ARCH_PELVIS, 0.0), (0.38, 0.34, 0.0), (0.56, 0.18, 0.0), (1.00, ARCH_PELVIS, 0.0)]),
-            waist_z_off=heval(u, [(0.00, ARCH_WZ, 0.0), (0.38,-0.07, 0.0), (0.56, 0.04, 0.0), (1.00, ARCH_WZ, 0.0)]),
-            head_pitch=heval(u, [(0.00, ARCH_HP, 0.0), (0.38,-0.25, 0.0), (0.56,-0.10, 0.0), (1.00, ARCH_HP, 0.0)]),
-            head_roll=0.20 * h_snap_r + 0.10 * h_shud_r,
-            sh_r_y=heval(u, [(0.00, ARCH_SH_Y, 0.0), (0.38, 0.12, 0.0), (0.56,-0.08, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
-            sh_l_y=heval(u, [(0.00, ARCH_SH_Y, 0.0), (0.38, 0.12, 0.0), (0.56,-0.08, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
-            sh_r_z=heval(u, [(0.00, ARCH_SH_Z, 0.0), (0.56, 0.06, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
-            sh_l_z=heval(u, [(0.00, ARCH_SH_Z, 0.0), (0.56, 0.06, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
+            torso_lean=heval(u, [(0.00, ARCH_LEAN, 0.0), (0.28, ARCH_LEAN - 0.55, 0.0), (0.65, ARCH_LEAN - 0.25, 0.0), (1.00, ARCH_LEAN, 0.0)]),
+            torso_twist=heval(u, [(0.00, 0.0, 0.0), (0.28, -0.45, 0.0), (1.00, 0.0, 0.0)]),
+            pelvis_pitch=heval(u, [(0.00, ARCH_PELVIS, 0.0), (0.28, 0.52, 0.0), (1.00, ARCH_PELVIS, 0.0)]),
+            waist_z_off=ARCH_WZ,
+            rag_roll=heval(u, [(0.00, 0.0, 0.0), (0.28, 0.36, 0.0), (1.00, 0.0, 0.0)]),
+            head_pitch=heval(u, [(0.00, ARCH_HP, 0.0), (0.28, 0.65, 0.0), (1.00, ARCH_HP, 0.0)]),
+            head_roll=heval(u, [(0.00, 0.0, 0.0), (0.28, -0.42, 0.0), (1.00, 0.0, 0.0)]),
+            sh_r_z=ARCH_SH_Z, sh_l_z=ARCH_SH_Z, sh_r_y=ARCH_SH_Y, sh_l_y=ARCH_SH_Y,
             foot_lunge=True,
-            leg_l_ang=heval(u, [(0.00,-0.46, 0.0), (0.38,-0.18, 0.0), (0.56,-0.95, 0.0), (0.74,-0.88, 0.0), (1.00,-0.46, 0.0)]),
-            leg_r_ang=heval(u, [(0.00,-0.46, 0.0), (0.38,-0.18, 0.0), (0.56,-0.95, 0.0), (0.74,-0.88, 0.0), (1.00,-0.46, 0.0)]),
-            leg_l_roll=-0.20, leg_r_roll=0.20,
-            knee_l_ang=heval(u, [(0.00, 0.76, 0.0), (0.38, 0.34, 0.0), (0.56, 1.48, 0.0), (0.74, 1.38, 0.0), (1.00, 0.76, 0.0)]),
-            knee_r_ang=heval(u, [(0.00, 0.76, 0.0), (0.38, 0.34, 0.0), (0.56, 1.48, 0.0), (0.74, 1.38, 0.0), (1.00, 0.76, 0.0)]),
+            leg_l_ang=heval(u, [(0.00, -0.46, 0.0), (0.28, -0.68, 0.0), (1.00, -0.46, 0.0)]),
+            leg_r_ang=heval(u, [(0.00, -0.46, 0.0), (0.28, -0.22, 0.0), (1.00, -0.46, 0.0)]),
+            leg_l_roll=-0.18, leg_r_roll=0.18,
+            knee_l_ang=heval(u, [(0.00, 0.76, 0.0), (0.28, 1.02, 0.0), (1.00, 0.76, 0.0)]),
+            knee_r_ang=heval(u, [(0.00, 0.76, 0.0), (0.28, 0.52, 0.0), (1.00, 0.76, 0.0)]),
             arm_r=arm_r, arm_l=arm_l,
         )
-        hit = "hand_r" if (0.50 < u < 0.62) else None
-        return pose, py_off, step_d, hit
+        return pose, py_off, step_d, None
 
 
 # ---------------------------------------------------------------------------
