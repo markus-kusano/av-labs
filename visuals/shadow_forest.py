@@ -66,7 +66,13 @@ for _ai, _arg in enumerate(sys.argv[1:], 1):
     elif _arg == "--demo-fight":
         DEMO_FIGHT = True
 MOVESET_DEMO = ("--demo" in sys.argv) or (DEMO_MOVE is not None) or DEMO_BEAR
-WAV_PATH = str(OUT_DIR / "stage15_b_bukem_dnb_extended.wav")
+_DEFAULT_SH_WAV = OUT_DIR / "silent_hill_dark_ambient.wav"
+WAV_PATH = str(_DEFAULT_SH_WAV if _DEFAULT_SH_WAV.exists() else (OUT_DIR / "stage15_b_bukem_dnb_extended.wav"))
+for _mi, _marg in enumerate(sys.argv[1:], 1):
+    if _marg.startswith("--music="):
+        WAV_PATH = _marg.split("=", 1)[1].strip()
+    elif _marg == "--music" and _mi + 1 < len(sys.argv):
+        WAV_PATH = sys.argv[_mi + 1].strip()
 if DEMO_FIGHT:
     OUT_MP4 = str(OUT_DIR / "teehee_vs_hambear.mp4")
 elif DEMO_BEAR:
