@@ -1133,6 +1133,7 @@ void main() {
     if (u_is_glow == 1) {
         float d = length(v_uv - vec2(0.5, 0.5)) * 2.0;
         float falloff = pow(max(0.0, 1.0 - d), 2.6);
+        if (falloff <= 0.005) discard;
         vec3 g_col = mix(u_glow_col, vec3(1.0, 0.94, 0.96), falloff * 0.65);
         f_color = vec4(g_col, falloff * u_alpha);
         return;
@@ -5155,7 +5156,7 @@ def main():
         cam_right = cam_right / (np.linalg.norm(cam_right) + 1e-6)
         cam_up = np.cross(cam_right, cam_fwd)
         ctx.disable(moderngl.DEPTH_TEST)
-        ctx.depth_mask = False
+        fbo.depth_mask = False
         sky_prog["u_cam_fwd"].write(cam_fwd.tobytes())
         sky_prog["u_cam_right"].write(cam_right.tobytes())
         sky_prog["u_cam_up"].write(cam_up.tobytes())
@@ -5176,7 +5177,7 @@ def main():
         draw(glow_quad, mat4_translate(moon_wpos[0], moon_wpos[1], moon_wpos[2]) @ bb_moon @ mat4_scale(22.0, 22.0, 1.0), alpha=0.34, is_glow=1)
 
         # Enable 3D depth test for the low-poly moon so its face & cherry crochet hat self-occlude cleanly!
-        ctx.depth_mask = True
+        fbo.depth_mask = True
         ctx.enable(moderngl.DEPTH_TEST)
         moon_yaw = float(np.arctan2(eye[0] - moon_wpos[0], eye[2] - moon_wpos[2]))
         moon_pitch = -0.10 + np.sin(t * 0.35) * 0.03
@@ -5423,9 +5424,9 @@ def main():
                 bb_rot_e[:3, :3] = view[:3, :3].T
                 horn_w = (u_root @ np.array([0.0, 0.78, 0.55, 1.0], dtype=np.float32))[:3]
                 gl_sc = 0.55 + 0.25 * np.sin(t * 36.0)
-                ctx.depth_mask = False
+                fbo.depth_mask = False
                 draw(glow_quad, mat4_translate(horn_w[0], horn_w[1], horn_w[2]) @ bb_rot_e @ mat4_scale(gl_sc, gl_sc, 1.0), alpha=0.65, is_glow=1, glow_col=(1.0, 0.25, 0.52))
-                ctx.depth_mask = True
+                fbo.depth_mask = True
             if e["state"] == "LUNGE" or (e["state"] == "WINDUP" and e["timer"] >= e["dur"] - dt_p):
                 chest_w = (u_root @ np.array([0.0, -0.18, -0.10, 1.0], dtype=np.float32))[:3]
                 horn_w = (h_u_root @ np.array([0.0, 0.44, 0.22, 1.0], dtype=np.float32))[:3]
@@ -5455,9 +5456,9 @@ def main():
                         et_verts.extend([pt[0], pt[1], pt[2], 0.0, 1.0, 0.0, uu, vv, 1.0, 1.0, 1.0])
                 if et_verts:
                     et_vao = upload_mesh(np.array(et_verts, dtype=np.float32))
-                    ctx.depth_mask = False
+                    fbo.depth_mask = False
                     draw(et_vao, mat4_identity(), is_trail=2)
-                    ctx.depth_mask = True
+                    fbo.depth_mask = True
                     et_vao.release()
 
 
@@ -5539,9 +5540,9 @@ def main():
                         st_verts.extend([pt[0], pt[1], pt[2], 0.0, 1.0, 0.0, uu, vv, 1.0, 1.0, 1.0])
                 if st_verts:
                     st_vao = upload_mesh(np.array(st_verts, dtype=np.float32))
-                    ctx.depth_mask = False
+                    fbo.depth_mask = False
                     draw(st_vao, mat4_identity(), is_trail=2)
-                    ctx.depth_mask = True
+                    fbo.depth_mask = True
                     st_vao.release()
 
         # Soul Orb Bursts from felled unicorns
@@ -5653,9 +5654,9 @@ def main():
                             ht_verts.extend([pt[0], pt[1], pt[2], 0.0, 1.0, 0.0, uu, vv, 1.0, 1.0, 1.0])
                     if ht_verts:
                         ht_vao = upload_mesh(np.array(ht_verts, dtype=np.float32))
-                        ctx.depth_mask = False
+                        fbo.depth_mask = False
                         draw(ht_vao, mat4_identity(), is_trail=3)
-                        ctx.depth_mask = True
+                        fbo.depth_mask = True
                         ht_vao.release()
 
         # 4d. Render Flying Cream Puff Projectiles!
@@ -5800,9 +5801,9 @@ def main():
             bb_rot_l = np.eye(4, dtype=np.float32)
             bb_rot_l[:3, :3] = view[:3, :3].T
             lan_w = (lan_mat @ np.array([0.0, 0.0, 0.0, 1.0], dtype=np.float32))[:3]
-            ctx.depth_mask = False
+            fbo.depth_mask = False
             draw(glow_quad, mat4_translate(lan_w[0], lan_w[1], lan_w[2]) @ bb_rot_l @ mat4_scale(0.62, 0.62, 1.0), alpha=0.45, is_glow=1, glow_col=(1.0, 0.72, 0.28))
-            ctx.depth_mask = True
+            fbo.depth_mask = True
 
             # Articulated 2-bone Arms & Legs via rig.draw_limbs() + Sculpted Gauntlets & Sabaton Boots + Greatsword!
             draw_limbs(draw, tj, {
@@ -6116,9 +6117,9 @@ def main():
                     t_verts.extend([pt[0], pt[1], pt[2], 0.0, 1.0, 0.0, uu, vv, 1.0, 1.0, 1.0])
             if t_verts:
                 t_vao = upload_mesh(np.array(t_verts, dtype=np.float32))
-                ctx.depth_mask = False
+                fbo.depth_mask = False
                 draw(t_vao, mat4_identity(), is_trail=1)
-                ctx.depth_mask = True
+                fbo.depth_mask = True
                 t_vao.release()
 
         # Ground-slam / ground-scrape dust puffs!
@@ -6172,7 +6173,7 @@ def main():
 
         # Expanding glowing ground shockwave rings (slams, launches, parries, bounces!)
         new_sw = []
-        ctx.depth_mask = False
+        fbo.depth_mask = False
         for sw in shockwaves:
             sw["age"] += dt_p
             if sw["age"] < sw["life"]:
@@ -6211,7 +6212,7 @@ def main():
                         _ghost_draw(gs_blade, gj["weapon_r"] @ mat4_translate(0, 0.22, 0))
                 new_ai_g.append(ag)
         afterimages = new_ai_g
-        ctx.depth_mask = True
+        fbo.depth_mask = True
 
         # Floating Pastel-Pink Recovery Heart Drops (classic Zelda blink-out in final 2.0s before despawning!)
         for hd in heart_drops:
@@ -6227,7 +6228,7 @@ def main():
         n_mat = mat4_translate(navi_pos[0], navi_pos[1], navi_pos[2])
         flap = np.sin(t * 28.0) * 0.45
         draw(navi_core, n_mat, emissive=1.35)
-        ctx.depth_mask = False
+        fbo.depth_mask = False
         draw(navi_wing_top, n_mat @ mat4_translate(0.03, 0.04, -0.02) @ mat4_rot_z(0.65 + flap), emissive=0.85, alpha=0.72)
         draw(navi_wing_top, n_mat @ mat4_translate(-0.03, 0.04, -0.02) @ mat4_rot_y(np.pi) @ mat4_rot_z(0.65 + flap), emissive=0.85, alpha=0.72)
         draw(navi_wing_bot, n_mat @ mat4_translate(0.02, -0.03, -0.02) @ mat4_rot_z(-0.55 - flap * 0.6), emissive=0.78, alpha=0.62)
@@ -6237,7 +6238,7 @@ def main():
         bb_rot[:3, :3] = view[:3, :3].T
         pulse_h = 1.0 + 0.08 * np.sin(t * 8.0)
         draw(glow_quad, n_mat @ bb_rot @ mat4_scale(pulse_h, pulse_h, 1.0), alpha=0.58, is_glow=1)
-        ctx.depth_mask = True
+        fbo.depth_mask = True
 
         # Top-Left Continuous Dark Souls HP + Stamina Bar HUD
         if player_hp_trail > player_hp:
@@ -6281,7 +6282,7 @@ def main():
                 _fw = bw * _hf
                 draw(hpbar_fill, _base_m @ mat4_translate(-0.5 * bw + 0.5 * _fw, 0.0, 0.008) @ mat4_scale(_fw, bh, 1.0), emissive=0.62, alpha=0.92)
 
-        ctx.depth_mask = False
+        fbo.depth_mask = False
         for ge in generic_enemies:
             if not ge["spec"].is_boss:
                 _draw_enemy_hpbar(ge["x"], ge["z"], ge["hp"], ge["max_hp"], ge.get("hp_trail"), bw=1.12, bh=0.070, y_off=0.15)
@@ -6297,7 +6298,7 @@ def main():
         for _lc in layer_cakes:
             if _lc["state"] not in ("DYING", "DEAD"):
                 _draw_enemy_hpbar(_lc["x"], _lc["z"], _lc["hp"], 10.0, bw=1.18, bh=0.068, y_off=0.14)
-        ctx.depth_mask = True
+        fbo.depth_mask = True
 
         ctx.disable(moderngl.DEPTH_TEST)
         draw(hud_quad, mat4_identity(), tex=tex_hud, is_hud=1)

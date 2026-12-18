@@ -33,8 +33,8 @@ from rig import (
 # ---------------------------------------------------------------------------
 
 MR_MINION_RIG = RigSpec(
-    shoulder_x=0.22,
-    shoulder_y=0.68,
+    shoulder_x=0.27,
+    shoulder_y=0.45,
     upper_arm_len=0.30,
     forearm_len=0.31,
     ik_l1=0.31,
@@ -43,17 +43,17 @@ MR_MINION_RIG = RigSpec(
     hip_y=0.04,
     thigh_len=0.34,
     shin_len=0.36,
-    waist_y=0.38,
-    neck_y=0.86,
+    waist_y=0.25,
+    neck_y=0.52,
     height_scale=0.96,
-    root_scale=0.86,
+    root_scale=0.88,
     hand_offset_y=-0.29,
     hand_offset_z=0.04,
     grip_offset_y=-0.28,
     grip_offset_z=0.04,
     weapon_base_pitch=1.05,
-    belly_pos=(0.0, 0.36, 0.16),
-    back_pos=(0.0, 0.62, -0.15),
+    belly_pos=(0.0, 0.24, 0.22),
+    back_pos=(0.0, 0.42, -0.20),
 )
 
 
@@ -123,102 +123,88 @@ def build_mr_minion_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) ->
     stone_flint = (0.60, 0.62, 0.66)  # Chipped flint/stone spearhead
     stone_edge  = (0.78, 0.80, 0.84)  # Sharp flaked stone ridge
 
-    # 1. Gaunt, skinny hollowed-out pelvis + undulating rib-bulging pill torso!
+    # 1. Chubby, rotund chibi plushie bean body (no ribs — plump mustard-yellow belly & compact torso!)
     torso_lower = upload_mesh(make_lathe([
-        (0.11, 0.00), (0.145, 0.12), (0.14, 0.24), (0.105, 0.35), (0.095, 0.40),
-    ], segs=10, color=skin_hollow, rx_scale=1.08, rz_scale=0.86))
+        (0.14, 0.00), (0.225, 0.08), (0.245, 0.17), (0.235, 0.25), (0.220, 0.29),
+    ], segs=12, color=skin_pale, rx_scale=1.12, rz_scale=1.04))
 
-    # Undulating malnourished torso: pinched sunken gut -> 4 protruding rib-bulges under taut skin!
     torso_upper = upload_mesh(make_lathe([
-        (0.092, 0.38),
-        (0.105, 0.44),
-        (0.152, 0.49), (0.128, 0.53),   # Lower rib ridge + intercostal hollow
-        (0.172, 0.58), (0.142, 0.62),   # Mid rib ridge + hollow
-        (0.184, 0.67), (0.156, 0.71),   # Upper rib ridge + hollow
-        (0.190, 0.76), (0.165, 0.83), (0.115, 0.88),
-    ], segs=12, color=skin_pale, rx_scale=1.10, rz_scale=0.84))
+        (0.222, 0.24), (0.242, 0.34), (0.232, 0.45), (0.210, 0.54), (0.175, 0.59),
+    ], segs=12, color=skin_pale, rx_scale=1.12, rz_scale=1.02))
 
-    # Flush rib-bulge rings hugging tightly under his taut yellow skin (no spikes poking into the air!)
-    rib_welt = upload_mesh(make_lathe([
-        (0.140, -0.020), (0.172, 0.000), (0.140, 0.020),
-    ], segs=12, color=skin_rib, rx_scale=1.12, rz_scale=0.88))
-    spine_bump = upload_mesh(make_lathe([
-        (0.010, 0.028), (0.024, 0.0), (0.010, -0.028),
-    ], segs=6, color=skin_rib))
-
-    # 2. Pill-dome minion head + olive-green eye-mask + huge googly eyes + manic grin + head sprout!
+    # 2. Big cute chibi pill-dome minion head + olive-green eye-mask + huge googly eyes + manic grin + head sprout!
     head_dome = upload_mesh(make_lathe([
-        (0.145, -0.02), (0.172, 0.05), (0.176, 0.15), (0.154, 0.25), (0.105, 0.32), (0.018, 0.35),
-    ], segs=12, color=skin_pale, rx_scale=1.08, rz_scale=0.90))
+        (0.205, -0.04), (0.224, 0.05), (0.222, 0.16), (0.196, 0.26), (0.135, 0.34), (0.020, 0.38),
+    ], segs=12, color=skin_pale, rx_scale=1.10, rz_scale=1.00))
 
-    # Olive-green mask band wrapping around his upper face (exact plushie vibe!)
+    # Olive-green mask band wrapping around his plump upper face (exact plushie vibe!)
     mask_band = upload_mesh(make_lathe([
-        (0.178, 0.10), (0.184, 0.16), (0.180, 0.22), (0.164, 0.26),
-    ], segs=12, color=mask_olive, rx_scale=1.10, rz_scale=0.93))
+        (0.226, 0.11), (0.232, 0.17), (0.224, 0.23), (0.202, 0.28),
+    ], segs=12, color=mask_olive, rx_scale=1.12, rz_scale=1.02))
     mask_snout = upload_mesh(make_lathe([
-        (0.018, 0.068), (0.088, 0.032), (0.095, -0.015), (0.052, -0.055), (0.012, -0.068),
-    ], segs=8, color=mask_olive, rx_scale=1.45, rz_scale=0.68))
+        (0.022, 0.075), (0.105, 0.036), (0.115, -0.018), (0.065, -0.060), (0.016, -0.075),
+    ], segs=8, color=mask_olive, rx_scale=1.48, rz_scale=0.70))
 
     eye_w = upload_mesh(make_lathe([
-        (0.012, 0.068), (0.064, 0.030), (0.068, -0.010), (0.050, -0.052), (0.012, -0.066),
-    ], segs=10, color=eye_white, rx_scale=1.02, rz_scale=0.62))
+        (0.014, 0.082), (0.078, 0.036), (0.082, -0.012), (0.062, -0.060), (0.014, -0.078),
+    ], segs=10, color=eye_white, rx_scale=1.04, rz_scale=0.62))
     eye_i = upload_mesh(make_lathe([
-        (0.010, 0.044), (0.045, 0.015), (0.045, -0.015), (0.010, -0.044),
+        (0.012, 0.052), (0.054, 0.018), (0.054, -0.018), (0.012, -0.052),
     ], segs=8, color=eye_iris, rx_scale=1.0, rz_scale=0.50))
     eye_p = upload_mesh(make_lathe([
-        (0.008, 0.026), (0.027, 0.010), (0.027, -0.010), (0.008, -0.026),
+        (0.010, 0.032), (0.033, 0.012), (0.033, -0.012), (0.010, -0.032),
     ], segs=8, color=eye_pupil, rx_scale=1.0, rz_scale=0.50))
-    brow = upload_mesh(make_box(0.105, 0.022, 0.028, leaf_dark))
+    brow = upload_mesh(make_box(0.125, 0.025, 0.030, leaf_dark))
 
     mouth_cav = upload_mesh(make_lathe([
-        (0.010, 0.042), (0.068, 0.020), (0.064, -0.018), (0.010, -0.042),
-    ], segs=8, color=mouth_red, rx_scale=1.35, rz_scale=0.38))
+        (0.012, 0.050), (0.082, 0.024), (0.078, -0.022), (0.012, -0.050),
+    ], segs=8, color=mouth_red, rx_scale=1.38, rz_scale=0.38))
     tongue = upload_mesh(make_lathe([
-        (0.008, 0.026), (0.040, 0.008), (0.036, -0.016), (0.008, -0.026),
-    ], segs=8, color=tongue_pink, rx_scale=1.20, rz_scale=0.40))
-    teeth = upload_mesh(make_box(0.095, 0.020, 0.016, teeth_ivory))
+        (0.010, 0.032), (0.048, 0.010), (0.044, -0.020), (0.010, -0.032),
+    ], segs=8, color=tongue_pink, rx_scale=1.22, rz_scale=0.40))
+    teeth = upload_mesh(make_box(0.115, 0.022, 0.018, teeth_ivory))
 
     # Little olive-green head sprout (stiffens & vibrates as telegraph!)
-    sprout_stem = upload_mesh(make_lathe([(0.014, 0.0), (0.010, 0.09), (0.006, 0.14)], segs=6, color=leaf_dark))
+    sprout_stem = upload_mesh(make_lathe([(0.016, 0.0), (0.012, 0.10), (0.008, 0.16)], segs=6, color=leaf_dark))
     sprout_leaf = upload_mesh(make_lathe([
-        (0.006, 0.0), (0.034, 0.045), (0.026, 0.095), (0.004, 0.135),
-    ], segs=6, color=leaf_tip, rx_scale=1.2, rz_scale=0.28))
+        (0.008, 0.0), (0.040, 0.050), (0.030, 0.105), (0.005, 0.150),
+    ], segs=6, color=leaf_tip, rx_scale=1.25, rz_scale=0.28))
 
-    # 3. Wiry Sakurai limbs (skinny bone-thin arms & legs + oversized expressive hands & feet!)
+    # 3. Long athletic Sakurai limbs (agile reach + oversized expressive hands & feet!)
     upper_arm = upload_mesh(make_lathe([
-        (0.046, 0.0), (0.038, -0.10), (0.034, -0.22), (0.040, -0.30),
+        (0.054, 0.0), (0.046, -0.10), (0.042, -0.22), (0.046, -0.30),
     ], segs=8, color=skin_pale))
     elbow = upload_mesh(make_lathe([
-        (0.010, 0.044), (0.044, 0.012), (0.044, -0.012), (0.010, -0.044),
+        (0.012, 0.048), (0.048, 0.014), (0.048, -0.014), (0.012, -0.048),
     ], segs=8, color=skin_hollow))
     forearm = upload_mesh(make_lathe([
-        (0.042, 0.0), (0.036, -0.12), (0.030, -0.24), (0.042, -0.31),
+        (0.048, 0.0), (0.044, -0.12), (0.038, -0.24), (0.048, -0.31),
     ], segs=8, color=skin_pale))
     hand = upload_mesh(make_lathe([
-        (0.036, 0.03), (0.062, -0.02), (0.058, -0.075), (0.032, -0.11),
+        (0.040, 0.03), (0.068, -0.02), (0.064, -0.075), (0.036, -0.11),
     ], segs=8, color=skin_pale, rx_scale=1.18, rz_scale=1.22))
 
     thigh = upload_mesh(make_lathe([
-        (0.060, 0.0), (0.052, -0.12), (0.042, -0.24), (0.046, -0.34),
-    ], segs=8, color=skin_pale, rx_scale=0.96, rz_scale=1.08))
+        (0.068, 0.0), (0.060, -0.12), (0.050, -0.24), (0.052, -0.34),
+    ], segs=8, color=skin_pale, rx_scale=0.98, rz_scale=1.08))
     knee = upload_mesh(make_lathe([
-        (0.012, 0.052), (0.052, 0.015), (0.052, -0.015), (0.012, -0.052),
+        (0.014, 0.056), (0.056, 0.016), (0.056, -0.016), (0.014, -0.056),
     ], segs=8, color=skin_hollow))
     shin = upload_mesh(make_lathe([
-        (0.046, 0.0), (0.050, -0.12), (0.036, -0.26), (0.042, -0.36),
+        (0.052, 0.0), (0.056, -0.12), (0.044, -0.26), (0.048, -0.36),
     ], segs=8, color=skin_pale))
     foot = upload_mesh(make_lathe([
-        (0.042, -0.05), (0.066, 0.02), (0.072, 0.11), (0.058, 0.19), (0.018, 0.23),
-    ], segs=8, color=skin_hollow, rx_scale=1.16, rz_scale=0.58))
+        (0.046, -0.05), (0.072, 0.02), (0.078, 0.11), (0.062, 0.19), (0.020, 0.23),
+    ], segs=8, color=skin_hollow, rx_scale=1.18, rz_scale=0.58))
 
-    # 4. Olive-green leaf belt + waving cape-physics SpringChain leaf skirt fronds!
-    leaf_belt = upload_mesh(make_lathe([(0.132, 0.34), (0.138, 0.38), (0.126, 0.41)], segs=10, color=leaf_dark, rx_scale=1.10, rz_scale=0.90))
+    # 4. Olive-green leaf belt + waving cape-physics SpringChain leaf skirt fronds around his chubby waist!
+    leaf_belt = upload_mesh(make_lathe([(0.238, 0.20), (0.248, 0.24), (0.236, 0.28)], segs=12, color=leaf_dark, rx_scale=1.13, rz_scale=1.05))
     leaf_seg_top = upload_mesh(make_lathe([
-        (0.044, 0.00), (0.066, -0.07), (0.058, -0.15),
-    ], segs=6, color=mask_olive, rx_scale=1.35, rz_scale=0.22))
+        (0.052, 0.00), (0.078, -0.07), (0.068, -0.15),
+    ], segs=6, color=mask_olive, rx_scale=1.38, rz_scale=0.22))
     leaf_seg_tip = upload_mesh(make_lathe([
-        (0.056, 0.00), (0.038, -0.08), (0.006, -0.16),
-    ], segs=6, color=leaf_tip, rx_scale=1.30, rz_scale=0.20))
+        (0.064, 0.00), (0.044, -0.08), (0.008, -0.16),
+    ], segs=6, color=leaf_tip, rx_scale=1.32, rz_scale=0.20))
 
     # 5. Primitive Gnarled Wooden & Chipped-Flint Stone Spear!
     spear_shaft = upload_mesh(make_lathe([
@@ -239,7 +225,6 @@ def build_mr_minion_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) ->
 
     return {
         "torso_lower": torso_lower, "torso_upper": torso_upper,
-        "rib_welt": rib_welt, "spine_bump": spine_bump,
         "head_dome": head_dome, "mask_band": mask_band, "mask_snout": mask_snout,
         "eye_white": eye_w, "eye_iris": eye_i, "eye_pupil": eye_p, "brow": brow,
         "mouth_cav": mouth_cav, "tongue": tongue, "teeth": teeth,
@@ -388,17 +373,12 @@ def draw_mr_minion(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: fl
     is_telegraph = (st == "DEEP_LUNGE" and 0.08 <= u_st <= 0.40) or (st == "SPOOKY_HOP" and 0.04 <= u_st <= 0.24)
     spear_pop = 1.30 if (hb == "spear" or (st == "DEEP_LUNGE" and 0.38 <= u_st <= 0.62) or (st == "QUICK_POKE" and 0.28 <= u_st <= 0.46)) else 1.0
 
-    # 1. Gaunt hollowed-out pelvis + rib-bulging yellow pill torso
+    # 1. Chubby, rotund chibi bean pelvis & torso + olive leaf belt
     draw_fn(meshes["torso_lower"], p_root, emissive=emissive)
     draw_fn(meshes["torso_upper"], u_torso, emissive=emissive)
     draw_fn(meshes["leaf_belt"], p_root, emissive=emissive)
 
-    # Flush protruding rib rings bulging right under his tight pale-yellow skin + bony spine bumps!
-    for ri, (ry, rsc) in enumerate(((0.49, 0.88), (0.58, 0.98), (0.67, 1.04), (0.76, 1.02))):
-        draw_fn(meshes["rib_welt"], u_torso @ mat4_translate(0.0, ry, 0.01) @ mat4_scale(rsc, 1.0, rsc), emissive=emissive + 0.04)
-        draw_fn(meshes["spine_bump"], u_torso @ mat4_translate(0.0, ry + 0.01, -0.145), emissive=emissive + 0.03)
-
-    # 2. Waving Cape-Physics Leaf Skirt (7 olive-green leaf fronds driven by SpringChain!)
+    # 2. Waving Cape-Physics Leaf Skirt (7 olive-green leaf fronds hugging his chubby waist!)
     if actor is not None:
         l_chains = actor.get("leaf_skirt_chains")
         if l_chains is None:
@@ -407,11 +387,11 @@ def draw_mr_minion(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: fl
         _p_rot = p_root[:3, :3]
         for lci in range(7):
             ang_l = (lci / 7.0) * 2.0 * np.pi + 0.22
-            lx = float(np.sin(ang_l)) * 0.135
-            lz = float(np.cos(ang_l)) * 0.115
-            anch = (p_root @ np.array([lx, 0.36, lz, 1.0], dtype=np.float32))[:3]
-            # Subtle radial outward leaf flare so fronds billow cleanly like a fluttering cape!
-            out_local = np.array([float(np.sin(ang_l)) * 2.4, -0.5, float(np.cos(ang_l)) * 2.4], dtype=np.float32)
+            lx = float(np.sin(ang_l)) * 0.255
+            lz = float(np.cos(ang_l)) * 0.235
+            anch = (p_root @ np.array([lx, 0.23, lz, 1.0], dtype=np.float32))[:3]
+            # Radial outward leaf flare so fronds billow cleanly around his plump belly like a cape!
+            out_local = np.array([float(np.sin(ang_l)) * 3.2, -0.4, float(np.cos(ang_l)) * 3.2], dtype=np.float32)
             wind_w = _p_rot @ out_local
             l_chains[lci].step(anch, 1.0 / 30.0, wind_vec=wind_w)
             for si, sm in enumerate(l_chains[lci].segment_matrices(0.155)):
@@ -432,34 +412,34 @@ def draw_mr_minion(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: fl
     draw_fn(meshes["spear_head"], _sh_m, emissive=_sh_em)
     draw_fn(meshes["spear_ridge"], _sh_m, emissive=_sh_em + 0.08)
 
-    # 5. Pill-Dome Minion Head + Olive-Green Mask + Huge Asymmetrical Googly Eyes + Manic Grin + Telegraph Sprout!
+    # 5. Chubby Pill-Dome Minion Head + Olive-Green Mask + Huge Asymmetrical Googly Eyes + Manic Grin + Telegraph Sprout!
     draw_fn(meshes["head_dome"], h_root, emissive=emissive)
     draw_fn(meshes["mask_band"], h_root, emissive=emissive)
-    draw_fn(meshes["mask_snout"], h_root @ mat4_translate(0.0, 0.145, 0.148), emissive=emissive)
+    draw_fn(meshes["mask_snout"], h_root @ mat4_translate(0.0, 0.155, 0.205), emissive=emissive)
 
     # Expressive huge googly eyes (asymmetrical plushie charm + manic twitch!)
     _e_sc = 1.22 if is_hurt else (1.06 if is_aggro else 1.0)
     _jit_x = float(np.sin(t * 52.0)) * (0.012 if (is_aggro or is_telegraph) else 0.004)
     _jit_y = float(np.cos(t * 41.0)) * (0.008 if (is_aggro or is_telegraph) else 0.003)
-    _br_y = 0.285 if is_hurt else (0.242 if is_aggro else 0.260)
+    _br_y = 0.305 if is_hurt else (0.262 if is_aggro else 0.280)
     _br_z = 0.24 if is_hurt else (-0.42 if is_aggro else -0.10)
-    for s_eye, sc_e, px_off in ((-1.0, 1.08, -0.006), (1.0, 0.96, 0.008)):
-        ey_m = h_root @ mat4_translate(s_eye * 0.068, 0.195, 0.142) @ mat4_scale(sc_e * _e_sc, sc_e * 1.06 * _e_sc, sc_e)
+    for s_eye, sc_e, px_off in ((-1.0, 1.08, -0.007), (1.0, 0.96, 0.009)):
+        ey_m = h_root @ mat4_translate(s_eye * 0.088, 0.210, 0.195) @ mat4_scale(sc_e * _e_sc, sc_e * 1.06 * _e_sc, sc_e)
         draw_fn(meshes["eye_white"], ey_m, emissive=emissive + 0.16)
-        draw_fn(meshes["eye_iris"], ey_m @ mat4_translate(px_off + _jit_x * s_eye, -0.004 + _jit_y, 0.036), emissive=emissive + 0.12)
-        draw_fn(meshes["eye_pupil"], ey_m @ mat4_translate((px_off + _jit_x * s_eye) * 1.2, -0.006 + _jit_y, 0.048), emissive=emissive)
-        draw_fn(meshes["brow"], h_root @ mat4_translate(s_eye * 0.072, _br_y, 0.155) @ mat4_rot_z(s_eye * _br_z), emissive=emissive)
+        draw_fn(meshes["eye_iris"], ey_m @ mat4_translate(px_off + _jit_x * s_eye, -0.004 + _jit_y, 0.044), emissive=emissive + 0.12)
+        draw_fn(meshes["eye_pupil"], ey_m @ mat4_translate((px_off + _jit_x * s_eye) * 1.2, -0.006 + _jit_y, 0.058), emissive=emissive)
+        draw_fn(meshes["brow"], h_root @ mat4_translate(s_eye * 0.090, _br_y, 0.210) @ mat4_rot_z(s_eye * _br_z), emissive=emissive)
 
     # Wide manic toothy grin + pink tongue
     _m_sc = 1.25 if is_hurt else (1.12 if is_aggro else 1.0)
-    m_mat = h_root @ mat4_translate(0.0, 0.055, 0.152) @ mat4_scale(_m_sc, _m_sc, 1.0)
+    m_mat = h_root @ mat4_translate(0.0, 0.055, 0.212) @ mat4_scale(_m_sc, _m_sc, 1.0)
     draw_fn(meshes["mouth_cav"], m_mat, emissive=emissive + 0.06)
-    draw_fn(meshes["tongue"], m_mat @ mat4_translate(0.0, -0.016, 0.014), emissive=emissive + 0.08)
-    draw_fn(meshes["teeth"], m_mat @ mat4_translate(0.0, 0.018, 0.016), emissive=emissive + 0.10)
+    draw_fn(meshes["tongue"], m_mat @ mat4_translate(0.0, -0.018, 0.016), emissive=emissive + 0.08)
+    draw_fn(meshes["teeth"], m_mat @ mat4_translate(0.0, 0.020, 0.018), emissive=emissive + 0.10)
 
     # Twitching olive-green head sprout (stiffens & vibrates rapidly during DEEP_LUNGE / SPOOKY_HOP telegraph!)
     _sp_vib = float(np.sin(t * 78.0)) * 0.28 if is_telegraph else float(np.sin(t * 6.5)) * 0.10
-    _sp_m = h_root @ mat4_translate(0.0, 0.34, -0.01) @ mat4_rot_z(_sp_vib) @ mat4_rot_x(-0.12 if is_telegraph else 0.08)
+    _sp_m = h_root @ mat4_translate(0.0, 0.37, -0.01) @ mat4_rot_z(_sp_vib) @ mat4_rot_x(-0.12 if is_telegraph else 0.08)
     _sp_em = emissive + (0.35 if is_telegraph else 0.04)
     draw_fn(meshes["sprout_stem"], _sp_m, emissive=_sp_em)
     draw_fn(meshes["sprout_leaf"], _sp_m @ mat4_translate(0.0, 0.10, 0.0) @ mat4_rot_z(0.68) @ mat4_rot_x(0.25), emissive=_sp_em)
