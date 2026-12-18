@@ -67,8 +67,8 @@ MR_MINION_MOVES = {
         "active": (0.28, 0.46), "threat_range": 2.75, "is_heavy": False, "dmg": 8,
         "category": "close_poke",
         "chains": (
-            {"at_u": 0.62, "max_dist": 2.30, "prob": 0.55, "next": "SPOOKY_HOP"},
-            {"at_u": 0.64, "max_dist": 2.95, "prob": 0.35, "next": "QUICK_POKE"},
+            {"at_u": 0.62, "max_dist": 2.40, "prob": 0.62, "next": "BACKFLIP"},
+            {"at_u": 0.64, "max_dist": 2.95, "prob": 0.28, "next": "QUICK_POKE"},
         ),
     },
     "DEEP_LUNGE": {
@@ -80,8 +80,18 @@ MR_MINION_MOVES = {
             {"u0": 0.52, "u1": 0.60, "socket": "foot_l", "count": 2, "spread": 0.16, "vx": 1.4, "vy": (0.4, 1.0), "life": 0.38, "shake": 0.08},
         ),
     },
+    "BACKFLIP": {
+        "enabled": True, "dur": 0.78, "demo_dur": 1.15, "track_end": 0.14, "track_speed": 8.0,
+        "end_cd": 0.28, "active": None, "threat_range": 0.0, "is_heavy": False, "dmg": 0,
+        "category": "evade",
+        "dust_events": (
+            {"u0": 0.14, "u1": 0.22, "socket": "foot_l", "count": 3, "spread": 0.20, "vx": 1.8, "vy": (0.4, 1.1), "life": 0.40, "shake": 0.06},
+            {"u0": 0.74, "u1": 0.82, "socket": "foot_r", "count": 3, "spread": 0.20, "vx": 1.6, "vy": (0.4, 1.0), "life": 0.38, "shake": 0.08},
+        ),
+    },
+    # Retired low hop (kept disabled in registry per workflow rules, still renderable via --demo-minion=SPOOKY_HOP)
     "SPOOKY_HOP": {
-        "enabled": True, "dur": 0.76, "demo_dur": 1.05, "track_end": 0.24, "track_speed": 9.0,
+        "enabled": False, "dur": 0.76, "demo_dur": 1.05, "track_end": 0.24, "track_speed": 9.0,
         "end_cd": 0.10, "active": None, "threat_range": 0.0, "is_heavy": False, "dmg": 0,
         "category": "gap_close",
         "chains": (
@@ -90,6 +100,41 @@ MR_MINION_MOVES = {
         "dust_events": (
             {"u0": 0.20, "u1": 0.27, "socket": "foot_l", "count": 3, "spread": 0.22, "vx": 2.0, "vy": (0.4, 1.1), "life": 0.42, "shake": 0.08},
             {"u0": 0.76, "u1": 0.84, "socket": "foot_r", "count": 3, "spread": 0.22, "vx": 1.8, "vy": (0.4, 1.0), "life": 0.40, "shake": 0.10},
+        ),
+    },
+    # Active surrealist signature moves (BELLY_BALLOON & POGO_SPEAR_VAULT kept disabled in registry for --demo-minion!)
+    "SPROUT_HELICOPTER": {
+        "enabled": True, "dur": 1.85, "demo_dur": 2.30, "track_end": 0.56, "track_speed": 7.5,
+        "active": (0.56, 0.78), "threat_range": 4.10, "is_heavy": True, "dmg": 16,
+        "category": "surreal",
+        "dust_events": (
+            {"u0": 0.12, "u1": 0.19, "socket": "foot_l", "count": 3, "spread": 0.24, "vx": 2.0, "vy": (0.5, 1.4), "life": 0.42, "shake": 0.10},
+            {"u0": 0.76, "u1": 0.86, "socket": "foot_r", "count": 4, "spread": 0.28, "vx": 2.4, "vy": (0.6, 1.7), "life": 0.48, "shake": 0.18},
+        ),
+    },
+    "EYE_POP_STALK": {
+        "enabled": True, "dur": 1.65, "demo_dur": 2.05, "track_end": 0.48, "track_speed": 7.8,
+        "active": (0.48, 0.72), "threat_range": 4.40, "is_heavy": True, "dmg": 16,
+        "category": "surreal",
+        "dust_events": (
+            {"u0": 0.46, "u1": 0.56, "socket": "foot_r", "count": 4, "spread": 0.24, "vx": 2.4, "vy": (0.6, 1.6), "life": 0.48, "shake": 0.18},
+        ),
+    },
+    "BELLY_BALLOON": {
+        "enabled": False, "dur": 2.15, "demo_dur": 2.60, "track_end": 0.52, "track_speed": 6.0,
+        "active": (0.54, 0.76), "threat_range": 4.30, "is_heavy": True, "dmg": 18,
+        "category": "surreal",
+        "dust_events": (
+            {"u0": 0.22, "u1": 0.28, "socket": "foot_l", "count": 3, "spread": 0.22, "vx": 1.8, "vy": (0.5, 1.2), "life": 0.42, "shake": 0.12},
+            {"u0": 0.42, "u1": 0.48, "socket": "foot_r", "count": 3, "spread": 0.22, "vx": 1.8, "vy": (0.5, 1.2), "life": 0.42, "shake": 0.12},
+        ),
+    },
+    "POGO_SPEAR_VAULT": {
+        "enabled": False, "dur": 2.05, "demo_dur": 2.50, "track_end": 0.50, "track_speed": 6.5,
+        "active": (0.62, 0.80), "threat_range": 3.90, "is_heavy": True, "dmg": 19,
+        "category": "surreal",
+        "dust_events": (
+            {"u0": 0.72, "u1": 0.82, "socket": "foot_l", "count": 5, "spread": 0.30, "vx": 2.5, "vy": (0.8, 1.9), "life": 0.52, "shake": 0.24},
         ),
     },
     "FLINCH": {
@@ -155,6 +200,9 @@ def build_mr_minion_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) ->
         (0.010, 0.032), (0.033, 0.012), (0.033, -0.012), (0.010, -0.032),
     ], segs=8, color=eye_pupil, rx_scale=1.0, rz_scale=0.50))
     brow = upload_mesh(make_box(0.125, 0.025, 0.030, leaf_dark))
+    eyestalk = upload_mesh(make_lathe([
+        (0.026, 0.0), (0.018, 0.50), (0.024, 1.0),
+    ], segs=7, color=skin_hollow))
 
     mouth_cav = upload_mesh(make_lathe([
         (0.012, 0.050), (0.082, 0.024), (0.078, -0.022), (0.012, -0.050),
@@ -226,7 +274,7 @@ def build_mr_minion_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) ->
     return {
         "torso_lower": torso_lower, "torso_upper": torso_upper,
         "head_dome": head_dome, "mask_band": mask_band, "mask_snout": mask_snout,
-        "eye_white": eye_w, "eye_iris": eye_i, "eye_pupil": eye_p, "brow": brow,
+        "eye_white": eye_w, "eye_iris": eye_i, "eye_pupil": eye_p, "brow": brow, "eyestalk": eyestalk,
         "mouth_cav": mouth_cav, "tongue": tongue, "teeth": teeth,
         "sprout_stem": sprout_stem, "sprout_leaf": sprout_leaf,
         "upper_arm": upper_arm, "elbow": elbow, "forearm": forearm, "hand": hand,
@@ -322,6 +370,138 @@ def eval_mr_minion_pose(state: str, u: float, wph: float, t: float) -> tuple:
             hit_bone = "spear"
         return pose, py_off, step_d, hit_bone
 
+    if state == "BACKFLIP":
+        # Cute tucked chibi 360-deg backward somersault evasive dodge!
+        pose.foot_lunge = True
+        step_d = heval(u, [(0.00, 0.00, 0.0), (0.16, 0.08, 0.0), (0.48, -1.45, -4.2), (0.78, -2.55, -0.6), (1.00, -2.65, 0.0)])
+        py_off = heval(u, [(0.00, 0.45, 0.0), (0.16, 0.24, 0.0), (0.48, 1.18, 0.0), (0.78, 0.24, 0.0), (1.00, 0.45, 0.0)])
+        pose.rag_pitch = heval(u, [(0.00, 0.00, 0.0), (0.16, 0.18, 0.0), (0.76, -2.0 * np.pi, 0.0), (1.00, -2.0 * np.pi, 0.0)])
+        pose.torso_lean = heval(u, [(0.00, 0.28, 0.0), (0.16, 0.52, 0.0), (0.48, -0.25, 0.0), (0.78, 0.56, 0.0), (1.00, 0.28, 0.0)])
+        # Tight adorable knee tuck mid-flip -> frog-squash landing!
+        pose.leg_l_roll, pose.leg_r_roll = -0.24, 0.24
+        pose.leg_l_ang = heval(u, [(0.00, -0.20, 0.0), (0.16, -0.72, 0.0), (0.46, -1.55, 0.0), (0.78, -0.76, 0.0), (1.00, -0.20, 0.0)])
+        pose.leg_r_ang = heval(u, [(0.00, -0.20, 0.0), (0.16, -0.72, 0.0), (0.46, -1.55, 0.0), (0.78, -0.76, 0.0), (1.00, -0.20, 0.0)])
+        pose.knee_l_ang = heval(u, [(0.00, 0.55, 0.0), (0.16, 1.55, 0.0), (0.46, 2.25, 0.0), (0.78, 1.62, 0.0), (1.00, 0.55, 0.0)])
+        pose.knee_r_ang = heval(u, [(0.00, 0.55, 0.0), (0.16, 1.55, 0.0), (0.46, 2.25, 0.0), (0.78, 1.62, 0.0), (1.00, 0.55, 0.0)])
+        pose.arm_r = ArmPose(mode="fk", swing=0.45, yaw=-0.15, roll=0.22, elbow=1.25, wrist_pitch=-0.35)
+        pose.arm_l = ArmPose(mode="fk", swing=0.45, yaw=0.25, roll=-0.45, elbow=1.35)
+        return pose, py_off, step_d, hit_bone
+
+    if state == "SPROUT_HELICOPTER":
+        # Brief hair-sprout telegraph (0..0.14) -> rapidly rockets UP & slightly back to dodge (0.14..0.38)
+        # -> on descent cocks spear way back behind shoulder (0.38..0.54) & uses spinning sprout to fly FORWARD into a horizontal spear strike (0.54..0.78)!
+        pose.foot_lunge = True
+        kick = float(np.sin(t * 32.0))
+        step_d = heval(u, [(0.00, 0.00, 0.0), (0.14, -0.08, 0.0), (0.36, -0.58, 0.0), (0.54, 0.45, 3.8), (0.72, 2.55, 2.5), (0.86, 2.75, 0.0), (1.00, 2.68, 0.0)])
+        py_off = heval(u, [(0.00, 0.45, 0.0), (0.13, 0.26, 0.0), (0.36, 2.25, 0.0), (0.52, 1.35, -3.0), (0.74, 0.42, 0.0), (0.84, 0.30, 0.0), (1.00, 0.45, 0.0)])
+        pose.torso_lean = heval(u, [(0.00, 0.25, 0.0), (0.14, 0.38, 0.0), (0.36, -0.08, 0.0), (0.52, 0.42, 0.0), (0.68, 0.85, 0.0), (0.84, 0.45, 0.0), (1.00, 0.25, 0.0)])
+        pose.torso_twist = heval(u, [(0.00, -0.20, 0.0), (0.36, -0.10, 0.0), (0.52, -0.82, 0.0), (0.64, 0.56, 0.0), (0.82, 0.30, 0.0), (1.00, -0.20, 0.0)])
+        pose.head_yaw = -pose.torso_twist * 0.78
+        pose.head_pitch = heval(u, [(0.00, -0.15, 0.0), (0.36, 0.10, 0.0), (0.66, -0.62, 0.0), (1.00, -0.15, 0.0)])
+        pose.stretch_vec = (0.88, 1.18, 0.88) if (0.14 <= u <= 0.34) else ((1.22, 0.80, 1.22) if (0.78 <= u <= 0.88) else (1.0, 1.0, 1.0))
+        pose.leg_l_roll, pose.leg_r_roll = -0.32, 0.32
+        if 0.15 <= u <= 0.52:
+            # Frantic dangling legs kicking while flying up & angling forward!
+            pose.leg_l_ang = -0.15 + kick * 0.62
+            pose.leg_r_ang = -0.15 - kick * 0.62
+            pose.knee_l_ang = 0.55 + max(0.0, kick) * 0.70
+            pose.knee_r_ang = 0.55 + max(0.0, -kick) * 0.70
+        else:
+            pose.leg_l_ang = heval(u, [(0.52, -0.20, 0.0), (0.68, -0.75, 0.0), (0.84, -0.60, 0.0), (1.00, -0.20, 0.0)])
+            pose.leg_r_ang = heval(u, [(0.52, 0.20, 0.0), (0.68, 0.88, 0.0), (0.84, 0.45, 0.0), (1.00, 0.20, 0.0)])
+            pose.knee_l_ang, pose.knee_r_ang = 0.95, 0.45
+        # Cocks spear WAY back behind shoulder on the way down (0.38..0.54) -> snaps forward horizontally (0.56..0.78)!
+        sw_r = heval(u, [(0.00, 0.20, 0.0), (0.34, 0.35, 0.0), (0.52, 0.88, 0.0), (0.62, -0.76, 0.0), (0.78, -0.68, 0.0), (1.00, 0.20, 0.0)])
+        el_r = heval(u, [(0.00, 0.88, 0.0), (0.52, 1.62, 0.0), (0.62, 0.04, 0.0), (0.78, 0.08, 0.0), (1.00, 0.88, 0.0)])
+        tz_r = heval(u, [(0.00, 0.00, 0.0), (0.52, -0.10, 0.0), (0.62, 0.12, 0.0), (0.78, 0.10, 0.0), (1.00, 0.00, 0.0)])
+        pose.arm_r = ArmPose(mode="fk", swing=sw_r, yaw=-0.06, roll=0.06, elbow=el_r, thrust_z=tz_r, wrist_pitch=-0.38 if u >= 0.52 else 0.15)
+        pose.arm_l = ArmPose(mode="fk", swing=0.65, yaw=0.35, roll=-0.88, elbow=0.55)
+        if 0.56 <= u <= 0.78:
+            hit_bone = "spear"
+        return pose, py_off, step_d, hit_bone
+
+    if state == "EYE_POP_STALK":
+        # Surreal 2: Googly eyes shoot way forward on eyestalks -> body slingshots forward along stalks poking dead-horizontal with his spear!
+        pose.foot_lunge = True
+        chg = float(np.sin(t * 78.0)) * (1.0 if 0.14 <= u <= 0.46 else 0.0)
+        step_d = heval(u, [(0.00, 0.00, 0.0), (0.46, -0.28, 0.0), (0.60, 2.75, 5.5), (0.76, 2.90, 0.0), (1.00, 2.60, 0.0)])
+        py_off = heval(u, [(0.00, 0.45, 0.0), (0.46, 0.30, 0.0), (0.60, 0.38, 0.0), (1.00, 0.45, 0.0)])
+        pose.torso_lean = heval(u, [(0.00, 0.28, 0.0), (0.46, 0.45, 0.0), (0.58, 0.88, 0.0), (0.76, 0.78, 0.0), (1.00, 0.28, 0.0)]) + 0.03 * chg
+        pose.torso_twist = heval(u, [(0.00, -0.20, 0.0), (0.46, -0.80, 0.0), (0.58, 0.55, 0.0), (1.00, -0.20, 0.0)])
+        pose.head_yaw = -pose.torso_twist * 0.85
+        pose.head_pitch = heval(u, [(0.00, -0.15, 0.0), (0.46, -0.35, 0.0), (0.58, -0.72, 0.0), (1.00, -0.15, 0.0)])
+        pose.stretch_vec = (0.82, 0.88, 1.38) if (0.48 <= u <= 0.68) else (1.0, 1.0, 1.0)
+        pose.leg_l_roll, pose.leg_r_roll = -0.28, 0.28
+        pose.leg_l_ang = heval(u, [(0.00, -0.22, 0.0), (0.46, -0.58, 0.0), (0.58, -0.90, 0.0), (1.00, -0.22, 0.0)])
+        pose.leg_r_ang = heval(u, [(0.00, 0.20, 0.0), (0.46, 0.45, 0.0), (0.58, 1.08, 0.0), (1.00, 0.20, 0.0)])
+        pose.knee_l_ang = heval(u, [(0.00, 0.55, 0.0), (0.46, 1.25, 0.0), (0.58, 1.12, 0.0), (1.00, 0.55, 0.0)])
+        pose.knee_r_ang = heval(u, [(0.00, 0.55, 0.0), (0.46, 1.12, 0.0), (0.58, 0.22, 0.0), (1.00, 0.55, 0.0)])
+        # Snaps spear dead-horizontal straight ahead along his stretched eyestalks!
+        sw_r = heval(u, [(0.00, 0.20, 0.0), (0.44, 0.72, 0.0), (0.54, -0.68, 0.0), (0.74, -0.62, 0.0), (1.00, 0.20, 0.0)])
+        el_r = heval(u, [(0.00, 0.88, 0.0), (0.44, 1.62, 0.0), (0.54, 0.04, 0.0), (0.74, 0.08, 0.0), (1.00, 0.88, 0.0)])
+        pose.arm_r = ArmPose(mode="fk", swing=sw_r, yaw=-0.04, roll=0.05, elbow=el_r, thrust_z=0.12 if 0.48 <= u <= 0.72 else -0.10, wrist_pitch=-0.46)
+        pose.arm_l = ArmPose(mode="fk", swing=0.75, yaw=0.45, roll=-0.95, elbow=0.40)
+        if 0.48 <= u <= 0.72:
+            hit_bone = "spear"
+        return pose, py_off, step_d, hit_bone
+
+    if state == "BELLY_BALLOON":
+        # Surreal 3: Inflates chubby belly 1.9x wide like a pufferfish, bounces twice off dirt, then deflates violently into a horizontal spear rocket!
+        pose.foot_lunge = True
+        step_d = heval(u, [(0.00, 0.00, 0.0), (0.50, -0.15, 0.0), (0.68, 2.85, 4.5), (0.82, 3.05, 0.0), (1.00, 2.85, 0.0)])
+        # Two bouncy pufferfish hops (0.14..0.32 and 0.32..0.50) -> low horizontal balloon rocket!
+        py_off = heval(u, [
+            (0.00, 0.45, 0.0), (0.14, 0.30, 0.0), (0.24, 0.86, 0.0), (0.34, 0.26, 0.0),
+            (0.43, 0.92, 0.0), (0.52, 0.32, 0.0), (0.66, 0.52, 0.0), (0.82, 0.32, 0.0), (1.00, 0.45, 0.0),
+        ])
+        # Dramatic inflation (1.92x wide!) -> violent thin deflation rocket (0.68x wide, 1.38x long)!
+        inf = heval(u, [(0.00, 1.0, 0.0), (0.18, 1.65, 0.0), (0.48, 1.95, 0.0), (0.56, 0.70, 0.0), (0.76, 0.78, 0.0), (1.00, 1.0, 0.0)])
+        sy_b = heval(u, [(0.00, 1.0, 0.0), (0.48, 1.38, 0.0), (0.56, 1.35, 0.0), (1.00, 1.0, 0.0)])
+        pose.stretch_vec = (inf, sy_b, inf)
+        pose.torso_lean = heval(u, [(0.00, 0.25, 0.0), (0.48, -0.18, 0.0), (0.60, 1.25, 0.0), (0.78, 1.10, 0.0), (1.00, 0.25, 0.0)])
+        pose.head_pitch = heval(u, [(0.00, -0.15, 0.0), (0.60, -0.92, 0.0), (1.00, -0.15, 0.0)])
+        pose.rag_roll = float(np.sin(t * 24.0)) * (0.22 if 0.54 <= u <= 0.76 else 0.08)
+        pose.leg_l_roll, pose.leg_r_roll = -0.38, 0.38
+        pose.leg_l_ang = heval(u, [(0.00, -0.20, 0.0), (0.48, -0.55, 0.0), (0.62, 0.95, 0.0), (1.00, -0.20, 0.0)])
+        pose.leg_r_ang = heval(u, [(0.00, -0.20, 0.0), (0.48, -0.55, 0.0), (0.62, 1.05, 0.0), (1.00, -0.20, 0.0)])
+        pose.knee_l_ang = heval(u, [(0.00, 0.55, 0.0), (0.48, 1.35, 0.0), (0.62, 0.35, 0.0), (1.00, 0.55, 0.0)])
+        pose.knee_r_ang = heval(u, [(0.00, 0.55, 0.0), (0.48, 1.35, 0.0), (0.62, 0.35, 0.0), (1.00, 0.55, 0.0)])
+        sw_r = heval(u, [(0.00, 0.20, 0.0), (0.48, 0.35, 0.0), (0.58, -1.05, 0.0), (0.78, -0.95, 0.0), (1.00, 0.20, 0.0)])
+        el_r = heval(u, [(0.00, 0.88, 0.0), (0.58, 0.05, 0.0), (0.78, 0.08, 0.0), (1.00, 0.88, 0.0)])
+        pose.arm_r = ArmPose(mode="fk", swing=sw_r, yaw=-0.04, roll=0.05, elbow=el_r, wrist_pitch=-0.35)
+        pose.arm_l = ArmPose(mode="fk", swing=0.78, yaw=0.35, roll=-0.85, elbow=0.45)
+        if 0.54 <= u <= 0.76:
+            hit_bone = "spear"
+        return pose, py_off, step_d, hit_bone
+
+    if state == "POGO_SPEAR_VAULT":
+        # Surreal 4: Jams spear into dirt, vaults up onto shaft squashing flat like a spring -> boings into spinning downward slam!
+        pose.foot_lunge = True
+        step_d = heval(u, [(0.00, 0.00, 0.0), (0.28, 0.35, 0.0), (0.54, 1.20, 2.2), (0.76, 2.45, 1.5), (1.00, 2.45, 0.0)])
+        py_off = heval(u, [(0.00, 0.45, 0.0), (0.24, 1.25, 0.0), (0.36, 1.05, 0.0), (0.56, 2.05, 0.0), (0.76, 0.26, 0.0), (1.00, 0.45, 0.0)])
+        # Cartoon pancake-squash perched on spear (u=0.28..0.40) -> stretched boing -> forward 360 spin slam!
+        if 0.24 <= u <= 0.40:
+            pose.stretch_vec = (1.42, 0.62, 1.42)
+        elif 0.40 < u <= 0.60:
+            pose.stretch_vec = (0.82, 1.28, 0.82)
+        elif 0.74 <= u <= 0.86:
+            pose.stretch_vec = (1.28, 0.74, 1.28)
+        pose.rag_pitch = heval(u, [(0.00, 0.00, 0.0), (0.42, 0.00, 0.0), (0.74, 2.0 * np.pi, 0.0), (1.00, 2.0 * np.pi, 0.0)])
+        pose.torso_lean = heval(u, [(0.00, 0.25, 0.0), (0.34, 0.45, 0.0), (0.76, 0.65, 0.0), (1.00, 0.25, 0.0)])
+        pose.leg_l_roll, pose.leg_r_roll = -0.30, 0.30
+        pose.leg_l_ang = heval(u, [(0.00, -0.20, 0.0), (0.34, -1.25, 0.0), (0.56, -0.35, 0.0), (0.76, -0.78, 0.0), (1.00, -0.20, 0.0)])
+        pose.leg_r_ang = heval(u, [(0.00, -0.20, 0.0), (0.34, -1.25, 0.0), (0.56, 0.45, 0.0), (0.76, 0.68, 0.0), (1.00, -0.20, 0.0)])
+        pose.knee_l_ang = heval(u, [(0.00, 0.55, 0.0), (0.34, 2.05, 0.0), (0.56, 0.65, 0.0), (0.76, 1.45, 0.0), (1.00, 0.55, 0.0)])
+        pose.knee_r_ang = heval(u, [(0.00, 0.55, 0.0), (0.34, 2.05, 0.0), (0.56, 0.55, 0.0), (0.76, 1.25, 0.0), (1.00, 0.55, 0.0)])
+        # Points spear straight down during pogo perch (0.16..0.44), then slams forward!
+        sw_r = heval(u, [(0.00, 0.20, 0.0), (0.24, 1.35, 0.0), (0.40, 1.35, 0.0), (0.64, -0.95, 0.0), (0.80, -0.65, 0.0), (1.00, 0.20, 0.0)])
+        el_r = heval(u, [(0.00, 0.88, 0.0), (0.28, 0.15, 0.0), (0.64, 0.08, 0.0), (1.00, 0.88, 0.0)])
+        pose.arm_r = ArmPose(mode="fk", swing=sw_r, yaw=0.0, roll=0.08, elbow=el_r, wrist_pitch=0.65 if 0.16 <= u <= 0.42 else -0.28)
+        pose.arm_l = ArmPose(mode="fk", swing=0.45, yaw=0.35, roll=-0.75, elbow=0.75)
+        if 0.62 <= u <= 0.80:
+            hit_bone = "spear"
+        return pose, py_off, step_d, hit_bone
+
     if state == "SPOOKY_HOP":
         # Long, eerie low-to-the-ground horizontal spider/frog leap for spooky repositioning!
         pose.foot_lunge = True
@@ -373,10 +553,15 @@ def draw_mr_minion(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: fl
     is_telegraph = (st == "DEEP_LUNGE" and 0.08 <= u_st <= 0.40) or (st == "SPOOKY_HOP" and 0.04 <= u_st <= 0.24)
     spear_pop = 1.30 if (hb == "spear" or (st == "DEEP_LUNGE" and 0.38 <= u_st <= 0.62) or (st == "QUICK_POKE" and 0.28 <= u_st <= 0.46)) else 1.0
 
-    # 1. Chubby, rotund chibi bean pelvis & torso + olive leaf belt
-    draw_fn(meshes["torso_lower"], p_root, emissive=emissive)
-    draw_fn(meshes["torso_upper"], u_torso, emissive=emissive)
-    draw_fn(meshes["leaf_belt"], p_root, emissive=emissive)
+    # 1. Chubby, rotund chibi bean pelvis & torso + olive leaf belt (supports stretch_vec squash-and-stretch!)
+    _sx, _sy, _sz = pose.stretch_vec
+    _has_st = (_sx != 1.0 or _sy != 1.0 or _sz != 1.0)
+    _st_m = mat4_scale(_sx, _sy, _sz) if _has_st else None
+    p_draw = (p_root @ _st_m) if _has_st else p_root
+    u_draw = (u_torso @ _st_m) if _has_st else u_torso
+    draw_fn(meshes["torso_lower"], p_draw, emissive=emissive)
+    draw_fn(meshes["torso_upper"], u_draw, emissive=emissive)
+    draw_fn(meshes["leaf_belt"], p_draw, emissive=emissive)
 
     # 2. Waving Cape-Physics Leaf Skirt (7 olive-green leaf fronds hugging his chubby waist!)
     if actor is not None:
@@ -417,14 +602,21 @@ def draw_mr_minion(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: fl
     draw_fn(meshes["mask_band"], h_root, emissive=emissive)
     draw_fn(meshes["mask_snout"], h_root @ mat4_translate(0.0, 0.155, 0.205), emissive=emissive)
 
-    # Expressive huge googly eyes (asymmetrical plushie charm + manic twitch!)
-    _e_sc = 1.22 if is_hurt else (1.06 if is_aggro else 1.0)
-    _jit_x = float(np.sin(t * 52.0)) * (0.012 if (is_aggro or is_telegraph) else 0.004)
-    _jit_y = float(np.cos(t * 41.0)) * (0.008 if (is_aggro or is_telegraph) else 0.003)
+    # Expressive huge googly eyes (with surreal EYE_POP_STALK telescope eyestalks!)
+    _eye_pop_z = 0.0
+    if st == "EYE_POP_STALK":
+        _eye_pop_z = heval(u_st, [(0.00, 0.0, 0.0), (0.14, 0.0, 0.0), (0.34, 1.35, 0.0), (0.50, 1.42, 0.0), (0.64, 0.0, 0.0), (1.00, 0.0, 0.0)])
+    _e_sc = 1.28 if (is_hurt or (st == "SPROUT_HELICOPTER" and 0.48 <= u_st <= 0.62) or _eye_pop_z > 0.2) else (1.06 if is_aggro else 1.0)
+    _jit_x = float(np.sin(t * 52.0)) * (0.012 if (is_aggro or is_telegraph or _eye_pop_z > 0.1) else 0.004)
+    _jit_y = float(np.cos(t * 41.0)) * (0.008 if (is_aggro or is_telegraph or _eye_pop_z > 0.1) else 0.003)
     _br_y = 0.305 if is_hurt else (0.262 if is_aggro else 0.280)
     _br_z = 0.24 if is_hurt else (-0.42 if is_aggro else -0.10)
     for s_eye, sc_e, px_off in ((-1.0, 1.08, -0.007), (1.0, 0.96, 0.009)):
-        ey_m = h_root @ mat4_translate(s_eye * 0.088, 0.210, 0.195) @ mat4_scale(sc_e * _e_sc, sc_e * 1.06 * _e_sc, sc_e)
+        if _eye_pop_z > 0.04:
+            # Draw fleshy rubber eyestalk bridging mask socket -> popped eyeball!
+            st_m = h_root @ mat4_translate(s_eye * 0.088, 0.210, 0.185) @ mat4_rot_x(float(np.pi * 0.5)) @ mat4_scale(1.0, _eye_pop_z, 1.0)
+            draw_fn(meshes["eyestalk"], st_m, emissive=emissive + 0.06)
+        ey_m = h_root @ mat4_translate(s_eye * 0.088, 0.210, 0.195 + _eye_pop_z) @ mat4_scale(sc_e * _e_sc, sc_e * 1.06 * _e_sc, sc_e)
         draw_fn(meshes["eye_white"], ey_m, emissive=emissive + 0.16)
         draw_fn(meshes["eye_iris"], ey_m @ mat4_translate(px_off + _jit_x * s_eye, -0.004 + _jit_y, 0.044), emissive=emissive + 0.12)
         draw_fn(meshes["eye_pupil"], ey_m @ mat4_translate((px_off + _jit_x * s_eye) * 1.2, -0.006 + _jit_y, 0.058), emissive=emissive)
@@ -437,13 +629,17 @@ def draw_mr_minion(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: fl
     draw_fn(meshes["tongue"], m_mat @ mat4_translate(0.0, -0.018, 0.016), emissive=emissive + 0.08)
     draw_fn(meshes["teeth"], m_mat @ mat4_translate(0.0, 0.020, 0.018), emissive=emissive + 0.10)
 
-    # Twitching olive-green head sprout (stiffens & vibrates rapidly during DEEP_LUNGE / SPOOKY_HOP telegraph!)
-    _sp_vib = float(np.sin(t * 78.0)) * 0.28 if is_telegraph else float(np.sin(t * 6.5)) * 0.10
-    _sp_m = h_root @ mat4_translate(0.0, 0.37, -0.01) @ mat4_rot_z(_sp_vib) @ mat4_rot_x(-0.12 if is_telegraph else 0.08)
-    _sp_em = emissive + (0.35 if is_telegraph else 0.04)
+    # Twitching olive-green head sprout (brief vibrate telegraph 0..0.14 -> scales 3.2x & spins like a propeller flying up & forward through 0.78!)
+    _heli_tele = (st == "SPROUT_HELICOPTER" and u_st < 0.14)
+    _heli_on = (st == "SPROUT_HELICOPTER" and 0.14 <= u_st <= 0.78)
+    _sp_sc = heval(u_st, [(0.00, 1.0, 0.0), (0.14, 1.4, 0.0), (0.22, 3.2, 0.0), (0.72, 3.2, 0.0), (0.86, 1.0, 0.0), (1.00, 1.0, 0.0)]) if st == "SPROUT_HELICOPTER" else 1.0
+    _sp_spin = (t * 46.0) if _heli_on else 0.0
+    _sp_vib = 0.0 if _heli_on else (float(np.sin(t * 84.0)) * 0.34 if (is_telegraph or _heli_tele) else float(np.sin(t * 6.5)) * 0.10)
+    _sp_m = h_root @ mat4_translate(0.0, 0.37, -0.01) @ mat4_rot_y(_sp_spin) @ mat4_rot_z(_sp_vib) @ mat4_rot_x(-0.12 if (is_telegraph or _heli_tele) else 0.08) @ mat4_scale(_sp_sc, _sp_sc, _sp_sc)
+    _sp_em = emissive + (0.45 if _heli_on else (0.38 if (is_telegraph or _heli_tele) else 0.04))
     draw_fn(meshes["sprout_stem"], _sp_m, emissive=_sp_em)
-    draw_fn(meshes["sprout_leaf"], _sp_m @ mat4_translate(0.0, 0.10, 0.0) @ mat4_rot_z(0.68) @ mat4_rot_x(0.25), emissive=_sp_em)
-    draw_fn(meshes["sprout_leaf"], _sp_m @ mat4_translate(0.0, 0.11, 0.0) @ mat4_rot_z(-0.74) @ mat4_rot_x(-0.20), emissive=_sp_em)
+    draw_fn(meshes["sprout_leaf"], _sp_m @ mat4_translate(0.0, 0.10, 0.0) @ mat4_rot_z(1.25 if _heli_on else 0.68) @ mat4_rot_x(0.25), emissive=_sp_em)
+    draw_fn(meshes["sprout_leaf"], _sp_m @ mat4_translate(0.0, 0.11, 0.0) @ mat4_rot_z(-1.25 if _heli_on else -0.74) @ mat4_rot_x(-0.20), emissive=_sp_em)
 
 
 # ---------------------------------------------------------------------------
@@ -451,33 +647,46 @@ def draw_mr_minion(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: fl
 # ---------------------------------------------------------------------------
 
 def pick_mr_minion_move(actor: dict, dist: float, rng) -> str:
+    """Randomized 5-move nimble skirmisher AI with anti-repeat memory across overlapping ranges:
+      - BACKFLIP:           Evasive chibi ground dodge
+      - SPROUT_HELICOPTER:  Evasive aerial sprout-dodge -> spear-cocked forward helicopter attack
+      - QUICK_POKE:         Fast close-range spear jab
+      - DEEP_LUNGE:         Mid-range low ground skewer
+      - EYE_POP_STALK:      Mid/far surreal eyestalk lock-on -> slingshot spear poke
+    """
     ctx = actor.get("target_ctx", {})
-    closing_vel = float(ctx.get("closing_vel", 0.0))
     target_atk = bool(ctx.get("target_attacking", False))
-    r = float(rng.random())
+    last_m = actor.get("_last_move")
 
-    # Slippery evasive hop if player swings right in his face!
-    if target_atk and dist < 2.80 and r < 0.50:
-        return "SPOOKY_HOP"
+    def _choose(options):
+        # options = [(move_name, weight), ...]; down-weight immediate repeat for lively variety!
+        adj = [(m, w * (0.25 if m == last_m else 1.0)) for m, w in options if MR_MINION_MOVES.get(m, {}).get("enabled", True)]
+        tot = sum(w for _, w in adj)
+        r = float(rng.random()) * tot
+        acc = 0.0
+        picked = adj[0][0]
+        for m, w in adj:
+            acc += w
+            if r <= acc:
+                picked = m
+                break
+        actor["_last_move"] = picked
+        return picked
 
-    # Close range (< 2.55m): fast QUICK_POKE or spooky hop reposition
+    # 1. Reactive Dodge when player swings close: mix BACKFLIP and aerial SPROUT_HELICOPTER!
+    if target_atk and dist < 3.10 and float(rng.random()) < 0.72:
+        return _choose([("BACKFLIP", 0.55), ("SPROUT_HELICOPTER", 0.45)])
+
+    # 2. Close range (< 2.55m): fast poke, backflip evade, or helicopter dodge-counter
     if dist < 2.55:
-        if r < 0.68:
-            return "QUICK_POKE"
-        return "SPOOKY_HOP"
+        return _choose([("QUICK_POKE", 0.42), ("BACKFLIP", 0.32), ("SPROUT_HELICOPTER", 0.26)])
 
-    # Mid range (2.55m - 4.20m): deep-reach skewer lunge or spooky low hop ambush
+    # 3. Mid range (2.55m - 4.20m): rich random mix across all overlapping gap-closers & pokes!
     if dist < 4.20:
-        if closing_vel < -0.5 or r < 0.56:
-            return "DEEP_LUNGE"
-        if r < 0.84:
-            return "SPOOKY_HOP"
-        return "QUICK_POKE"
+        return _choose([("EYE_POP_STALK", 0.34), ("DEEP_LUNGE", 0.30), ("SPROUT_HELICOPTER", 0.24), ("QUICK_POKE", 0.12)])
 
-    # Far range (>= 4.20m): spooky low hop to close distance fast!
-    if r < 0.78:
-        return "SPOOKY_HOP"
-    return "DEEP_LUNGE"
+    # 4. Far range (>= 4.20m): telescope eyestalk skewer, helicopter swoop, or deep lunge
+    return _choose([("EYE_POP_STALK", 0.48), ("SPROUT_HELICOPTER", 0.28), ("DEEP_LUNGE", 0.24)])
 
 
 MR_MINION_SPEC = ActorSpec(

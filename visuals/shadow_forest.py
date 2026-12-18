@@ -116,7 +116,7 @@ FPS = 30
 if DEMO_FIGHT:
     DURATION = 16.0
 elif DEMO_MINION:
-    DURATION = 3.2 if DEMO_MINION_MOVE else 12.0
+    DURATION = 14.4 if DEMO_MINION_MOVE == "SURREAL" else (3.2 if DEMO_MINION_MOVE else 12.0)
 else:
     _bear_mv_dur = 9.6 if DEMO_BEAR_MOVE == "KICKS" else (4.8 if DEMO_BEAR_MOVE == "TURKEY_COMBO" else 3.4)
     DURATION = ((_bear_mv_dur if DEMO_BEAR_MOVE else 16.8) if DEMO_BEAR else (4.6 if DEMO_MOVE else 25.5)) if MOVESET_DEMO else 30.0
@@ -5010,7 +5010,19 @@ def main():
         if DEMO_MINION:
             mt = i / FPS
             show_player = False
-            if DEMO_MINION_MOVE is not None:
+            if DEMO_MINION_MOVE == "SURREAL":
+                min_x, min_yaw, m_wph = 0.0, np.pi, 0.0
+                if mt < 2.2:
+                    m_state, m_u, demo_label, min_z, m_ang = "BACKFLIP", min(1.0, mt / 1.25), "MR. MINION: CHIBI BACKFLIP", -22.5, -1.25
+                elif mt < 5.4:
+                    m_state, m_u, demo_label, min_z, m_ang = "SPROUT_HELICOPTER", min(1.0, (mt - 2.2) / 2.60), "MR. MINION: SPROUT HELICOPTER", -22.0, -1.18
+                elif mt < 8.2:
+                    m_state, m_u, demo_label, min_z, m_ang = "EYE_POP_STALK", min(1.0, (mt - 5.4) / 2.25), "MR. MINION: EYE-POP STALK", -22.0, -1.05
+                elif mt < 11.4:
+                    m_state, m_u, demo_label, min_z, m_ang = "BELLY_BALLOON", min(1.0, (mt - 8.2) / 2.60), "MR. MINION: BELLY BALLOON", -22.0, -1.18
+                else:
+                    m_state, m_u, demo_label, min_z, m_ang = "POGO_SPEAR_VAULT", min(1.0, (mt - 11.4) / 2.50), "MR. MINION: POGO SPEAR VAULT", -22.0, -1.22
+            elif DEMO_MINION_MOVE is not None:
                 m_state = DEMO_MINION_MOVE
                 _mdur = MR_MINION_MOVES.get(DEMO_MINION_MOVE, {}).get("demo_dur", 1.8)
                 m_u = min(1.0, mt / _mdur)
@@ -5039,7 +5051,7 @@ def main():
             minion_demo_actor["state"], minion_demo_actor["u"], minion_demo_actor["hit_bone"] = m_state, m_u, m_hit
             px, py, pz = min_x, min_y, min_z
             navi_pos = (min_x, min_y - 50.0, min_z)
-            m_dist = 4.6 if m_state in ("DEEP_LUNGE", "SPOOKY_HOP") else 3.6
+            m_dist = 5.4 if m_state in ("SPROUT_HELICOPTER", "POGO_SPEAR_VAULT", "BELLY_BALLOON", "EYE_POP_STALK") else (4.6 if m_state in ("DEEP_LUNGE", "SPOOKY_HOP", "BACKFLIP") else 3.6)
             des_eye = np.array([min_x + np.sin(m_ang) * m_dist, min_y + 1.20, min_z - np.cos(m_ang) * m_dist], dtype=np.float32)
             des_tgt = np.array([min_x, min_y + 0.48, min_z], dtype=np.float32)
 
