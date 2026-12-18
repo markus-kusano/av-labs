@@ -502,7 +502,10 @@ def render_and_collide_actor(
         actor["prev_limb_a"], actor["prev_limb_b"] = None, None
 
     # 4. Draw actor meshes & declarative ground-impact dust VFX
-    spec.draw_actor(draw_fn, aj, actor["meshes"], actor["pose"], emissive=actor["emissive"], t=t)
+    try:
+        spec.draw_actor(draw_fn, aj, actor["meshes"], actor["pose"], emissive=actor["emissive"], t=t, actor=actor)
+    except TypeError:
+        spec.draw_actor(draw_fn, aj, actor["meshes"], actor["pose"], emissive=actor["emissive"], t=t)
     u = actor["u"]
     for ev in meta.get("dust_events", ()):
         if ev["u0"] < u < ev["u1"]:

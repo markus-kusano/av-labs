@@ -14,6 +14,7 @@ from rig import (
     ArmPose,
     Pose,
     RigSpec,
+    SpringChain,
     draw_limbs,
     eval_skeleton,
     heval,
@@ -243,17 +244,19 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
         (0.030, 0.0), (0.018, -0.04), (0.020, -0.08), (0.005, -0.115)
     ], segs=5, color=blood_fresh, rz_scale=0.55))
 
-    # Muscular gorilla shoulders (deltoids), thick biceps, strong forearms, chunky boxer fists!
-    shoulder_delt = upload_mesh(make_octa_puff(0.115, fur_light))
+    # Muscular gorilla shoulders (deltoids), sculpted biceps, thick forearms, chunky boxer fists & bone-ivory claws!
+    shoulder_delt = upload_mesh(make_lathe([
+        (0.022, 0.105), (0.112, 0.045), (0.118, -0.020), (0.088, -0.085), (0.020, -0.108)
+    ], segs=8, color=fur_light, rx_scale=1.08, rz_scale=1.02))
     upper_arm = upload_mesh(make_lathe([
-        (0.096, 0.0), (0.108, -0.15), (0.080, -0.34)
-    ], segs=7, color=fur_light))
+        (0.100, 0.0), (0.118, -0.10), (0.110, -0.22), (0.082, -0.34)
+    ], segs=8, color=fur_light, rx_scale=1.06, rz_scale=0.98))
     elbow = upload_mesh(make_lathe([
         (0.015, 0.072), (0.072, 0.025), (0.072, -0.025), (0.015, -0.072)
     ], segs=8, color=fur_mid))
     forearm = upload_mesh(make_lathe([
-        (0.090, 0.0), (0.106, -0.16), (0.082, -0.33)
-    ], segs=8, color=fur_mid))
+        (0.092, 0.0), (0.114, -0.10), (0.102, -0.22), (0.082, -0.33)
+    ], segs=8, color=fur_mid, rx_scale=1.05, rz_scale=1.02))
     fist = upload_mesh(make_lathe([
         (0.022, 0.115), (0.112, 0.055), (0.125, -0.020), (0.098, -0.095), (0.020, -0.122)
     ], segs=8, color=fur_dark, rx_scale=1.06, rz_scale=1.12))
@@ -261,19 +264,25 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
         (0.015, 0.062), (0.068, 0.020), (0.068, -0.020), (0.015, -0.062)
     ], segs=8, color=pink_soft, rx_scale=1.08, rz_scale=0.82))
 
-    # Leaner springy athletic legs + sculpted rounded bear paws (no blocky bricks!)
+    # Leaner springy athletic legs + sculpted rounded bear paws + bone-ivory claws!
     thigh = upload_mesh(make_lathe([
-        (0.102, 0.0), (0.095, -0.16), (0.074, -0.35)
-    ], segs=8, color=fur_mid))
+        (0.108, 0.0), (0.112, -0.12), (0.094, -0.24), (0.074, -0.35)
+    ], segs=8, color=fur_mid, rx_scale=0.98, rz_scale=1.08))
     knee = upload_mesh(make_lathe([
         (0.015, 0.070), (0.072, 0.025), (0.072, -0.025), (0.015, -0.070)
     ], segs=8, color=fur_light))
     shin = upload_mesh(make_lathe([
-        (0.082, 0.0), (0.086, -0.22), (0.076, -0.36)
-    ], segs=8, color=fur_dark))
+        (0.082, 0.0), (0.096, -0.12), (0.086, -0.24), (0.072, -0.36)
+    ], segs=8, color=fur_dark, rx_scale=0.98, rz_scale=1.06))
     foot_paw = upload_mesh(make_lathe([
         (0.064, -0.08), (0.094, 0.02), (0.106, 0.13), (0.086, 0.21), (0.024, 0.25)
     ], segs=8, color=fur_dark, rx_scale=1.12, rz_scale=0.55))
+    bear_claw = upload_mesh(make_lathe([
+        (0.018, 0.0), (0.014, 0.045), (0.004, 0.095)
+    ], segs=5, color=bone_ivory))
+    tendril_seg = upload_mesh(make_lathe([
+        (0.028, 0.0), (0.022, -0.065), (0.012, -0.125)
+    ], segs=5, color=flesh_torn, rz_scale=0.55))
 
     # Wind Waker ReDead-tapered spindly-base bear head with MAULED / EATEN-OFF BLOODY SNOUT HOLE!
     head_cranium = upload_mesh(make_lathe([
@@ -331,6 +340,7 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
         "upper_arm": upper_arm, "elbow": elbow, "forearm": forearm,
         "hand": fist, "fist_pad": fist_pad,
         "thigh": thigh, "knee": knee, "shin": shin, "foot_paw": foot_paw,
+        "bear_claw": bear_claw, "tendril_seg": tendril_seg,
         "head_cranium": head_cranium,
         "snout_hole_void": snout_hole_void, "snout_gore_rim": snout_gore_rim,
         "snout_remnant": snout_remnant, "face_flesh_bit": face_flesh_bit, "tooth": tooth,
@@ -2307,11 +2317,29 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
 # Renderer (uses visuals/rig.py eval_skeleton + draw_limbs!)
 # ---------------------------------------------------------------------------
 
-def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: float = 0.0, t: float = 0.0) -> None:
-    """Draws Ham-Bear's ReDead split-cavity torso, bending bony spine, raw ribs, swamp-tree torn flesh, and limbs."""
+def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: float = 0.0, t: float = 0.0, actor: dict = None) -> None:
+    """Draws Ham-Bear's ReDead split-cavity torso, bending bony spine, raw ribs, SpringChain torn flesh, Sakurai limb-scale pops, and expressive face."""
     p_root = joints["pelvis"]
     u_torso = joints["torso"]
-    h_root = joints["head"]
+    h_root_raw = joints["head"]
+
+    # Sakurai combat state context (hyper-armor glow, active-frame limb-scale exaggeration, expressive face!)
+    st = actor.get("state", "HAM_WALK") if actor is not None else "HAM_WALK"
+    u_st = float(actor.get("u", 0.0)) if actor is not None else 0.0
+    hb = actor.get("hit_bone") if actor is not None else None
+    meta = HAM_BEAR_MOVES.get(st, {})
+    is_hyper = bool(meta.get("hyper_armor", False)) and (0.14 <= u_st <= 0.66)
+    ha_glow = (0.28 + 0.22 * abs(float(np.sin(t * 28.0)))) if is_hyper else 0.0
+    jab_glint = 0.52 if (st == "TURKEY_JAB" and 0.26 <= u_st <= 0.44) else 0.0
+    is_aggro = st in ("TURKEY_JAB", "TURKEY_HOOK", "TURKEY_HOOK_2", "TURKEY_HOOK_3", "HAM_DASH", "HAM_BITE", "HAM_GRAB", "SLINKY_KICK")
+    is_hurt = st in ("FLINCH", "LAUNCHED")
+
+    # Sakurai active-frame limb scaling (DK/Bowser/Falcon big-hit extremity pop!)
+    tk_pop = 1.28 if (hb == "hand_l" or (st in ("TURKEY_JAB", "TURKEY_HOOK_3") and 0.36 <= u_st <= 0.62)) else 1.0
+    foot_l_pop = 1.30 if (hb == "foot_l" or (st == "SLINKY_KICK" and 0.24 <= u_st <= 0.50)) else 1.0
+    head_pop = 1.22 if (hb == "head" or (st in ("HAM_BITE", "HAM_GRAB") and 0.25 <= u_st <= 0.60)) else 1.0
+    h_root = (h_root_raw @ mat4_scale(head_pop, head_pop, head_pop)) if head_pop != 1.0 else h_root_raw
+
     _sx, _sy, _sz = pose.stretch_vec
     _has_stretch = (_sx != 1.0 or _sy != 1.0 or _sz != 1.0)
     _st_mat = mat4_scale(_sx, _sy, _sz) if _has_stretch else None
@@ -2384,8 +2412,8 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
                 @ mat4_rot_x(pose.torso_lean * 0.78 * fv)
                 @ mat4_rot_z(pose.rag_roll * 0.75 * fv)
             )
-            draw_fn(meshes["spine_vert"], v_mat, emissive=emissive + 0.06)
-            draw_fn(meshes["spine_spike"], v_mat @ mat4_translate(0.0, 0.0, -0.042) @ mat4_rot_x(-1.15), emissive=emissive + 0.05)
+            draw_fn(meshes["spine_vert"], v_mat, emissive=emissive + 0.06 + ha_glow)
+            draw_fn(meshes["spine_spike"], v_mat @ mat4_translate(0.0, 0.0, -0.042) @ mat4_rot_x(-1.15), emissive=emissive + 0.05 + ha_glow)
 
     # 4. 3 Rows of Raw Bony Ribs curving down & forward from the spine at the top of the eaten cavity!
     for ri, (ry, rsc) in enumerate(((0.61, 0.84), (0.55, 0.76), (0.49, 0.64))):
@@ -2397,16 +2425,16 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
                 @ mat4_rot_x(0.42 + ri * 0.06)
                 @ mat4_scale(rsc, rsc, rsc)
             )
-            draw_fn(meshes["rib_back"], rb_m, emissive=emissive + 0.07)
+            draw_fn(meshes["rib_back"], rb_m, emissive=emissive + 0.07 + ha_glow * 0.85)
             rf_m = (
                 rb_m
                 @ mat4_translate(0.0, 0.21, 0.0)
                 @ mat4_rot_x(0.78)
                 @ mat4_rot_z(side * 0.85)
             )
-            draw_fn(meshes["rib_front"], rf_m, emissive=emissive + 0.06)
+            draw_fn(meshes["rib_front"], rf_m, emissive=emissive + 0.06 + ha_glow * 0.85)
 
-    # 5. 10 Shorter Hanging Torn Flesh Tendrils (swamp-tree gore fringe on upper torn rim, leaving open spine gap below!)
+    # 5. Hanging Torn Flesh Tendrils (short rim fringe + 4 physics-driven SpringChain whipping tendrils!)
     sway_inert = -pose.rag_roll * 0.55
     for ti, (ang_f, rad_f, is_long, ph_f) in enumerate((
         (0.25, 0.20, True,  0.0), (0.85, 0.21, False, 1.1), (1.45, 0.21, True,  2.2),
@@ -2421,22 +2449,42 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
         fm = u_torso @ mat4_translate(fx, 0.62, fz) @ mat4_rot_z(sw_z) @ mat4_rot_x(sw_x)
         draw_fn(meshes["flesh_strip_long" if is_long else "flesh_strip_short"], fm, emissive=emissive + 0.06)
 
+    if actor is not None:
+        t_chains = actor.get("tendril_chains")
+        if t_chains is None:
+            t_chains = [SpringChain(num_nodes=4, seg_len=0.12, gravity=-11.5, drag=0.84, constraint_iters=3) for _ in range(4)]
+            actor["tendril_chains"] = t_chains
+        for tci, ang_c in enumerate((0.55, 2.25, 3.95, 5.45)):
+            ax_c = float(np.sin(ang_c)) * 0.21
+            az_c = float(np.cos(ang_c)) * 0.18
+            anch_w = (u_torso @ np.array([ax_c, 0.61, az_c, 1.0], dtype=np.float32))[:3]
+            t_chains[tci].step(anch_w, 1.0 / 30.0)
+            for sm_t in t_chains[tci].segment_matrices(0.125):
+                draw_fn(meshes["tendril_seg"], sm_t, emissive=emissive + 0.08)
+
     # Articulated gorilla deltoids / shoulders
     for s_col, sy, sz in ((-1.0, pose.sh_l_y, pose.sh_l_z), (1.0, pose.sh_r_y, pose.sh_r_z)):
         draw_fn(meshes["shoulder_delt"], u_torso @ mat4_translate(s_col * 0.29, 0.79 + sy, sz), emissive=emissive)
 
-    # Articulated 2-bone muscular arms, boxer fists, & springy athletic legs via rig.draw_limbs()
+    # Articulated 2-bone muscular arms, boxer fists + claws, & springy athletic legs + clawed paws!
     draw_limbs(draw_fn, joints, meshes, emissive=emissive)
     draw_fn(meshes["fist_pad"], joints["hand_r"] @ mat4_translate(0.0, -0.02, 0.06), emissive=emissive)
+    for cx_f in (-0.045, 0.0, 0.045):
+        draw_fn(meshes["bear_claw"], joints["hand_r"] @ mat4_translate(cx_f, -0.055, 0.105) @ mat4_rot_x(1.35), emissive=emissive + 0.06)
     for k in ("r", "l"):
-        draw_fn(meshes["foot_paw"], joints[f"foot_{k}"] @ mat4_translate(0.0, 0.035, 0.02) @ mat4_rot_x(float(np.pi * 0.5)), emissive=emissive)
+        _fp_sc = foot_l_pop if k == "l" else 1.0
+        _fp_m = joints[f"foot_{k}"] @ mat4_translate(0.0, 0.035, 0.02) @ mat4_scale(_fp_sc, _fp_sc, _fp_sc) @ mat4_rot_x(float(np.pi * 0.5))
+        draw_fn(meshes["foot_paw"], _fp_m, emissive=emissive + (ha_glow * 0.6 if k == "l" and foot_l_pop > 1.0 else 0.0))
+        for cx_p in (-0.055, 0.0, 0.055):
+            draw_fn(meshes["bear_claw"], _fp_m @ mat4_translate(cx_p, 0.22, -0.01) @ mat4_rot_x(0.22), emissive=emissive + 0.06)
 
-    # 5b. RAW UNCOOKED TURKEY MAUL slid right over Ham-Bear's LEFT fist (joints["hand_l"])!
-    # Flipped 180 deg around Y so drumsticks stick out BEHIND him when his arm hangs at his side, and scaled slightly smaller (0.80x).
-    tk_m = joints["hand_l"] @ mat4_translate(0.0, 0.06, -0.01) @ mat4_rot_y(float(np.pi)) @ mat4_scale(0.80, 0.80, 0.80)
-    draw_fn(meshes["turkey_body"], tk_m, emissive=emissive + 0.06)
-    draw_fn(meshes["turkey_cavity_rim"], tk_m, emissive=emissive + 0.06)
-    draw_fn(meshes["turkey_tail"], tk_m @ mat4_translate(0.0, 0.04, -0.14) @ mat4_rot_x(-0.9), emissive=emissive + 0.05)
+    # 5b. RAW UNCOOKED TURKEY MAUL slid right over Ham-Bear's LEFT fist (with Sakurai active-frame pop + hyper-armor/charge glow!)
+    _tk_s = 0.80 * tk_pop
+    _tk_em = emissive + 0.06 + ha_glow * 0.9 + jab_glint
+    tk_m = joints["hand_l"] @ mat4_translate(0.0, 0.06, -0.01) @ mat4_rot_y(float(np.pi)) @ mat4_scale(_tk_s, _tk_s, _tk_s)
+    draw_fn(meshes["turkey_body"], tk_m, emissive=_tk_em)
+    draw_fn(meshes["turkey_cavity_rim"], tk_m, emissive=_tk_em)
+    draw_fn(meshes["turkey_tail"], tk_m @ mat4_translate(0.0, 0.04, -0.14) @ mat4_rot_x(-0.9), emissive=_tk_em)
     # Two distinctive drumsticks jutting outward & backward with ivory bone ends!
     for s_leg in (-1.0, 1.0):
         dm_m = (
@@ -2445,14 +2493,14 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
             @ mat4_rot_z(-s_leg * 0.72)
             @ mat4_rot_x(0.88)
         )
-        draw_fn(meshes["turkey_drum_meat"], dm_m, emissive=emissive + 0.05)
+        draw_fn(meshes["turkey_drum_meat"], dm_m, emissive=_tk_em)
         db_m = dm_m @ mat4_translate(0.0, 0.23, 0.0)
-        draw_fn(meshes["turkey_drum_bone"], db_m, emissive=emissive + 0.08)
-        draw_fn(meshes["turkey_knuckle"], db_m @ mat4_translate(-0.018, 0.13, 0.0), emissive=emissive + 0.08)
-        draw_fn(meshes["turkey_knuckle"], db_m @ mat4_translate(0.018, 0.13, 0.0), emissive=emissive + 0.08)
+        draw_fn(meshes["turkey_drum_bone"], db_m, emissive=_tk_em + 0.04)
+        draw_fn(meshes["turkey_knuckle"], db_m @ mat4_translate(-0.018, 0.13, 0.0), emissive=_tk_em + 0.04)
+        draw_fn(meshes["turkey_knuckle"], db_m @ mat4_translate(0.018, 0.13, 0.0), emissive=_tk_em + 0.04)
         # Tucked little raw poultry wings on upper sides of turkey breast
         wg_m = tk_m @ mat4_translate(s_leg * 0.175, -0.20, -0.02) @ mat4_rot_z(s_leg * 0.25) @ mat4_rot_x(0.35)
-        draw_fn(meshes["turkey_wing"], wg_m, emissive=emissive + 0.05)
+        draw_fn(meshes["turkey_wing"], wg_m, emissive=_tk_em)
 
     # 6. Spindly Articulated 3-Vertebra Cervical Neck matching his exposed spine (prevents head clipping into chest!)
     _nk0 = (u_torso @ np.array([0.0, 0.93, -0.02, 1.0], dtype=np.float32))[:3]
@@ -2499,15 +2547,24 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
         _fsw = 0.18 * float(np.sin(t * 6.2 + fph_b)) - pose.head_roll * 0.45
         draw_fn(meshes["face_flesh_bit"], h_root @ mat4_translate(fx_b, fy_b, fz_b) @ mat4_rot_z(_fsw), emissive=emissive + 0.08)
 
+    # Expressive Sakurai × Silent Hill animated eyes, brows & ears!
+    _eye_mult = 1.24 if is_hurt else (1.08 if is_aggro else 1.0)
+    _px_jit = float(np.sin(t * 48.0)) * (0.014 if is_aggro else 0.005)
+    _py_jit = float(np.cos(t * 37.0)) * (0.010 if is_aggro else 0.004)
+    _brow_y = 0.295 if is_hurt else (0.246 if is_aggro else 0.265)
+    _brow_ang = 0.22 if is_hurt else (-0.46 if is_aggro else -0.22)
+    _iris_em = emissive + (0.55 if (is_aggro or is_hyper) else 0.28)
     for s_eye, sc_e, px_off in ((-1.0, 1.06, -0.008), (1.0, 0.92, 0.012)):
-        ey_m = h_root @ mat4_translate(s_eye * 0.085, 0.195, 0.185) @ mat4_scale(sc_e, sc_e * 1.15, sc_e)
+        ey_m = h_root @ mat4_translate(s_eye * 0.085, 0.195, 0.185) @ mat4_scale(sc_e * _eye_mult, sc_e * 1.15 * _eye_mult, sc_e)
         draw_fn(meshes["eye_white"], ey_m, emissive=emissive + 0.18)
-        draw_fn(meshes["eye_ring"], ey_m @ mat4_translate(px_off, -0.005, 0.048), emissive=emissive + 0.28)
-        draw_fn(meshes["eye_dot"], ey_m @ mat4_translate(px_off * 1.2, -0.008, 0.068), emissive=emissive)
-        draw_fn(meshes["brow"], h_root @ mat4_translate(s_eye * 0.095, 0.265, 0.175) @ mat4_rot_z(s_eye * -0.22), emissive=emissive)
+        draw_fn(meshes["eye_ring"], ey_m @ mat4_translate(px_off + _px_jit * s_eye, -0.005 + _py_jit, 0.048), emissive=_iris_em)
+        draw_fn(meshes["eye_dot"], ey_m @ mat4_translate((px_off + _px_jit * s_eye) * 1.2, -0.008 + _py_jit, 0.068), emissive=emissive)
+        draw_fn(meshes["brow"], h_root @ mat4_translate(s_eye * 0.095, _brow_y, 0.175) @ mat4_rot_z(s_eye * _brow_ang), emissive=emissive)
 
+    _ear_pitch = 0.15 if is_hurt else (-0.52 if is_aggro else float(np.sin(t * 6.5)) * 0.08)
+    _ear_roll_base = 0.24 if is_hurt else (0.64 if is_aggro else 0.42)
     for s_ear in (-1.0, 1.0):
-        er_m = h_root @ mat4_translate(s_ear * 0.155, 0.27, -0.01) @ mat4_rot_z(-s_ear * 0.42)
+        er_m = h_root @ mat4_translate(s_ear * 0.155, 0.27, -0.01) @ mat4_rot_x(_ear_pitch) @ mat4_rot_z(-s_ear * _ear_roll_base)
         draw_fn(meshes["ear_outer"], er_m, emissive=emissive)
         draw_fn(meshes["ear_inner"], er_m @ mat4_translate(0.0, 0.01, 0.025), emissive=emissive + 0.06)
 
