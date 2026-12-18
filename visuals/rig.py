@@ -228,7 +228,9 @@ class Pose:
     pelvis_pitch: float = 0.0
     pelvis_roll: float = 0.0
     waist_x_off: float = 0.0
+    waist_y_off: float = 0.0
     waist_z_off: float = 0.0
+    stretch_vec: Tuple[float, float, float] = (1.0, 1.0, 1.0)  # Optional N64/Mario64 squash-and-stretch (sx, sy, sz)
     torso_lean: float = 0.0
     torso_twist: float = 0.0
     head_yaw: float = 0.0
@@ -328,7 +330,7 @@ def eval_skeleton(
     w_walk_twist = np.sin(pose.walk_phase) * 0.10 if pose.walk_phase > 0 else 0.0
     u_torso = (
         p_root
-        @ mat4_translate(pose.waist_x_off, spec.waist_y, pose.waist_z_off)
+        @ mat4_translate(pose.waist_x_off, spec.waist_y + pose.waist_y_off, pose.waist_z_off)
         @ mat4_rot_y((0.0 if is_rag else pose.torso_twist * 0.72) + w_walk_twist)
         @ mat4_rot_x(0.0 if is_rag else pose.torso_lean * 0.78)
         @ mat4_rot_z(0.0 if is_rag else pose.rag_roll * 0.75 - w_walk_roll * 0.85)

@@ -25,9 +25,11 @@ from rig import (
     swept_capsule_hit,
 )
 from ham_bear import (
+    HAM_BEAR_MOVES,
     HAM_BEAR_RIG,
     build_ham_bear_meshes,
     draw_ham_bear,
+    enabled_ham_bear_moves,
     eval_ham_bear_pose,
 )
 
@@ -67,7 +69,8 @@ FPS = 30
 if DEMO_FIGHT:
     DURATION = 16.0
 else:
-    DURATION = (((4.8 if DEMO_BEAR_MOVE == "TURKEY_COMBO" else 3.4) if DEMO_BEAR_MOVE else 16.8) if DEMO_BEAR else (4.6 if DEMO_MOVE else 25.5)) if MOVESET_DEMO else 30.0
+    _bear_mv_dur = 9.6 if DEMO_BEAR_MOVE == "KICKS" else (4.8 if DEMO_BEAR_MOVE == "TURKEY_COMBO" else 3.4)
+    DURATION = ((_bear_mv_dur if DEMO_BEAR_MOVE else 16.8) if DEMO_BEAR else (4.6 if DEMO_MOVE else 25.5)) if MOVESET_DEMO else 30.0
 SKIP_INTRO = True  # Set False to include the 7.6s fairy hallway + sky-fall intro
 
 
@@ -2632,11 +2635,10 @@ def main():
                     new_cakes.append(ck)
             layer_cakes = new_cakes
 
-            # --- Ham-Bear Autonomous Boss FSM AI (Dark Souls Medium-Knight Scale + Dash/Bite + Charge Tracking!) ---
-            HB_DURS = {
-                "HAM_DASH": 0.56, "HAM_BITE": 1.15, "BELLY_PAT": 2.1, "CRAB_KICK": 2.45,
-                "TURKEY_HOOK": 1.85, "TURKEY_HOOK_2": 1.15, "TURKEY_HOOK_3": 1.95, "TURKEY_JAB": 2.15, "FLINCH": 0.55,
-            }
+            # --- Ham-Bear Autonomous Boss FSM AI (Driven by HAM_BEAR_MOVES registry!) ---
+            HB_DURS = {k: v["dur"] for k, v in HAM_BEAR_MOVES.items()}
+            _hb_close_kicks = enabled_ham_bear_moves("close_kick")
+            _hb_mid_kicks = enabled_ham_bear_moves("mid_kick")
             _hb_sc = HAM_BEAR_RIG.root_scale
             for hb in ham_bears:
                 hb["emissive"] = max(0.0, hb["emissive"] - dt_p * 2.8)
@@ -2674,17 +2676,28 @@ def main():
                     hb["start_x"], hb["start_z"] = hb["x"], hb["z"]
                     hb["u"] = (hb["timer"] % 1.0)
 
-                    # Pick next boss action matched to 1.34x Dark Souls Knight reach (burst-dash to close gaps!)
+                    # Pick next boss action from enabled moves in HAM_BEAR_MOVES!
                     if hb["atk_cd"] <= 0.0:
                         r_pick = float(rng.random())
                         if dist_h > 3.45:
                             nxt = "HAM_DASH"  # Feral burst-dash (chains to HAM_BITE if close, else stops as dash!)
-                        elif dist_h < 2.25:
-                            nxt = "CRAB_KICK" if r_pick < 0.45 else "TURKEY_HOOK"
-                        elif dist_h < 2.95:
-                            nxt = "TURKEY_HOOK" if r_pick < 0.58 else "TURKEY_JAB"
+                        elif dist_h < 2.35:
+                            if _hb_close_kicks and r_pick < 0.55:
+                                nxt = _hb_close_kicks[int(rng.integers(0, len(_hb_close_kicks)))]
+                            else:
+                                nxt = "TURKEY_HOOK"
+                        elif dist_h < 3.10:
+                            if _hb_mid_kicks and r_pick < 0.35:
+                                nxt = _hb_mid_kicks[int(rng.integers(0, len(_hb_mid_kicks)))]
+                            elif r_pick < 0.68:
+                                nxt = "TURKEY_HOOK"
+                            else:
+                                nxt = "TURKEY_JAB"
                         else:
-                            nxt = "TURKEY_JAB" if r_pick < 0.55 else "HAM_DASH"
+                            if _hb_mid_kicks and r_pick < 0.32:
+                                nxt = _hb_mid_kicks[int(rng.integers(0, len(_hb_mid_kicks)))]
+                            else:
+                                nxt = "TURKEY_JAB" if r_pick < 0.66 else "HAM_DASH"
                         hb["state"] = nxt
                         hb["timer"] = 0.0
                         hb["dur"] = HB_DURS[nxt]
@@ -2695,15 +2708,8 @@ def main():
                         hb["strafe_dir"] = -hb["strafe_dir"] if rng.random() < 0.5 else hb["strafe_dir"]
                 else:
                     hb["u"] = float(np.clip(hb["timer"] / max(0.01, hb["dur"]), 0.0, 1.0))
-                    # Dark Souls Windup / Charge Rotational Tracking: re-aims smoothly through charge, then LOCKS aim right before release!
-                    _trk_lim = {
-                        "HAM_DASH": 0.76,       # Steers smoothly into the dash with zero snap-glitch!
-                        "HAM_BITE": 0.28,       # Tracks during cobra-coil, locks right before viper chomp!
-                        "TURKEY_JAB": 0.40,     # Tracks through the entire Smash charge tremor, locks 2 frames before rocket lunge!
-                        "TURKEY_HOOK": 0.36,    # Tracks through coil, locks right before whip!
-                        "TURKEY_HOOK_3": 0.38,  # Tracks through overhead hoist, locks before vertical smash!
-                        "CRAB_KICK": 0.24,      # Tracks through back-bend fall, locks on hand plant!
-                    }.get(hb["state"], 0.0)
+                    # Dark Souls Windup / Charge Rotational Tracking from HAM_BEAR_MOVES registry!
+                    _trk_lim = HAM_BEAR_MOVES.get(hb["state"], {}).get("track_end", 0.0)
                     if hb["u"] < _trk_lim:
                         dy_h = (des_yaw_h - hb["yaw"] + np.pi) % (2.0 * np.pi) - np.pi
                         _trk_spd = 7.0 if hb["state"] == "HAM_DASH" else 3.8
@@ -2718,18 +2724,19 @@ def main():
                     hb["z"] = hb["start_z"] + float(np.cos(hb["yaw"])) * (b_step_f * _hb_sc)
                 hb["y"] = terrain_h(hb["x"], hb["z"]) + b_py_f * HAM_BEAR_RIG.height_scale
 
-                # Publish generic 4-field Combat Intent so Teehee's FSM needs ZERO Ham-Bear-specific move names!
+                # Publish generic 4-field Combat Intent from HAM_BEAR_MOVES registry!
                 _hb_u = hb["u"]
                 _hb_st = hb["state"]
+                _hb_meta = HAM_BEAR_MOVES.get(_hb_st, {})
+                _hb_act = _hb_meta.get("active")
                 if _hb_st in ("HAM_WALK", "HAM_DASH"):
                     hb["phase"], hb["threat_range"], hb["time_to_hit"], hb["is_heavy"] = "NEUTRAL", 0.0, 9.9, False
-                elif _hb_st in ("FLINCH", "BELLY_PAT"):
+                elif _hb_act is None:
                     hb["phase"], hb["threat_range"], hb["time_to_hit"], hb["is_heavy"] = "RECOVER", 0.0, 9.9, False
                 else:
-                    _hb_active_start = 0.24 if _hb_st == "TURKEY_HOOK_2" else (0.31 if _hb_st == "HAM_BITE" else (0.35 if _hb_st == "CRAB_KICK" else 0.40))
-                    _hb_active_end = 0.40 if _hb_st == "TURKEY_HOOK_2" else (0.45 if _hb_st == "HAM_BITE" else (0.47 if _hb_st == "CRAB_KICK" else 0.56))
-                    hb["threat_range"] = (3.35 if _hb_st == "TURKEY_JAB" else (2.15 if _hb_st == "CRAB_KICK" else 2.65)) * _hb_sc
-                    hb["is_heavy"] = (_hb_st != "TURKEY_HOOK_2")
+                    _hb_active_start, _hb_active_end = _hb_act
+                    hb["threat_range"] = _hb_meta.get("threat_range", 2.5) * _hb_sc
+                    hb["is_heavy"] = _hb_meta.get("is_heavy", True)
                     if _hb_u < _hb_active_start:
                         hb["phase"] = "WINDUP"
                         hb["time_to_hit"] = max(0.0, (_hb_active_start - _hb_u) * hb["dur"])
@@ -4689,12 +4696,31 @@ def main():
                         bear_z -= (0.90 + 0.54)  # Cumulative step_d from Hit 1 + Hit 2 handoffs
                         demo_label = "HAM-BEAR: TURKEY COMBO (3/3 TURKEY SMASH)"
                     b_ang = -0.68
+                elif DEMO_BEAR_MOVE == "KICKS":
+                    # Back-to-back showcase of all 4 new kick moves: CAPOEIRA -> LIMBO -> FLASH -> SLINKY!
+                    _k_seq = [
+                        ("CAPOEIRA_KICK", 2.15, "1/4 CAPOEIRA SLINGSHOT KICK"),
+                        ("LIMBO_KICK",    2.15, "2/4 MATRIX LIMBO COUNTER KICK"),
+                        ("FLASH_KICK",    2.05, "3/4 AIRBORNE FLASH KICK"),
+                        ("SLINKY_KICK",   2.65, "4/4 MARIO-64 SLINKY RUBBER-BAND KICK"),
+                    ]
+                    _t_k = max(0.0, bt - 0.25)
+                    _acc = 0.0
+                    b_state, b_u, demo_label = _k_seq[-1][0], 1.0, f"HAM-BEAR: {_k_seq[-1][2]}"
+                    for _kn, _kd, _kl in _k_seq:
+                        if _t_k < _acc + _kd:
+                            b_state = _kn
+                            b_u = float(np.clip((_t_k - _acc) / (_kd - 0.18), 0.0, 1.0))
+                            demo_label = f"HAM-BEAR: {_kl}"
+                            break
+                        _acc += _kd
+                    b_ang = -1.32
                 else:
                     b_state = DEMO_BEAR_MOVE
-                    _dur = 2.4 if DEMO_BEAR_MOVE == "TURKEY_JAB" else (2.2 if DEMO_BEAR_MOVE in ("TURKEY_HOOK", "TURKEY_HOOK_3") else (1.35 if DEMO_BEAR_MOVE == "TURKEY_HOOK_2" else 2.8))
+                    _dur = HAM_BEAR_MOVES.get(DEMO_BEAR_MOVE, {}).get("demo_dur", 2.8)
                     b_u = float(np.clip((bt - 0.3) / _dur, 0.0, 1.0))
                     demo_label = f"HAM-BEAR: {DEMO_BEAR_MOVE.replace('_', ' ')}"
-                    b_ang = -1.22 if DEMO_BEAR_MOVE in ("CRAB_KICK", "TURKEY_JAB") else (-0.62 if DEMO_BEAR_MOVE.startswith("TURKEY") else 0.85)
+                    b_ang = -1.28 if ("KICK" in DEMO_BEAR_MOVE or DEMO_BEAR_MOVE == "TURKEY_JAB") else (-0.62 if DEMO_BEAR_MOVE.startswith("TURKEY") else 0.85)
             elif bt < 4.0:
                 b_state, b_u, demo_label = "HAM_WALK", (bt / 4.0), "HAM-BEAR: WAVY WALK"
                 bear_x, bear_z, bear_yaw = 0.0, -18.0 - bt * 1.15, np.pi
@@ -4705,9 +4731,9 @@ def main():
                 bear_x, bear_z, bear_yaw, b_wph = 0.0, -22.8, np.pi, 0.0
                 b_ang = 0.42
             elif bt < 9.2:
-                b_state, b_u, demo_label = "CRAB_KICK", (bt - 6.4) / 2.8, "HAM-BEAR: CRAB KICK"
+                b_state, b_u, demo_label = "CAPOEIRA_KICK", (bt - 6.4) / 2.8, "HAM-BEAR: CAPOEIRA KICK"
                 bear_x, bear_z, bear_yaw, b_wph = 0.0, -22.8, np.pi, 0.0
-                b_ang = -1.18
+                b_ang = -1.22
             elif bt < 13.8:
                 bear_x, bear_z, bear_yaw, b_wph = 0.0, -22.8, np.pi, 0.0
                 t_c = bt - 9.2
@@ -4725,11 +4751,11 @@ def main():
                 bear_x, bear_z, bear_yaw, b_wph = 0.0, -22.8, np.pi, 0.0
                 b_ang = -1.22
             b_pose, b_py_off, b_step, b_hit = eval_ham_bear_pose(b_state, b_u, b_wph, bt)
-            bear_z -= b_step  # Facing -Z (bear_yaw=pi)
+            bear_z -= b_step * HAM_BEAR_RIG.root_scale  # Facing -Z (bear_yaw=pi)
             bear_y = terrain_h(bear_x, bear_z) + b_py_off * HAM_BEAR_RIG.height_scale
             px, py, pz = bear_x, bear_y, bear_z  # Keep chunk loader centered on Ham-Bear!
             navi_pos = (bear_x, bear_y - 50.0, bear_z)  # Hide Navi offscreen during Ham-Bear solo showcase
-            b_dist = 5.0 if b_state == "CRAB_KICK" else 4.4
+            b_dist = 5.8 if b_state == "SLINKY_KICK" else (5.2 if "KICK" in b_state else 4.4)
             des_eye = np.array([bear_x + np.sin(b_ang) * b_dist, bear_y + 1.55, bear_z - np.cos(b_ang) * b_dist], dtype=np.float32)
             des_tgt = np.array([bear_x, bear_y + 0.58, bear_z], dtype=np.float32)
 

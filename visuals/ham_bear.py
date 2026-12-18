@@ -55,6 +55,39 @@ HAM_BEAR_RIG = RigSpec(
 
 
 # ---------------------------------------------------------------------------
+# Ham-Bear Move Registry (Single Source of Truth: toggle enabled=True/False cleanly!)
+# ---------------------------------------------------------------------------
+
+HAM_BEAR_MOVES = {
+    # Locomotion / utility / hit-react
+    "HAM_DASH":      {"enabled": True,  "dur": 0.56, "demo_dur": 0.85, "track_end": 0.76, "active": None,         "threat_range": 0.00, "is_heavy": False, "category": "gap_close"},
+    "HAM_BITE":      {"enabled": True,  "dur": 1.15, "demo_dur": 1.35, "track_end": 0.28, "active": (0.31, 0.45), "threat_range": 2.65, "is_heavy": True,  "category": "dash_followup"},
+    "BELLY_PAT":     {"enabled": True,  "dur": 2.10, "demo_dur": 2.40, "track_end": 0.00, "active": None,         "threat_range": 0.00, "is_heavy": False, "category": "taunt"},
+    "FLINCH":        {"enabled": True,  "dur": 0.55, "demo_dur": 0.65, "track_end": 0.00, "active": None,         "threat_range": 0.00, "is_heavy": False, "category": "hitreact"},
+    # Saved original Crab Kick (disabled in active combat AI without commenting out; still renderable via --demo-bear=CRAB_KICK)
+    "CRAB_KICK":     {"enabled": False, "dur": 2.45, "demo_dur": 2.80, "track_end": 0.24, "active": (0.35, 0.47), "threat_range": 2.15, "is_heavy": True,  "category": "close_kick"},
+    # New snappy & surreal kick moves
+    "CAPOEIRA_KICK": {"enabled": True,  "dur": 1.85, "demo_dur": 2.10, "track_end": 0.14, "active": (0.18, 0.34), "threat_range": 2.55, "is_heavy": True,  "category": "close_kick"},
+    "LIMBO_KICK":    {"enabled": True,  "dur": 1.80, "demo_dur": 2.05, "track_end": 0.12, "active": (0.17, 0.32), "threat_range": 2.25, "is_heavy": True,  "category": "close_kick"},
+    "FLASH_KICK":    {"enabled": True,  "dur": 1.65, "demo_dur": 1.90, "track_end": 0.10, "active": (0.14, 0.30), "threat_range": 2.45, "is_heavy": True,  "category": "close_kick"},
+    "SLINKY_KICK":   {"enabled": True,  "dur": 2.10, "demo_dur": 2.35, "track_end": 0.18, "active": (0.28, 0.46), "threat_range": 3.45, "is_heavy": True,  "category": "mid_kick"},
+    # Turkey Maul punches
+    "TURKEY_HOOK":   {"enabled": True,  "dur": 1.85, "demo_dur": 2.20, "track_end": 0.36, "active": (0.40, 0.56), "threat_range": 2.65, "is_heavy": True,  "category": "close_punch"},
+    "TURKEY_HOOK_2": {"enabled": True,  "dur": 1.15, "demo_dur": 1.35, "track_end": 0.00, "active": (0.24, 0.40), "threat_range": 2.65, "is_heavy": False, "category": "combo"},
+    "TURKEY_HOOK_3": {"enabled": True,  "dur": 1.95, "demo_dur": 2.20, "track_end": 0.38, "active": (0.40, 0.56), "threat_range": 2.65, "is_heavy": True,  "category": "combo"},
+    "TURKEY_JAB":    {"enabled": True,  "dur": 2.15, "demo_dur": 2.40, "track_end": 0.40, "active": (0.40, 0.56), "threat_range": 3.35, "is_heavy": True,  "category": "mid_punch"},
+}
+
+
+def enabled_ham_bear_moves(category: str = None) -> list:
+    """Returns names of enabled Ham-Bear moves, optionally filtered by category."""
+    return [
+        name for name, meta in HAM_BEAR_MOVES.items()
+        if meta.get("enabled", True) and (category is None or meta.get("category") == category)
+    ]
+
+
+# ---------------------------------------------------------------------------
 # Silent Hill Glitch / Violent-Springy Twitch Helpers
 # ---------------------------------------------------------------------------
 
@@ -758,6 +791,561 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             arm_l=arm_l,
         )
         hit = "foot_l" if (0.35 < u < 0.47) else None
+        return pose, py_off, step_d, hit
+
+    elif state == "CAPOEIRA_KICK":
+        # 1. CAPOEIRA / VOLDO SLINGSHOT PLANT:
+        #    0.00-0.14: Aggressive FORWARD hip thrust (+0.52m) while whipping hand_r straight into the dirt!
+        #    0.14-0.30: Instant slingshot rebound off hand_r -> vertical foot_l kick (active 0.18-0.34, advancing!).
+        #    0.30-0.56: Continuous creeping apex -> fast staggered wheel-spoke whip-down onto feet.
+        #    0.56-1.00: Deep Voldo backbend fold -> undulating slither rise back to stance.
+        z_env = float(np.clip(1.0 - (u - 0.05) / 0.07, 0.0, 1.0)) + float(np.clip((u - 0.86) / 0.12, 0.0, 1.0))
+        z_env = min(1.0, z_env)
+        TWO_PI = float(2.0 * np.pi)
+
+        step_d = heval(u, [
+            (0.00,  0.00,  0.0),
+            (0.14,  0.52,  4.8),  # AGGRESSIVE forward hip-thrust dive onto hand_r!
+            (0.28,  0.76,  0.8),  # Slingshot forward into vertical kick!
+            (0.38,  0.70, -1.8),  # Creeping apex crest
+            (0.54,  0.34, -2.6),  # Wheel-spoke whip down
+            (0.70,  0.22, -0.4),  # Voldo fold (net forward advance!)
+            (1.00,  0.20,  0.0),
+        ])
+        py_off = heval(u, [
+            (0.00, 0.47,  0.0),
+            (0.11, 0.42, -1.0),   # Snappy hand-plant drop (clean ground contact!)
+            (0.16, 0.40,  2.2),   # Crisp spring catch on hand_r
+            (0.28, 1.14,  1.6),   # EXPLOSIVE slingshot up-kick!
+            (0.36, 1.18, -0.8),   # Creeping apex (zero freeze)
+            (0.46, 0.84, -4.6),   # Gravity whip down
+            (0.56, 0.48, -1.0),   # Crisp 1-2 foot touchdown
+            (0.70, 0.45,  0.0),   # Voldo backbend fold
+            (0.86, 0.46,  0.25),  # Creepy Voldo rise
+            (1.00, 0.47,  0.0),
+        ])
+        pelvis_pitch = heval(u, [
+            (0.00, ARCH_PELVIS,          0.0),
+            (0.14, -0.92,               -12.0),  # Whipped straight into plant!
+            (0.28, -2.42,               -4.5),   # Vertical slingshot kick!
+            (0.38, -3.72,               -16.0),  # Hip tuck over apex
+            (0.54, -4.78,               -10.0),  # Staggered wheel-spoke landing
+            (0.70,  0.74 - TWO_PI,      -1.5),   # Voldo fold
+            (1.00, ARCH_PELVIS - TWO_PI, 0.0),
+        ])
+        torso_lean = heval(u, [
+            (0.00, ARCH_LEAN,  0.0),
+            (0.14, -1.10,      4.5),
+            (0.28, -0.48,      4.5),
+            (0.38,  0.84,      0.0),
+            (0.54, -0.72,    -18.0),
+            (0.70, -2.32,      0.0),
+            (0.86, -1.80,      3.0),
+            (1.00, ARCH_LEAN,  0.0),
+        ])
+        r_sw = heval(u, [
+            (0.00, ARCH_SWING,          0.0),
+            (0.14, 2.95,                2.5),
+            (0.28, 3.62,                3.0),
+            (0.38, 4.18,               12.0),
+            (0.54, 6.72,               18.0),
+            (0.70, 2.55 + TWO_PI,       0.0),
+            (1.00, ARCH_SWING + TWO_PI, 0.0),
+        ])
+        r_elb = heval(u, [
+            (0.00, ARCH_ELB, 0.0),
+            (0.14, 0.82,     0.0),   # Snappy spring compression on plant
+            (0.28, 0.05,     0.3),   # Locked straight on rebound!
+            (0.54, 0.22,     0.6),
+            (0.70, 0.18,     0.0),
+            (1.00, ARCH_ELB, 0.0),
+        ])
+        arm_r = ArmPose(
+            mode="fk", swing=r_sw,
+            yaw=heval(u, [(0.00, 0.12, 0.0), (0.14, -0.18, 0.0), (0.28, -0.12, 0.0), (1.00, 0.12, 0.0)]),
+            roll=heval(u, [(0.00, 0.52, 0.0), (0.14, 0.42, 0.0), (0.28, 0.14, 0.0), (0.70, 0.46, 0.0), (1.00, 0.52, 0.0)]),
+            elbow=r_elb,
+        )
+        arm_l = ArmPose(
+            mode="fk",
+            swing=heval(u, [(0.00, ARCH_SWING, 0.0), (0.14, -0.25, -2.5), (0.28, 1.25, -1.0), (0.54, 1.20, 4.0), (0.70, 2.45, 0.0), (1.00, ARCH_SWING, 0.0)]),
+            yaw=heval(u, [(0.00, -0.12, 0.0), (0.28, -0.32, 0.0), (1.00, -0.12, 0.0)]),
+            roll=heval(u, [(0.00, -0.52, 0.0), (0.28, -1.28, 0.0), (0.70, -0.48, 0.0), (1.00, -0.52, 0.0)]),
+            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.28, 0.42, 0.0), (0.70, 0.22, 0.0), (1.00, ARCH_ELB, 0.0)]),
+        )
+        leg_l_ang = heval(u, [
+            (0.00, -0.46,  0.0),
+            (0.14, -0.88, -6.0),   # Whipped straight through into kick!
+            (0.28, -1.58, -1.2),   # HIGH vertical capoeira kick!
+            (0.38, -1.42,  2.5),
+            (0.54, -1.78,  0.0),
+            (0.70, -0.82,  3.2),
+            (1.00, -0.46,  0.0),
+        ])
+        leg_r_ang = heval(u, [
+            (0.00, -0.46,   0.0),
+            (0.14, -0.62,   0.0),
+            (0.28,  0.54,  -4.5),  # Counter-balance leg
+            (0.38, -0.88, -20.0),  # First wheel spoke cracks down!
+            (0.54, -1.80,  -3.5),
+            (0.70, -0.82,   3.2),
+            (1.00, -0.46,   0.0),
+        ])
+        knee_l_ang = heval(u, [
+            (0.00, 0.76, 0.0), (0.14, 1.35, -8.0), (0.28, 0.03, 0.5),
+            (0.38, 0.16, 2.5), (0.54, 0.80, 4.5), (0.70, 1.24, 0.0), (1.00, 0.76, 0.0),
+        ])
+        knee_r_ang = heval(u, [
+            (0.00, 0.76, 0.0), (0.14, 1.55, 0.0), (0.28, 1.58, -6.0),
+            (0.38, 0.42, -4.5), (0.54, 0.52, 5.0), (0.70, 1.24, 0.0), (1.00, 0.76, 0.0),
+        ])
+        pose = Pose(
+            py_off=py_off,
+            spin_yaw=heval(u, [(0.00, 0.0, 0.0), (0.14, 0.22, 0.0), (0.28, 0.05, -0.8), (0.46, -0.22, 0.0), (0.78, 0.0, 0.0), (1.00, 0.0, 0.0)]),
+            torso_lean=torso_lean,
+            torso_twist=heval(u, [(0.00, 0.0, 0.0), (0.14, -0.36, 0.0), (0.28, -0.22, 0.0), (0.54, -0.18, 0.0), (0.74, 0.26, 0.0), (1.00, 0.0, 0.0)]),
+            pelvis_pitch=pelvis_pitch,
+            pelvis_roll=heval(u, [(0.00, 0.0, 0.0), (0.14, 0.22, 0.0), (0.28, 0.56, 0.5), (0.36, 0.58, -1.2), (0.54, 0.16, -1.6), (0.74, -0.18, 0.0), (1.00, 0.0, 0.0)]),
+            rag_roll=heval(u, [(0.00, 0.0, 0.0), (0.14, -0.32, 0.0), (0.28, -0.24, 0.0), (0.42, -0.44, 0.0), (0.74, 0.28, 0.0), (1.00, 0.0, 0.0)]),
+            waist_z_off=heval(u, [(0.00, ARCH_WZ, 0.0), (0.14, -0.10, 0.0), (0.28, -0.02, 0.0), (0.70, -0.16, 0.0), (1.00, ARCH_WZ, 0.0)]),
+            head_pitch=heval(u, [(0.00, ARCH_HP, 0.0), (0.14, 0.58, 0.0), (0.28, 0.80, 0.0), (0.54, 0.22, 0.0), (0.70, -0.24, 0.0), (1.00, ARCH_HP, 0.0)]) + 0.22 * h_snap_p * z_env,
+            head_yaw=heval(u, [(0.00, 0.0, 0.0), (0.28, 0.30, 0.0), (0.74, -0.20, 0.0), (1.00, 0.0, 0.0)]) + 0.32 * h_snap_y * z_env,
+            head_roll=heval(u, [(0.00, 0.0, 0.0), (0.74, 0.26, 0.0), (1.00, 0.0, 0.0)]) + 0.38 * h_snap_r * z_env,
+            sh_r_y=heval(u, [(0.00, ARCH_SH_Y, 0.0), (0.14, -0.14, 0.0), (0.28, 0.04, 0.0), (0.70, -0.08, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
+            sh_l_y=heval(u, [(0.00, ARCH_SH_Y, 0.0), (0.28, 0.08, 0.0), (0.70, -0.08, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
+            sh_r_z=heval(u, [(0.00, ARCH_SH_Z, 0.0), (0.14, -0.14, 0.0), (0.28, -0.04, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
+            sh_l_z=ARCH_SH_Z,
+            foot_lunge=True,
+            leg_l_ang=leg_l_ang, leg_r_ang=leg_r_ang,
+            leg_l_roll=-0.16, leg_r_roll=heval(u, [(0.00, 0.18, 0.0), (0.28, 0.56, 0.0), (0.54, 0.30, 0.0), (1.00, 0.18, 0.0)]),
+            knee_l_ang=knee_l_ang, knee_r_ang=knee_r_ang,
+            arm_r=arm_r, arm_l=arm_l,
+        )
+        hit = "foot_l" if (0.18 < u < 0.34) else None
+        return pose, py_off, step_d, hit
+
+    elif state == "LIMBO_KICK":
+        # 2. MATRIX / LIMBO DODGE -> COUNTER KICK:
+        #    0.00-0.12: Ultra-snappy 0.20s MATRIX LIMBO DROP (torso slams flat & low under horizontal sword swings!).
+        #    0.12-0.17: Crisp 2-frame coil on hand_r right near the dirt.
+        #    0.17-0.32: Explosive upward counter-kick surging FORWARD (+0.38m) into the opponent's chin!
+        #    0.32-0.55: Tight wheel-spoke whip-down onto feet.
+        #    0.55-1.00: Creepy Voldo fold -> slither rise back to stance.
+        z_env = float(np.clip(1.0 - (u - 0.05) / 0.06, 0.0, 1.0)) + float(np.clip((u - 0.86) / 0.12, 0.0, 1.0))
+        z_env = min(1.0, z_env)
+        TWO_PI = float(2.0 * np.pi)
+
+        step_d = heval(u, [
+            (0.00,  0.00,  0.0),
+            (0.12, -0.24, -2.4),  # Snappy matrix limbo duck!
+            (0.17, -0.26,  1.2),  # Spring coil under the blade
+            (0.30,  0.38,  4.2),  # EXPLOSIVE forward surge counter-kick!
+            (0.40,  0.34, -1.6),  # Apex crest
+            (0.55,  0.05, -2.0),  # Wheel-spoke landing
+            (0.72, -0.05, -0.2),  # Voldo fold
+            (1.00, -0.05,  0.0),
+        ])
+        py_off = heval(u, [
+            (0.00, 0.47,  0.0),
+            (0.11, 0.36, -1.6),   # ULTRA-LOW limbo duck under swings (feet grounded!)
+            (0.17, 0.34,  1.8),   # Spring compression at lowest point
+            (0.30, 1.12,  1.8),   # VIOLENT chin-check counter kick!
+            (0.38, 1.15, -0.9),   # Creeping apex
+            (0.50, 0.66, -4.2),   # Fast whip down
+            (0.58, 0.46, -0.6),   # Foot catch
+            (0.72, 0.44,  0.0),   # Voldo fold
+            (1.00, 0.47,  0.0),
+        ])
+        pelvis_pitch = heval(u, [
+            (0.00, ARCH_PELVIS,          0.0),
+            (0.12,  0.68,                0.0),   # Hips thrust forward in deep Matrix limbo!
+            (0.17, -0.68,               -14.0),  # Instant coil flip onto hand_r!
+            (0.30, -2.38,               -4.5),   # Vertical counter kick!
+            (0.40, -3.70,               -16.0),  # Hip tuck
+            (0.55, -4.74,               -10.0),  # Staggered touchdown
+            (0.72,  0.74 - TWO_PI,      -1.5),   # Voldo fold
+            (1.00, ARCH_PELVIS - TWO_PI, 0.0),
+        ])
+        torso_lean = heval(u, [
+            (0.00, ARCH_LEAN,  0.0),
+            (0.12, -2.18,     -3.0),   # FLAT MATRIX LIMBO (head way down under the sword!)
+            (0.17, -1.25,      9.0),   # Spring snap
+            (0.30, -0.50,      4.2),   # Vertical kick line
+            (0.40,  0.86,      0.0),   # Deep hip tuck
+            (0.55, -0.70,    -18.0),
+            (0.72, -2.34,      0.0),
+            (1.00, ARCH_LEAN,  0.0),
+        ])
+        r_sw = heval(u, [
+            (0.00, ARCH_SWING,          0.0),
+            (0.12, 2.75,                3.5),
+            (0.17, 2.95,                2.0),
+            (0.30, 3.60,                3.0),
+            (0.40, 4.14,               12.0),
+            (0.55, 6.72,               18.0),
+            (0.72, 2.55 + TWO_PI,       0.0),
+            (1.00, ARCH_SWING + TWO_PI, 0.0),
+        ])
+        r_elb = heval(u, [
+            (0.00, ARCH_ELB, 0.0), (0.12, 0.55, 4.0), (0.17, 0.92, 0.0),
+            (0.30, 0.05, 0.3), (0.55, 0.22, 0.5), (0.72, 0.18, 0.0), (1.00, ARCH_ELB, 0.0),
+        ])
+        arm_r = ArmPose(
+            mode="fk", swing=r_sw,
+            yaw=heval(u, [(0.00, 0.12, 0.0), (0.17, -0.18, 0.0), (0.30, -0.12, 0.0), (1.00, 0.12, 0.0)]),
+            roll=heval(u, [(0.00, 0.52, 0.0), (0.17, 0.44, 0.0), (0.30, 0.14, 0.0), (1.00, 0.52, 0.0)]),
+            elbow=r_elb,
+        )
+        arm_l = ArmPose(
+            mode="fk",
+            swing=heval(u, [(0.00, ARCH_SWING, 0.0), (0.12, 2.10, -2.0), (0.17, -0.15, -3.0), (0.30, 1.24, -1.0), (0.55, 1.20, 4.0), (0.72, 2.45, 0.0), (1.00, ARCH_SWING, 0.0)]),
+            yaw=heval(u, [(0.00, -0.12, 0.0), (0.30, -0.28, 0.0), (1.00, -0.12, 0.0)]),
+            roll=heval(u, [(0.00, -0.52, 0.0), (0.12, -0.95, 0.0), (0.30, -1.25, 0.0), (1.00, -0.52, 0.0)]),
+            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.12, 0.35, 0.0), (0.30, 0.44, 0.0), (1.00, ARCH_ELB, 0.0)]),
+        )
+        leg_l_ang = heval(u, [
+            (0.00, -0.46,  0.0), (0.12, -0.78, -2.5), (0.17, -0.92, -6.5),
+            (0.30, -1.56, -1.0), (0.40, -1.40,  2.5), (0.55, -1.78,  0.0), (0.72, -0.82, 3.0), (1.00, -0.46, 0.0),
+        ])
+        leg_r_ang = heval(u, [
+            (0.00, -0.46,   0.0), (0.12, -0.74, 0.0), (0.17, -0.70, 0.0),
+            (0.30,  0.52,  -4.5), (0.40, -0.86, -20.0), (0.55, -1.80, -3.5), (0.72, -0.82, 3.0), (1.00, -0.46, 0.0),
+        ])
+        knee_l_ang = heval(u, [
+            (0.00, 0.76, 0.0), (0.12, 1.72, 0.0), (0.17, 1.50, -9.0),
+            (0.30, 0.03, 0.5), (0.40, 0.16, 2.5), (0.55, 0.80, 4.5), (0.72, 1.24, 0.0), (1.00, 0.76, 0.0),
+        ])
+        knee_r_ang = heval(u, [
+            (0.00, 0.76, 0.0), (0.12, 1.76, 0.0), (0.30, 1.58, -6.0),
+            (0.40, 0.42, -4.5), (0.55, 0.52, 5.0), (0.72, 1.24, 0.0), (1.00, 0.76, 0.0),
+        ])
+        pose = Pose(
+            py_off=py_off,
+            spin_yaw=heval(u, [(0.00, 0.0, 0.0), (0.38, 0.0, 0.0), (0.48, -0.22, 0.0), (0.78, 0.0, 0.0), (1.00, 0.0, 0.0)]),
+            torso_lean=torso_lean,
+            torso_twist=heval(u, [(0.00, 0.0, 0.0), (0.12, -0.32, 0.0), (0.30, -0.22, 0.0), (0.74, 0.26, 0.0), (1.00, 0.0, 0.0)]),
+            pelvis_pitch=pelvis_pitch,
+            pelvis_roll=heval(u, [(0.00, 0.0, 0.0), (0.17, 0.24, 0.0), (0.30, 0.56, 0.6), (0.55, 0.14, -1.6), (0.74, -0.18, 0.0), (1.00, 0.0, 0.0)]),
+            rag_roll=heval(u, [(0.00, 0.0, 0.0), (0.12, -0.28, 0.0), (0.42, -0.44, 0.0), (0.74, 0.28, 0.0), (1.00, 0.0, 0.0)]),
+            waist_z_off=heval(u, [(0.00, ARCH_WZ, 0.0), (0.12, -0.18, 0.0), (0.30, -0.02, 0.0), (0.72, -0.16, 0.0), (1.00, ARCH_WZ, 0.0)]),
+            head_pitch=heval(u, [(0.00, ARCH_HP, 0.0), (0.12, -0.15, 0.0), (0.30, 0.78, 0.0), (0.55, 0.22, 0.0), (0.72, -0.24, 0.0), (1.00, ARCH_HP, 0.0)]) + 0.22 * h_snap_p * z_env,
+            head_yaw=heval(u, [(0.00, 0.0, 0.0), (0.30, 0.30, 0.0), (0.74, -0.20, 0.0), (1.00, 0.0, 0.0)]) + 0.32 * h_snap_y * z_env,
+            head_roll=heval(u, [(0.00, 0.0, 0.0), (0.74, 0.26, 0.0), (1.00, 0.0, 0.0)]) + 0.38 * h_snap_r * z_env,
+            sh_r_y=heval(u, [(0.00, ARCH_SH_Y, 0.0), (0.17, -0.15, 0.0), (0.30, 0.04, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
+            sh_l_y=heval(u, [(0.00, ARCH_SH_Y, 0.0), (0.30, 0.08, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
+            sh_r_z=heval(u, [(0.00, ARCH_SH_Z, 0.0), (0.17, -0.14, 0.0), (0.30, -0.04, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
+            sh_l_z=ARCH_SH_Z,
+            foot_lunge=True,
+            leg_l_ang=leg_l_ang, leg_r_ang=leg_r_ang,
+            leg_l_roll=-0.16, leg_r_roll=heval(u, [(0.00, 0.18, 0.0), (0.30, 0.56, 0.0), (0.55, 0.30, 0.0), (1.00, 0.18, 0.0)]),
+            knee_l_ang=knee_l_ang, knee_r_ang=knee_r_ang,
+            arm_r=arm_r, arm_l=arm_l,
+        )
+        hit = "foot_l" if (0.17 < u < 0.32) else None
+        return pose, py_off, step_d, hit
+
+    elif state == "FLASH_KICK":
+        # 3. GUILE / FOX UP-SMASH FLASH-KICK LAUNCH (KICK FIRST, HAND-CATCH AFTER!):
+        #    0.00-0.10: Crisp 0.16s spring-loaded crouch anticipation.
+        #    0.10-0.28: AIRBORNE EXPLOSIVE BACKFLIP FLASH KICK (launches straight up + forward, foot_l crescent slash!).
+        #    0.28-0.46: Mid-flip hand_r catches the dirt to pivot him over into staggered wheel-spoke whip-down!
+        #    0.46-0.64: Feet crack down onto the dirt -> Voldo fold.
+        #    0.64-1.00: Creepy Voldo backbend stand-up.
+        z_env = float(np.clip(1.0 - (u - 0.04) / 0.05, 0.0, 1.0)) + float(np.clip((u - 0.86) / 0.12, 0.0, 1.0))
+        z_env = min(1.0, z_env)
+        TWO_PI = float(2.0 * np.pi)
+
+        step_d = heval(u, [
+            (0.00,  0.00,  0.0),
+            (0.10, -0.08, -0.8),  # Micro spring-load
+            (0.24,  0.52,  3.8),  # AIRBORNE forward flash-kick arc!
+            (0.42,  0.46, -1.8),  # Mid-flip hand_r pivot catch
+            (0.60,  0.12, -1.6),  # Wheel-spoke feet snap down
+            (0.76,  0.06, -0.2),  # Voldo fold
+            (1.00,  0.06,  0.0),
+        ])
+        py_off = heval(u, [
+            (0.00, 0.47,  0.0),
+            (0.10, 0.40, -0.6),   # Spring-loaded crouch
+            (0.24, 1.36,  2.2),   # HIGH AIRBORNE FLASH-KICK APEX!
+            (0.34, 1.26, -3.5),   # Rotating over into hand catch
+            (0.44, 0.68, -4.4),   # hand_r catches dirt mid-flip!
+            (0.58, 0.47, -0.8),   # Staggered feet touch down
+            (0.74, 0.45,  0.0),   # Voldo backbend fold
+            (1.00, 0.47,  0.0),
+        ])
+        pelvis_pitch = heval(u, [
+            (0.00, ARCH_PELVIS,          0.0),
+            (0.10,  0.56,                0.0),
+            (0.24, -2.55,               -16.0),  # VIOLENT airborne somersault kick!
+            (0.42, -4.25,               -12.0),  # Hand-catch pivot!
+            (0.58, -5.08,               -6.0),   # Staggered touchdown
+            (0.74,  0.74 - TWO_PI,      -1.2),   # Voldo fold
+            (1.00, ARCH_PELVIS - TWO_PI, 0.0),
+        ])
+        torso_lean = heval(u, [
+            (0.00, ARCH_LEAN,  0.0),
+            (0.10, -0.90,      4.0),   # Coiled spring crouch
+            (0.24, -0.35,      3.5),   # Full vertical crescent extension in mid-air!
+            (0.38,  0.82,      0.0),   # Tucked flip into hand catch
+            (0.56, -0.78,    -16.0),
+            (0.74, -2.30,      0.0),
+            (1.00, ARCH_LEAN,  0.0),
+        ])
+        r_sw = heval(u, [
+            (0.00, ARCH_SWING,          0.0),
+            (0.10, 0.85,               -4.0),   # Cocked down for jump
+            (0.24, 3.25,                6.0),   # Reaching overhead mid-backflip!
+            (0.42, 4.45,               10.0),   # Hand catches dirt to pivot!
+            (0.58, 6.72,               16.0),
+            (0.74, 2.55 + TWO_PI,       0.0),
+            (1.00, ARCH_SWING + TWO_PI, 0.0),
+        ])
+        r_elb = heval(u, [
+            (0.00, ARCH_ELB, 0.0), (0.10, 1.15, 0.0), (0.24, 0.25, 0.0),
+            (0.42, 0.78, 0.0),  # Spring catch bend on landing!
+            (0.58, 0.22, 0.0), (0.74, 0.18, 0.0), (1.00, ARCH_ELB, 0.0),
+        ])
+        arm_r = ArmPose(
+            mode="fk", swing=r_sw,
+            yaw=heval(u, [(0.00, 0.12, 0.0), (0.24, -0.14, 0.0), (0.42, -0.16, 0.0), (1.00, 0.12, 0.0)]),
+            roll=heval(u, [(0.00, 0.52, 0.0), (0.24, 0.22, 0.0), (0.42, 0.36, 0.0), (1.00, 0.52, 0.0)]),
+            elbow=r_elb,
+        )
+        arm_l = ArmPose(
+            mode="fk",
+            swing=heval(u, [(0.00, ARCH_SWING, 0.0), (0.10, 0.75, -3.0), (0.24, 1.65, 2.0), (0.42, 1.15, 3.0), (0.74, 2.45, 0.0), (1.00, ARCH_SWING, 0.0)]),
+            yaw=heval(u, [(0.00, -0.12, 0.0), (0.24, -0.35, 0.0), (1.00, -0.12, 0.0)]),
+            roll=heval(u, [(0.00, -0.52, 0.0), (0.24, -1.35, 0.0), (1.00, -0.52, 0.0)]),
+            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.10, 1.15, 0.0), (0.24, 0.42, 0.0), (1.00, ARCH_ELB, 0.0)]),
+        )
+        leg_l_ang = heval(u, [
+            (0.00, -0.46,  0.0), (0.10, -0.76, -3.0),
+            (0.24, -1.72, -2.0),  # RAZOR CRESCENT FLASH KICK!
+            (0.42, -1.38,  3.5), (0.58, -1.78, 0.0), (0.74, -0.82, 3.0), (1.00, -0.46, 0.0),
+        ])
+        leg_r_ang = heval(u, [
+            (0.00, -0.46,   0.0), (0.10, -0.76, 0.0),
+            (0.24,  0.62,  -4.0),  # Split scissor flash-kick silhouette!
+            (0.42, -0.95, -18.0), (0.58, -1.80, -3.0), (0.74, -0.82, 3.0), (1.00, -0.46, 0.0),
+        ])
+        knee_l_ang = heval(u, [
+            (0.00, 0.76, 0.0), (0.10, 1.48, -6.0), (0.24, 0.02, 0.3),
+            (0.42, 0.24, 3.0), (0.58, 0.80, 4.5), (0.74, 1.24, 0.0), (1.00, 0.76, 0.0),
+        ])
+        knee_r_ang = heval(u, [
+            (0.00, 0.76, 0.0), (0.10, 1.48, 0.0), (0.24, 1.45, -5.0),
+            (0.42, 0.44, -4.5), (0.58, 0.52, 5.0), (0.74, 1.24, 0.0), (1.00, 0.76, 0.0),
+        ])
+        pose = Pose(
+            py_off=py_off,
+            spin_yaw=heval(u, [(0.00, 0.0, 0.0), (0.24, -0.16, 0.0), (0.42, -0.26, 0.0), (0.78, 0.0, 0.0), (1.00, 0.0, 0.0)]),
+            torso_lean=torso_lean,
+            torso_twist=heval(u, [(0.00, 0.0, 0.0), (0.24, -0.28, 0.0), (0.74, 0.24, 0.0), (1.00, 0.0, 0.0)]),
+            pelvis_pitch=pelvis_pitch,
+            pelvis_roll=heval(u, [(0.00, 0.0, 0.0), (0.24, 0.48, 0.4), (0.42, 0.34, -2.0), (0.74, -0.16, 0.0), (1.00, 0.0, 0.0)]),
+            rag_roll=heval(u, [(0.00, 0.0, 0.0), (0.24, -0.30, 0.0), (0.42, -0.40, 0.0), (0.74, 0.26, 0.0), (1.00, 0.0, 0.0)]),
+            waist_z_off=heval(u, [(0.00, ARCH_WZ, 0.0), (0.10, -0.20, 0.0), (0.24, 0.02, 0.0), (0.74, -0.16, 0.0), (1.00, ARCH_WZ, 0.0)]),
+            head_pitch=heval(u, [(0.00, ARCH_HP, 0.0), (0.24, 0.85, 0.0), (0.58, 0.20, 0.0), (0.74, -0.24, 0.0), (1.00, ARCH_HP, 0.0)]) + 0.22 * h_snap_p * z_env,
+            head_yaw=heval(u, [(0.00, 0.0, 0.0), (0.24, 0.28, 0.0), (0.74, -0.20, 0.0), (1.00, 0.0, 0.0)]) + 0.32 * h_snap_y * z_env,
+            head_roll=heval(u, [(0.00, 0.0, 0.0), (0.74, 0.24, 0.0), (1.00, 0.0, 0.0)]) + 0.38 * h_snap_r * z_env,
+            sh_r_y=heval(u, [(0.00, ARCH_SH_Y, 0.0), (0.24, 0.06, 0.0), (0.42, -0.12, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
+            sh_l_y=heval(u, [(0.00, ARCH_SH_Y, 0.0), (0.24, 0.08, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
+            sh_r_z=ARCH_SH_Z, sh_l_z=ARCH_SH_Z,
+            foot_lunge=True,
+            leg_l_ang=leg_l_ang, leg_r_ang=leg_r_ang,
+            leg_l_roll=-0.16, leg_r_roll=heval(u, [(0.00, 0.18, 0.0), (0.24, 0.54, 0.0), (0.58, 0.30, 0.0), (1.00, 0.18, 0.0)]),
+            knee_l_ang=knee_l_ang, knee_r_ang=knee_r_ang,
+            arm_r=arm_r, arm_l=arm_l,
+        )
+        hit = "foot_l" if (0.14 < u < 0.30) else None
+        return pose, py_off, step_d, hit
+
+    elif state == "SLINKY_KICK":
+        # 4. EXPERIMENTAL SURREAL MARIO-64 RUBBER-BAND SPLIT-SPINE KICK!
+        #    0.00-0.18: Falls/coils back onto hand_r, tucking legs tight like a catapult.
+        #    0.18-0.44: BOTTOM HALF LAUNCHES FORWARD (+1.40m flying lunge kick!) while UPPER TORSO + ARMS + HEAD
+        #               STAY ANCHORED BEHIND (waist_z_off -> -1.65m!), stretching his exposed bony spine & crimson
+        #               sinew like a Mario 64 N64 long-jump rubber band!
+        #    0.44-0.64: Foot plants forward -> taut spine VIOLENTLY YANKS his upper half through the air to catch up
+        #               (overshooting PAST his pelvis to +0.34m!).
+        #    0.64-0.84: Violent snap-back reattachment onto pelvis with Mario 64 squash-bounce & rattling head!
+        #    0.84-1.00: Settles back into demonic backbend stance.
+        z_env = float(np.clip(1.0 - (u - 0.06) / 0.06, 0.0, 1.0)) + float(np.clip((u - 0.86) / 0.12, 0.0, 1.0))
+        z_env = min(1.0, z_env)
+
+        step_d = heval(u, [
+            (0.00,  0.00,  0.0),
+            (0.18, -0.22, -1.4),  # Falls back & coils onto hand_r
+            (0.32,  0.98,  9.5),  # BOTTOM HALF ROCKETS FORWARD into flying kick!
+            (0.44,  1.38,  1.4),  # Peak leg extension (+1.60m burst from coil!)
+            (0.58,  1.44,  0.2),  # Feet planted, bracing as upper torso gets yanked forward!
+            (0.70,  1.52,  0.6),  # Slight skid forward when upper half slams back onto pelvis!
+            (0.84,  1.48, -0.2),  # Elastic settle
+            (1.00,  1.48,  0.0),
+        ])
+        py_off = heval(u, [
+            (0.00, 0.47,  0.0),
+            (0.18, 0.42, -0.4),   # Low coil on hand_r
+            (0.32, 0.78,  1.2),   # Pelvis rockets airborne forward!
+            (0.44, 0.64, -1.4),   # Flying kick crest -> dropping to plant
+            (0.56, 0.48, -0.4),   # Feet planted firmly, bracing for the torso yank
+            (0.66, 0.42, -0.5),   # SQUASH compression as upper body slams back onto pelvis!
+            (0.76, 0.52,  0.4),   # Elastic rebound overshoot!
+            (0.86, 0.46,  0.0),
+            (1.00, 0.47,  0.0),
+        ])
+        # SURREAL SPINE STRETCH: upper half lags WAY behind (-1.55m!) then rubber-bands violently forward (+0.34m!)
+        waist_z = heval(u, [
+            (0.00, ARCH_WZ,   0.0),
+            (0.18, -0.26,    -0.5),   # Coiled
+            (0.32, -1.28,    -8.0),   # PELVIS ROCKETS AWAY while chest stays anchored back!
+            (0.44, -1.55,     0.0),   # MAX RUBBER-BAND STRETCH (~2m bony slinky spine!)
+            (0.56, -0.38,    14.0),   # VIOLENT RUBBER-BAND YANK pulling upper half forward!
+            (0.64,  0.34,     2.5),   # OVERSHOOTS past pelvis on snap-back impact!
+            (0.72, -0.56,    -2.5),   # Elastic recoil bounce backward!
+            (0.80, -0.22,     0.5),   # Secondary damped wobble!
+            (0.90, ARCH_WZ,   0.0),
+            (1.00, ARCH_WZ,   0.0),
+        ])
+        # Positive waist_y_off compensates for pelvis_pitch tilt so upper torso trails HORIZONTALLY above the ground!
+        waist_y = heval(u, [
+            (0.00,  0.00,  0.0),
+            (0.18,  0.08,  1.2),
+            (0.32,  0.86,  3.5),  # Keeps trailing chest & head cleanly ~0.8m above dirt during launch!
+            (0.44,  0.96,  0.0),  # Horizontal elastic suspension at max stretch!
+            (0.56,  0.32, -3.5),  # Zips forward at waist height during rubber-band yank!
+            (0.66, -0.08, -0.8),  # Squashes down onto pelvis on reattachment!
+            (0.76,  0.06,  0.0),  # Rebound pop
+            (0.88,  0.00,  0.0),
+            (1.00,  0.00,  0.0),
+        ])
+        # MARIO 64 N64 LONG-JUMP SQUASH-AND-STRETCH:
+        # Stretches long along Z & thin in X/Y during launch + yank, then squashes wide/tall on snap-back!
+        st_z = heval(u, [
+            (0.00, 1.00,  0.0),
+            (0.18, 0.94,  0.0),
+            (0.34, 1.54,  2.2),   # Peak Mario-64 horizontal elongation!
+            (0.44, 1.62,  0.0),   # Max surreal stretch!
+            (0.56, 1.44, -4.5),   # Still stretched mid-yank
+            (0.66, 0.70, -1.0),   # JUICY SQUASH ON REATTACHMENT SLAM!
+            (0.76, 1.14,  0.8),   # Elastic rebound stretch
+            (0.86, 0.96,  0.0),
+            (1.00, 1.00,  0.0),
+        ])
+        st_x = float(1.0 / np.sqrt(max(0.55, st_z)))
+        st_y = heval(u, [
+            (0.00, 1.00,  0.0),
+            (0.34, 0.80,  0.0),   # Thin & stretched during launch
+            (0.44, 0.78,  0.0),
+            (0.66, 1.28,  1.2),   # Pops tall/fat on impact squash!
+            (0.76, 0.92,  0.0),
+            (0.88, 1.00,  0.0),
+            (1.00, 1.00,  0.0),
+        ])
+
+        pelvis_pitch = heval(u, [
+            (0.00, ARCH_PELVIS,  0.0),
+            (0.18, -0.32,       -3.0),  # Falls back & coils
+            (0.34, -0.58,       -0.4),  # Pelvis tilted back so kicking leg spears forward!
+            (0.46, -0.45,        2.2),
+            (0.58,  0.22,        3.0),  # Upright braced stance to catch upper torso
+            (0.66,  0.54,        0.0),  # Absorbs torso slam!
+            (0.82, ARCH_PELVIS,  0.0),
+            (1.00, ARCH_PELVIS,  0.0),
+        ])
+        torso_lean = heval(u, [
+            (0.00, ARCH_LEAN,  0.0),
+            (0.18, -1.55,     -1.5),   # Falling back
+            (0.44, -0.82,      2.5),   # Dragged taut horizontally behind pelvis!
+            (0.56,  0.88,      9.0),   # FLIES HEAD-FIRST FORWARD during rubber-band yank!
+            (0.66,  1.05,     -6.0),   # Slams forward on reattachment overshoot!
+            (0.76, -1.68,     -3.0),   # Whiplash bounce backward into deep arch!
+            (0.88, ARCH_LEAN,  0.0),
+            (1.00, ARCH_LEAN,  0.0),
+        ])
+        arm_r = ArmPose(
+            mode="fk",
+            swing=heval(u, [
+                (0.00, ARCH_SWING, 0.0),
+                (0.18, 2.85,       2.0),   # Plants back on dirt during fall
+                (0.44, 2.70,      -1.5),   # Clinging back as pelvis launches away!
+                (0.58, 2.35,      -4.0),   # Trailing behind in wind drag during yank!
+                (0.68, -0.85,     -4.0),   # Flings forward on snap-back slam!
+                (0.82, ARCH_SWING, 0.0),
+                (1.00, ARCH_SWING, 0.0),
+            ]),
+            yaw=heval(u, [(0.00, 0.12, 0.0), (0.44, -0.25, 0.0), (0.66, 0.35, 0.0), (1.00, 0.12, 0.0)]),
+            roll=heval(u, [(0.00, 0.52, 0.0), (0.44, 0.85, 0.0), (0.66, 0.30, 0.0), (1.00, 0.52, 0.0)]),
+            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.18, 0.65, 0.0), (0.44, 0.15, 0.0), (0.66, 0.95, 0.0), (1.00, ARCH_ELB, 0.0)]),
+        )
+        arm_l = ArmPose(
+            mode="fk",
+            swing=heval(u, [
+                (0.00, ARCH_SWING, 0.0),
+                (0.18, 2.15,       0.0),
+                (0.44, 2.55,       0.0),   # Heavy turkey dragging behind during stretch!
+                (0.58, 2.65,      -3.0),   # Trailing behind during yank!
+                (0.68, -0.65,     -3.5),   # Whips forward on impact slam!
+                (0.84, ARCH_SWING, 0.0),
+                (1.00, ARCH_SWING, 0.0),
+            ]),
+            yaw=heval(u, [(0.00, -0.12, 0.0), (0.44, 0.25, 0.0), (0.66, -0.35, 0.0), (1.00, -0.12, 0.0)]),
+            roll=heval(u, [(0.00, -0.52, 0.0), (0.44, -0.95, 0.0), (0.66, -0.35, 0.0), (1.00, -0.52, 0.0)]),
+            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.44, 0.18, 0.0), (0.66, 0.85, 0.0), (1.00, ARCH_ELB, 0.0)]),
+        )
+        # Flying horizontal/upward catapult kick (foot_l spears straight forward, leg_r tucks tight!)
+        leg_l_ang = heval(u, [
+            (0.00, -0.46,  0.0),
+            (0.18, -0.95, -4.5),   # Coiled tight
+            (0.34, -1.52, -1.0),   # FLYING FORWARD SPEAR KICK!
+            (0.44, -1.48,  1.5),   # Peak extension
+            (0.56, -0.68,  2.5),   # Plants firmly on dirt
+            (0.66, -0.82,  0.0),   # Braces for torso slam
+            (0.84, -0.46,  0.0),
+            (1.00, -0.46,  0.0),
+        ])
+        knee_l_ang = heval(u, [
+            (0.00, 0.76,  0.0),
+            (0.18, 1.68, -8.0),    # Tight catapult coil
+            (0.34, 0.04,  0.0),    # RAZOR-STRAIGHT flying kick!
+            (0.44, 0.08,  2.0),
+            (0.56, 0.92,  2.0),    # Plants knee bent
+            (0.66, 1.32,  0.0),    # Absorbs snap-back slam!
+            (0.84, 0.76,  0.0),
+            (1.00, 0.76,  0.0),
+        ])
+        leg_r_ang = heval(u, [
+            (0.00, -0.46, 0.0), (0.18, -0.88, 0.0), (0.34, -0.25, 2.0),
+            (0.44, -0.35, -2.0), (0.56, -0.55, 0.0), (0.66, -0.68, 0.0), (1.00, -0.46, 0.0),
+        ])
+        knee_r_ang = heval(u, [
+            (0.00, 0.76, 0.0), (0.18, 1.65, 0.0), (0.34, 1.48, 0.0),
+            (0.56, 0.96, 0.0), (0.66, 1.35, 0.0), (1.00, 0.76, 0.0),
+        ])
+        # Violent head/neck rattle on snap-back reattachment (0.64-0.84)!
+        _snap_rattle = float(np.exp(-10.0 * max(0.0, u - 0.64)) * np.sin((u - 0.64) * 58.0)) if u > 0.64 else 0.0
+        pose = Pose(
+            py_off=py_off,
+            torso_lean=torso_lean,
+            torso_twist=heval(u, [(0.00, 0.0, 0.0), (0.34, -0.26, 0.0), (0.66, 0.22, 0.0), (1.00, 0.0, 0.0)]),
+            pelvis_pitch=pelvis_pitch,
+            pelvis_roll=heval(u, [(0.00, 0.0, 0.0), (0.34, 0.28, 0.0), (0.66, -0.18, 0.0), (1.00, 0.0, 0.0)]),
+            rag_roll=0.18 * _snap_rattle,
+            waist_z_off=waist_z,
+            waist_y_off=waist_y,
+            stretch_vec=(st_x, st_y, st_z),
+            head_pitch=heval(u, [(0.00, ARCH_HP, 0.0), (0.34, -0.45, 0.0), (0.56, 0.65, 0.0), (0.66, -0.55, 0.0), (0.84, ARCH_HP, 0.0), (1.00, ARCH_HP, 0.0)]) + 0.48 * _snap_rattle + 0.22 * h_snap_p * z_env,
+            head_yaw=0.45 * _snap_rattle + 0.30 * h_snap_y * z_env,
+            head_roll=0.55 * _snap_rattle + 0.36 * h_snap_r * z_env,
+            sh_r_y=ARCH_SH_Y, sh_l_y=ARCH_SH_Y, sh_r_z=ARCH_SH_Z, sh_l_z=ARCH_SH_Z,
+            foot_lunge=True,
+            leg_l_ang=leg_l_ang, leg_r_ang=leg_r_ang,
+            leg_l_roll=-0.16, leg_r_roll=0.20,
+            knee_l_ang=knee_l_ang, knee_r_ang=knee_r_ang,
+            arm_r=arm_r, arm_l=arm_l,
+        )
+        hit = "foot_l" if (0.28 < u < 0.46) else None
         return pose, py_off, step_d, hit
 
     elif state == "TURKEY_HOOK":
@@ -1559,43 +2147,80 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
     p_root = joints["pelvis"]
     u_torso = joints["torso"]
     h_root = joints["head"]
+    _sx, _sy, _sz = pose.stretch_vec
+    _has_stretch = (_sx != 1.0 or _sy != 1.0 or _sz != 1.0)
+    _st_mat = mat4_scale(_sx, _sy, _sz) if _has_stretch else None
+    p_draw = (p_root @ _st_mat) if _has_stretch else p_root
+    u_draw = (u_torso @ _st_mat) if _has_stretch else u_torso
 
     # 1. Leaner decrepit pelvis half + bloody hollowed-out rim + shredded pink belly remnant + blood drips + tail
-    draw_fn(meshes["torso_lower"], p_root, emissive=emissive)
-    draw_fn(meshes["pelvis_gore_rim"], p_root, emissive=emissive + 0.06)
-    draw_fn(meshes["belly_patch"], p_root @ mat4_translate(0.0, 0.15, 0.20) @ mat4_scale(1.00, 0.72, 0.62), emissive=emissive + 0.03)
-    draw_fn(meshes["tail_puff"], p_root @ mat4_translate(0.0, 0.15, -0.24), emissive=emissive)
+    draw_fn(meshes["torso_lower"], p_draw, emissive=emissive)
+    draw_fn(meshes["pelvis_gore_rim"], p_draw, emissive=emissive + 0.06)
+    draw_fn(meshes["belly_patch"], p_draw @ mat4_translate(0.0, 0.15, 0.20) @ mat4_scale(1.00, 0.72, 0.62), emissive=emissive + 0.03)
+    draw_fn(meshes["tail_puff"], p_draw @ mat4_translate(0.0, 0.15, -0.24), emissive=emissive)
     # Blood stains & dripping streaks hugging the leaner eaten pelvis rim
     for bx_s, by_s, bz_s, bsc in (
         (-0.14, 0.23, 0.20, 0.90), (0.13, 0.22, 0.21, 0.95), (0.01, 0.25, 0.23, 0.80),
         (-0.21, 0.22, 0.08, 0.78), (0.21, 0.23, 0.09, 0.82), (0.0, 0.24, -0.21, 0.85),
     ):
-        draw_fn(meshes["blood_stain"], p_root @ mat4_translate(bx_s, by_s, bz_s) @ mat4_scale(bsc, bsc * 0.65, bsc * 0.65), emissive=emissive + 0.08)
-        draw_fn(meshes["blood_drip"], p_root @ mat4_translate(bx_s, by_s, bz_s + (0.025 if bz_s > 0 else -0.025)), emissive=emissive + 0.08)
+        draw_fn(meshes["blood_stain"], p_draw @ mat4_translate(bx_s, by_s, bz_s) @ mat4_scale(bsc, bsc * 0.65, bsc * 0.65), emissive=emissive + 0.08)
+        draw_fn(meshes["blood_drip"], p_draw @ mat4_translate(bx_s, by_s, bz_s + (0.025 if bz_s > 0 else -0.025)), emissive=emissive + 0.08)
 
     # 2. Leaner upper muscular gorilla chest half + bloody hollowed-out bottom rim
-    draw_fn(meshes["torso_upper"], u_torso, emissive=emissive)
-    draw_fn(meshes["chest_gore_rim"], u_torso, emissive=emissive + 0.06)
+    draw_fn(meshes["torso_upper"], u_draw, emissive=emissive)
+    draw_fn(meshes["chest_gore_rim"], u_draw, emissive=emissive + 0.06)
 
-    # 3. Exposed Articulated 5-Vertebra Bony Spine connecting pelvis (0, 0.25, -0.06) -> chest (0, 0.63, -0.06)!
-    # Uses exact world-space endpoints + mid-arch bow so the spine stays 100% connected even at a 60-deg demonic arch!
+    # 3. Exposed Articulated Bony Spine connecting pelvis (0, 0.25, -0.06) -> chest (0, 0.63, -0.06)!
+    # Dynamically adds vertebrae & stretches taut when pelvis and upper torso separate (e.g. SLINKY_KICK)!
     _sp0 = (p_root @ np.array([0.0, 0.25, -0.06, 1.0], dtype=np.float32))[:3]
     _sp1 = (u_torso @ np.array([0.0, 0.63, -0.06, 1.0], dtype=np.float32))[:3]
     _sp_dir = _sp1 - _sp0
+    _sp_len = float(np.linalg.norm(_sp_dir)) + 1e-6
+    _sp_stretch = max(1.0, _sp_len / (0.48 * HAM_BEAR_RIG.root_scale))
+    _n_verts = int(np.clip(round(5.0 * _sp_stretch), 5, 13))
     _sp_rot_base = p_root.copy()
     _sp_rot_base[:3, 3] = 0.0
-    for vi in range(5):
-        fv = vi / 4.0
+    # When stretched far apart, build an axis-aligned frame along _sp_dir so vertebrae & crimson tendons bridge cleanly!
+    _sp_u = _sp_dir / _sp_len
+    _sp_ref = np.array([0.0, 1.0, 0.0], dtype=np.float32) if abs(float(_sp_u[1])) < 0.90 else np.array([1.0, 0.0, 0.0], dtype=np.float32)
+    _sp_x = np.cross(_sp_u, _sp_ref)
+    _sp_x /= float(np.linalg.norm(_sp_x)) + 1e-6
+    _sp_z = np.cross(_sp_x, _sp_u)
+    _sp_align = np.eye(4, dtype=np.float32)
+    _sp_align[:3, 0], _sp_align[:3, 1], _sp_align[:3, 2] = _sp_x, _sp_u, _sp_z
+    _sp_sag = max(0.0, (_sp_stretch - 1.25) * 0.14)
+    for vi in range(_n_verts):
+        fv = vi / max(1.0, float(_n_verts - 1))
         _vp = _sp0 * (1.0 - fv) + _sp1 * fv
-        v_mat = (
-            mat4_translate(float(_vp[0]), float(_vp[1]), float(_vp[2]))
-            @ _sp_rot_base
-            @ mat4_rot_y(pose.torso_twist * 0.72 * fv)
-            @ mat4_rot_x(pose.torso_lean * 0.78 * fv)
-            @ mat4_rot_z(pose.rag_roll * 0.75 * fv)
-        )
-        draw_fn(meshes["spine_vert"], v_mat, emissive=emissive + 0.06)
-        draw_fn(meshes["spine_spike"], v_mat @ mat4_translate(0.0, 0.0, -0.042) @ mat4_rot_x(-1.15), emissive=emissive + 0.05)
+        if _sp_sag > 0.0:
+            _vp = _vp + np.array([0.0, -_sp_sag * float(np.sin(fv * np.pi)), 0.0], dtype=np.float32)
+        if _sp_stretch > 1.35:
+            _v_sc = min(1.85, 0.85 + 0.35 * _sp_stretch)
+            v_mat = (
+                mat4_translate(float(_vp[0]), float(_vp[1]), float(_vp[2]))
+                @ _sp_align
+                @ mat4_scale(0.88 * HAM_BEAR_RIG.root_scale, _v_sc * HAM_BEAR_RIG.root_scale, 0.88 * HAM_BEAR_RIG.root_scale)
+            )
+            draw_fn(meshes["spine_vert"], v_mat, emissive=emissive + 0.10)
+            draw_fn(meshes["spine_spike"], v_mat @ mat4_translate(0.0, 0.0, -0.042) @ mat4_rot_x(-1.15), emissive=emissive + 0.08)
+            # Taut crimson gore-sinew strands stretching between pelvis and chest!
+            if vi < _n_verts - 1:
+                for _ts in (-0.065, 0.065):
+                    draw_fn(
+                        meshes["blood_drip"],
+                        v_mat @ mat4_translate(_ts, 0.05, 0.03) @ mat4_scale(0.85, 1.35, 0.85),
+                        emissive=emissive + 0.14,
+                    )
+        else:
+            v_mat = (
+                mat4_translate(float(_vp[0]), float(_vp[1]), float(_vp[2]))
+                @ _sp_rot_base
+                @ mat4_rot_y(pose.torso_twist * 0.72 * fv)
+                @ mat4_rot_x(pose.torso_lean * 0.78 * fv)
+                @ mat4_rot_z(pose.rag_roll * 0.75 * fv)
+            )
+            draw_fn(meshes["spine_vert"], v_mat, emissive=emissive + 0.06)
+            draw_fn(meshes["spine_spike"], v_mat @ mat4_translate(0.0, 0.0, -0.042) @ mat4_rot_x(-1.15), emissive=emissive + 0.05)
 
     # 4. 3 Rows of Raw Bony Ribs curving down & forward from the spine at the top of the eaten cavity!
     for ri, (ry, rsc) in enumerate(((0.61, 0.84), (0.55, 0.76), (0.49, 0.64))):
