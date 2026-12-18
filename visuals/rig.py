@@ -182,6 +182,7 @@ class RigSpec:
     waist_y: float = 0.44
     neck_y: float = 0.96
     height_scale: float = 1.38
+    root_scale: float = 1.0
     hand_offset_y: float = -0.26
     hand_offset_z: float = 0.08
     grip_offset_y: float = -0.27
@@ -320,6 +321,9 @@ def eval_skeleton(
         @ mat4_rot_x(pose.rag_pitch + (0.0 if is_rag else pose.torso_lean * 0.22 + pose.pelvis_pitch))
         @ mat4_rot_z(pose.rag_roll if is_rag else pose.rag_roll * 0.25 + pose.pelvis_roll + w_walk_roll)
     )
+    if spec.root_scale != 1.0:
+        _rs = spec.root_scale
+        p_root = p_root @ mat4_scale(_rs, _rs, _rs)
 
     w_walk_twist = np.sin(pose.walk_phase) * 0.10 if pose.walk_phase > 0 else 0.0
     u_torso = (

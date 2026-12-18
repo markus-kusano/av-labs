@@ -42,7 +42,8 @@ HAM_BEAR_RIG = RigSpec(
     shin_len=0.35,
     waist_y=0.45,
     neck_y=1.16,
-    height_scale=1.22,
+    height_scale=1.635,
+    root_scale=1.34,
     hand_offset_y=-0.31,
     hand_offset_z=0.04,
     grip_offset_y=-0.30,
@@ -330,6 +331,56 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             arm_l=arm_l,
         )
         return pose, pose.py_off, 0.0, None
+
+    elif state == "HAM_DASH":
+        # CREEPY FERAL BURST-DASH: drops low out of his demonic back-bend, surges forward 2.4m in ~0.46s
+        # with arms sweeping back like a demented beast, then plants hard ready to fire TURKEY_JAB/HOOK/CRAB_KICK!
+        step_d = heval(u, [
+            (0.00, 0.00, 0.0),
+            (0.18, 0.18, 2.5),   # Quick coiled launch
+            (0.74, 2.15, 3.6),   # Explosive feral surge!
+            (1.00, 2.45, 0.4),   # Braking plant right into attack!
+        ])
+        py_off = heval(u, [
+            (0.00, 0.47,  0.0),
+            (0.22, 0.43, -0.1),  # Drops into predatory lurch (feet cleanly on ground!)
+            (0.72, 0.44,  0.1),
+            (1.00, 0.46,  0.0),
+        ])
+        w_str = float(np.sin(u * np.pi * 2.5))
+        arm_r = ArmPose(
+            mode="fk",
+            swing=heval(u, [(0.00, ARCH_SWING, 0.0), (0.28, 1.35, 0.0), (0.78, 1.25, 0.0), (1.00, ARCH_SWING, 0.0)]),
+            yaw=heval(u, [(0.00, 0.12, 0.0), (0.50, -0.32, 0.0), (1.00, 0.12, 0.0)]),
+            roll=heval(u, [(0.00, 0.52, 0.0), (0.50, 0.88, 0.0), (1.00, 0.52, 0.0)]),
+            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.50, 0.72, 0.0), (1.00, ARCH_ELB, 0.0)]),
+        )
+        arm_l = ArmPose(
+            mode="fk",
+            swing=heval(u, [(0.00, ARCH_SWING, 0.0), (0.28, 1.42, 0.0), (0.78, 1.30, 0.0), (1.00, ARCH_SWING, 0.0)]),
+            yaw=heval(u, [(0.00, -0.12, 0.0), (0.50, 0.25, 0.0), (1.00, -0.12, 0.0)]),
+            roll=heval(u, [(0.00, -0.52, 0.0), (0.50, -0.82, 0.0), (1.00, -0.52, 0.0)]),
+            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.50, 0.65, 0.0), (1.00, ARCH_ELB, 0.0)]),
+        )
+        pose = Pose(
+            py_off=py_off,
+            torso_lean=heval(u, [(0.00, ARCH_LEAN, 0.0), (0.25, 0.82, 0.0), (0.76, 0.72, 0.0), (1.00, 0.22, 0.0)]),
+            torso_twist=0.28 * w_str,
+            pelvis_pitch=heval(u, [(0.00, ARCH_PELVIS, 0.0), (0.25, -0.28, 0.0), (0.78, -0.22, 0.0), (1.00, 0.05, 0.0)]),
+            rag_roll=0.22 * w_str,
+            waist_z_off=heval(u, [(0.00, ARCH_WZ, 0.0), (0.50, 0.06, 0.0), (1.00, ARCH_WZ, 0.0)]),
+            head_pitch=heval(u, [(0.00, ARCH_HP, 0.0), (0.25, -0.55, 0.0), (0.78, -0.48, 0.0), (1.00, -0.10, 0.0)]) + 0.14 * h_snap_p,
+            head_roll=0.24 * h_snap_r,
+            sh_r_z=ARCH_SH_Z, sh_l_z=ARCH_SH_Z, sh_r_y=ARCH_SH_Y, sh_l_y=ARCH_SH_Y,
+            foot_lunge=True,
+            leg_l_ang=-0.46 + 0.78 * w_str,
+            leg_r_ang=-0.46 - 0.78 * w_str,
+            leg_l_roll=-0.18, leg_r_roll=0.18,
+            knee_l_ang=0.88 + 0.45 * max(0.0, -w_str),
+            knee_r_ang=0.88 + 0.45 * max(0.0, w_str),
+            arm_r=arm_r, arm_l=arm_l,
+        )
+        return pose, py_off, step_d, None
 
     elif state == "BELLY_PAT":
         # Starts & ends in arched back-bend: leans back even further, slapping his exposed bony ribs & open cavity!
