@@ -4457,10 +4457,10 @@ def main():
                     b_ang = -0.68
                 else:
                     b_state = DEMO_BEAR_MOVE
-                    _dur = 2.2 if DEMO_BEAR_MOVE in ("TURKEY_HOOK", "TURKEY_HOOK_3") else (1.35 if DEMO_BEAR_MOVE == "TURKEY_HOOK_2" else 2.8)
+                    _dur = 2.4 if DEMO_BEAR_MOVE == "TURKEY_JAB" else (2.2 if DEMO_BEAR_MOVE in ("TURKEY_HOOK", "TURKEY_HOOK_3") else (1.35 if DEMO_BEAR_MOVE == "TURKEY_HOOK_2" else 2.8))
                     b_u = float(np.clip((bt - 0.3) / _dur, 0.0, 1.0))
                     demo_label = f"HAM-BEAR: {DEMO_BEAR_MOVE.replace('_', ' ')}"
-                    b_ang = -1.18 if DEMO_BEAR_MOVE == "CRAB_KICK" else (-0.62 if DEMO_BEAR_MOVE.startswith("TURKEY") else 0.85)
+                    b_ang = -1.22 if DEMO_BEAR_MOVE in ("CRAB_KICK", "TURKEY_JAB") else (-0.62 if DEMO_BEAR_MOVE.startswith("TURKEY") else 0.85)
             elif bt < 4.2:
                 b_state, b_u, demo_label = "HAM_WALK", (bt / 4.2), "HAM-BEAR: WAVY WALK"
                 bear_x, bear_z, bear_yaw = 0.0, -18.0 - bt * 1.15, np.pi
@@ -5209,6 +5209,15 @@ def main():
                         "pos": np.array([_hp[0] + float(rng.uniform(-0.28, 0.28)), terrain_h(_hp[0], _hp[2]) + 0.12, _hp[2] + float(rng.uniform(-0.28, 0.28))], dtype=np.float32),
                         "vel": np.array([float(rng.uniform(-2.4, 2.4)), float(rng.uniform(0.8, 2.0)), float(rng.uniform(-2.4, 2.4))], dtype=np.float32),
                         "age": 0.0, "life": 0.58,
+                    })
+            elif b_state == "TURKEY_JAB" and (0.43 < b_u < 0.56):
+                cam_shake = max(cam_shake, 0.24)
+                _hp = socket_world_pos(bj, "foot_l")
+                for _ in range(3):
+                    dust_puffs.append({
+                        "pos": np.array([_hp[0] + float(rng.uniform(-0.18, 0.18)), terrain_h(_hp[0], _hp[2]) + 0.08, _hp[2] + float(rng.uniform(-0.18, 0.18))], dtype=np.float32),
+                        "vel": np.array([float(rng.uniform(-1.2, 1.2)), float(rng.uniform(0.4, 1.1)), float(rng.uniform(1.8, 3.6))], dtype=np.float32),
+                        "age": 0.0, "life": 0.50,
                     })
 
         # OoT Motion-Blur Black & Pink Action Trail Ribbon

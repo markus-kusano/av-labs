@@ -1207,6 +1207,233 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
         hit = "hand_l" if (0.43 < u < 0.56) else None
         return pose, py_off, step_d, hit
 
+    elif state == "TURKEY_JAB":
+        # CAPTAIN FALCON FORWARD-SMASH INSPIRED SUPER-CHARGED TURKEY JAB!
+        # 1. 0.00-0.42: Deep sprinter's charge — drops low, coils turkey (left) hip & shoulder way back with turkey
+        #               tucked tight at his hip like a loaded cannon + ramping Smash-style charge vibration!
+        # 2. 0.42-0.50: 3-FRAME NUCLEAR MISSILE LUNGE — blasts 1.45m forward into a 45-deg diagonal line, back leg
+        #               locked razor-straight behind him, raw turkey rammed straight forward like a piston!
+        # 3. 0.50-0.78: Iconic Captain Falcon hold + DAMPED BACK-LEG RECOIL JIGGLE (shockwave quiver down the
+        #               extended back leg & subtle hip suspension bounce selling massive kinetic force!).
+        # 4. 0.78-1.00: Snappy boxer recovery back into his demonic back-bend stance.
+        z_env = float(np.clip(1.0 - (u - 0.10) / 0.10, 0.0, 1.0)) + float(np.clip((u - 0.88) / 0.10, 0.0, 1.0))
+        z_env = min(1.0, z_env)
+
+        # Smash-style ramping charge tremor (u = 0.20 -> 0.42)
+        chg_env = float(np.clip((u - 0.18) / 0.18, 0.0, 1.0)) * float(np.clip((0.43 - u) / 0.03, 0.0, 1.0))
+        chg_vib = chg_env * float(np.sin(t * 78.0))
+
+        # Captain Falcon damped recoil jiggle after slamming into full extension (u = 0.50 -> 0.78)!
+        if u > 0.50:
+            _rdt = (u - 0.50) * 2.4
+            _rec_env = float(np.exp(-5.8 * _rdt)) * float(np.clip((0.79 - u) / 0.05, 0.0, 1.0))
+            leg_jig = _rec_env * float(np.sin(_rdt * 42.0))
+            leg_jig_hi = _rec_env * float(np.sin(_rdt * 58.0 + 0.5))
+        else:
+            leg_jig = 0.0
+            leg_jig_hi = 0.0
+
+        step_d = heval(u, [
+            (0.00,  0.00,  0.0),
+            (0.24, -0.24, -0.4),  # Coils back into deep sprinter crouch
+            (0.42, -0.32,  0.0),  # Max charge!
+            (0.50,  1.12, 16.0),  # NUCLEAR 1.44m MISSILE LUNGE!
+            (0.56,  1.24,  0.3),  # Braking skid into hold
+            (0.78,  1.20,  0.0),  # Iconic diagonal missile hold
+            (0.92,  0.96, -0.5),  # Snappy boxer peel-back
+            (1.00,  0.96,  0.0),
+        ])
+        py_off = heval(u, [
+            (0.00, 0.47,  0.0),
+            (0.24, 0.38, -0.2),   # Drops low into loaded sprinter's crouch
+            (0.42, 0.35,  0.0),   # Compressed coil!
+            (0.50, 0.36,  0.4),   # Low aerodynamic missile lunge!
+            (0.56, 0.35,  0.0),
+            (0.78, 0.36,  0.0),
+            (0.90, 0.48,  0.2),   # Snappy rise into demonic arch
+            (1.00, 0.47,  0.0),
+        ]) + 0.018 * leg_jig + 0.006 * chg_vib
+
+        spin_yaw = heval(u, [
+            (0.00,  0.00,  0.0),
+            (0.24, -0.48, -0.4),  # Coils left/turkey hip back, right hip forward
+            (0.42, -0.56,  0.0),  # Tension hold
+            (0.50,  0.32,  9.0),  # Drives left hip violently forward into the spear-jab!
+            (0.56,  0.38,  0.0),  # Slight overshoot
+            (0.78,  0.32,  0.0),
+            (0.92,  0.00,  0.0),
+            (1.00,  0.00,  0.0),
+        ]) + 0.03 * chg_vib
+
+        torso_twist = heval(u, [
+            (0.00,  0.00,  0.0),
+            (0.24, -0.86, -0.5),  # Turkey shoulder wound WAY back, right shoulder forward
+            (0.42, -0.96,  0.0),  # Loaded coil!
+            (0.50,  0.54, 16.0),  # PISTON SHOULDER DRIVE straight forward!
+            (0.55,  0.62,  0.0),  # Peak extension overshoot
+            (0.60,  0.52,  0.0),  # Elastic settle into iconic hold
+            (0.78,  0.48,  0.0),
+            (0.92, -0.05, -0.4),  # Snappy boxer snap-back
+            (1.00,  0.00,  0.0),
+        ]) + 0.05 * chg_vib + 0.04 * leg_jig
+
+        torso_lean = heval(u, [
+            (0.00, ARCH_LEAN,  0.0),
+            (0.24,  0.38,      0.6),  # Drops out of demonic arch into low forward-leaning sprinter crouch!
+            (0.42,  0.46,      0.0),  # Coiled low like Captain Falcon frames 06-17!
+            (0.50,  0.96,      8.0),  # 45-DEGREE FORWARD MISSILE LINE!
+            (0.55,  1.04,      0.0),  # Overshoot thrust
+            (0.60,  0.94,      0.0),  # Elastic recoil settle
+            (0.78,  0.90,      0.0),  # Holds iconic missile pose
+            (0.92, ARCH_LEAN - 0.10, -0.6),  # Snappy whip back to demonic back-bend!
+            (1.00, ARCH_LEAN,  0.0),
+        ]) + 0.03 * leg_jig
+
+        pelvis_pitch = heval(u, [
+            (0.00, ARCH_PELVIS, 0.0),
+            (0.24, -0.14,       0.0),
+            (0.42, -0.18,       0.0),
+            (0.50, -0.42,      -3.0),  # Straight diagonal spine-to-back-leg line!
+            (0.78, -0.38,       0.0),
+            (0.92, ARCH_PELVIS, 0.0),
+            (1.00, ARCH_PELVIS, 0.0),
+        ])
+
+        rag_roll = heval(u, [
+            (0.00,  0.00,  0.0),
+            (0.42,  0.24,  0.0),
+            (0.50, -0.18, -3.0),
+            (0.78, -0.14,  0.0),
+            (0.92,  0.00,  0.0),
+            (1.00,  0.00,  0.0),
+        ])
+
+        # Left (turkey) arm: tucked tight at back hip on charge -> RAMMED STRAIGHT FORWARD like a piston!
+        arm_l = ArmPose(
+            mode="fk",
+            swing=heval(u, [
+                (0.00, ARCH_SWING,  0.0),
+                (0.24,  0.88,       0.4),  # Cocked tight back at left hip!
+                (0.42,  0.98,       0.0),  # Max stored charge!
+                (0.50, -1.62,     -28.0),  # 3-FRAME NUCLEAR PISTON JAB STRAIGHT FORWARD!
+                (0.54, -1.72,       0.0),  # Peak overshoot!
+                (0.59, -1.58,       0.0),  # Elastic recoil settle
+                (0.78, -1.54,       0.0),  # Iconic extended ram hold
+                (0.92, ARCH_SWING + 0.10, 0.4),
+                (1.00, ARCH_SWING,  0.0),
+            ]) + 0.06 * chg_vib + 0.05 * leg_jig,
+            yaw=heval(u, [
+                (0.00, -0.12,  0.0),
+                (0.24, -0.48,  0.0),  # Tight tucked coil
+                (0.42, -0.54,  0.0),
+                (0.50, -0.78, -4.0),  # Compensates torso twist -> aims DEAD STRAIGHT AHEAD along +Z!
+                (0.78, -0.72,  0.0),
+                (0.92, -0.12,  0.0),
+                (1.00, -0.12,  0.0),
+            ]),
+            roll=heval(u, [
+                (0.00, -0.52,  0.0),
+                (0.42, -0.58,  0.0),
+                (0.50, -0.18,  0.0),  # Tight straight spear line!
+                (0.78, -0.20,  0.0),
+                (0.92, -0.52,  0.0),
+                (1.00, -0.52,  0.0),
+            ]),
+            elbow=heval(u, [
+                (0.00, ARCH_ELB,  0.0),
+                (0.24,  1.38,     0.0),  # Tightly chambered piston bend!
+                (0.42,  1.48,     0.0),  # Max compression!
+                (0.50,  0.08,   -18.0),  # RAZOR-STRAIGHT PISTON LOCK-OUT!
+                (0.78,  0.12,     0.0),
+                (0.92, ARCH_ELB,  0.0),
+                (1.00, ARCH_ELB,  0.0),
+            ]) + 0.04 * abs(leg_jig),
+        )
+        # Right (non-turkey) arm: guards forward on charge -> punches violently back behind ribs on thrust!
+        arm_r = ArmPose(
+            mode="fk",
+            swing=heval(u, [
+                (0.00, ARCH_SWING, 0.0),
+                (0.24, -0.78,      0.0),  # Boxer's sighting guard in front during charge
+                (0.42, -0.84,      0.0),
+                (0.50,  1.32,     18.0),  # Yanks violently back behind ribs like Captain Falcon!
+                (0.78,  1.26,      0.0),
+                (0.92, ARCH_SWING, 0.0),
+                (1.00, ARCH_SWING, 0.0),
+            ]),
+            yaw=heval(u, [(0.00, 0.12, 0.0), (0.42, 0.42, 0.0), (0.50, -0.28, 0.0), (0.78, -0.24, 0.0), (0.92, 0.12, 0.0), (1.00, 0.12, 0.0)]),
+            roll=heval(u, [(0.00, 0.52, 0.0), (0.42, 0.42, 0.0), (0.50, 0.68, 0.0), (0.78, 0.62, 0.0), (0.92, 0.52, 0.0), (1.00, 0.52, 0.0)]),
+            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.42, 1.32, 0.0), (0.50, 1.42, 0.0), (0.78, 1.35, 0.0), (0.92, ARCH_ELB, 0.0), (1.00, ARCH_ELB, 0.0)]),
+        )
+
+        # Front leg (right): deep athletic lunge bend; Back leg (left): LOCKED RAZOR-STRAIGHT + CAPTAIN FALCON RECOIL JIGGLE!
+        leg_r_ang = heval(u, [
+            (0.00, -0.46, 0.0),
+            (0.24, -0.88, 0.0),
+            (0.42, -0.94, 0.0),
+            (0.50, -1.10, 0.0),  # Deep forward sprinter lunge!
+            (0.78, -1.04, 0.0),
+            (0.92, -0.46, 0.0),
+            (1.00, -0.46, 0.0),
+        ]) + 0.06 * leg_jig
+        knee_r_ang = heval(u, [
+            (0.00, 0.76, 0.0),
+            (0.24, 1.24, 0.0),
+            (0.42, 1.32, 0.0),
+            (0.50, 1.48, 0.0),   # Deep bent front knee absorbing the missile lunge!
+            (0.78, 1.42, 0.0),
+            (0.92, 0.76, 0.0),
+            (1.00, 0.76, 0.0),
+        ]) + 0.12 * leg_jig
+        leg_l_ang = heval(u, [
+            (0.00, -0.46, 0.0),
+            (0.24, -0.42, 0.0),
+            (0.42, -0.36, 0.0),
+            (0.50,  1.22, 14.0), # FULL RAZOR-STRAIGHT DIAGONAL BACK LEG (Captain Falcon F-Smash!)
+            (0.78,  1.16, 0.0),
+            (0.92, -0.46, 0.0),
+            (1.00, -0.46, 0.0),
+        ]) + 0.22 * leg_jig + 0.08 * leg_jig_hi  # CAPTAIN FALCON BACK-LEG RECOIL JIGGLE!
+        knee_l_ang = heval(u, [
+            (0.00, 0.76, 0.0),
+            (0.24, 1.10, 0.0),
+            (0.42, 1.18, 0.0),
+            (0.50, 0.08, -10.0), # Locked straight!
+            (0.78, 0.12, 0.0),
+            (0.92, 0.76, 0.0),
+            (1.00, 0.76, 0.0),
+        ]) + 0.24 * abs(leg_jig)  # Knee-bend recoil quiver down the extended leg!
+
+        pose = Pose(
+            py_off=py_off,
+            spin_yaw=spin_yaw,
+            torso_lean=torso_lean,
+            torso_twist=torso_twist,
+            pelvis_pitch=pelvis_pitch,
+            pelvis_roll=heval(u, [(0.00, 0.0, 0.0), (0.42, 0.14, 0.0), (0.50, -0.14, 0.0), (0.78, -0.10, 0.0), (0.92, 0.0, 0.0), (1.00, 0.0, 0.0)]),
+            rag_roll=rag_roll,
+            waist_z_off=heval(u, [(0.00, ARCH_WZ, 0.0), (0.42, -0.06, 0.0), (0.50, 0.08, 0.0), (0.78, 0.06, 0.0), (0.92, ARCH_WZ, 0.0), (1.00, ARCH_WZ, 0.0)]),
+            # Head locked fiercely forward on target through charge AND missile thrust!
+            head_pitch=heval(u, [(0.00, ARCH_HP, 0.0), (0.42, -0.28, 0.0), (0.50, -0.62, 0.0), (0.78, -0.58, 0.0), (0.92, ARCH_HP, 0.0), (1.00, ARCH_HP, 0.0)]) + 0.14 * h_snap_p * z_env,
+            head_yaw=heval(u, [(0.00, 0.0, 0.0), (0.42, 0.62, 0.0), (0.50, -0.42, 0.0), (0.78, -0.38, 0.0), (0.92, 0.0, 0.0), (1.00, 0.0, 0.0)]) + 0.18 * h_snap_y * z_env,
+            head_roll=heval(u, [(0.00, 0.0, 0.0), (0.42, -0.18, 0.0), (0.50, 0.22, 0.0), (0.78, 0.18, 0.0), (0.92, 0.0, 0.0), (1.00, 0.0, 0.0)]) + 0.22 * h_snap_r * z_env,
+            sh_l_z=heval(u, [(0.00, ARCH_SH_Z, 0.0), (0.42, -0.20, 0.0), (0.50,  0.22, 0.0), (0.78,  0.18, 0.0), (0.92, ARCH_SH_Z, 0.0), (1.00, ARCH_SH_Z, 0.0)]) + 0.015 * chg_vib,
+            sh_r_z=heval(u, [(0.00, ARCH_SH_Z, 0.0), (0.42,  0.16, 0.0), (0.50, -0.18, 0.0), (0.78, -0.15, 0.0), (0.92, ARCH_SH_Z, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
+            sh_l_y=heval(u, [(0.00, ARCH_SH_Y, 0.0), (0.42, -0.05, 0.0), (0.50,  0.04, 0.0), (0.78,  0.03, 0.0), (0.92, ARCH_SH_Y, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
+            sh_r_y=heval(u, [(0.00, ARCH_SH_Y, 0.0), (0.42,  0.04, 0.0), (0.50, -0.04, 0.0), (0.78, -0.03, 0.0), (0.92, ARCH_SH_Y, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
+            foot_lunge=True,
+            leg_l_ang=leg_l_ang,
+            leg_r_ang=leg_r_ang,
+            leg_l_roll=-0.16,
+            leg_r_roll=0.18,
+            knee_l_ang=knee_l_ang,
+            knee_r_ang=knee_r_ang,
+            arm_r=arm_r,
+            arm_l=arm_l,
+        )
+        hit = "hand_l" if (0.44 < u < 0.56) else None
+        return pose, py_off, step_d, hit
+
     else:
         # DOUBLE_SLAM: Arches WAY BACK like a catapult with fists overhead -> whips violently forward slamming dirt!
         step_d = heval(u, [(0.00, 0.0, 0.0), (0.38,-0.12, 0.0), (0.56, 0.68, 0.2), (0.76, 0.72, 0.0), (1.00, 0.62, 0.0)])
