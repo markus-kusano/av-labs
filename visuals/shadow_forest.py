@@ -18,6 +18,7 @@ import numpy as np
 import moderngl
 from PIL import Image, ImageDraw, ImageFont
 from combat_sfx import mix_combat_sfx
+from stats import stats_from_argv
 from rig import (
     ArmPose,
     Pose,
@@ -939,8 +940,9 @@ def make_hud_hearts_image(hp: float, max_hp: float = 100.0, stamina: float = 100
     im = Image.new("RGBA", (260, 56), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
 
-    # 1. Continuous Dark Souls HP Bar (crimson-rose fill + amber damage-drain trail!)
-    hx0, hy0, hx1, hy1 = 8, 8, 252, 26
+    # 1. Continuous Dark Souls HP Bar (visibly grows wider with VIT! crimson-rose fill + amber damage-drain trail)
+    hp_bar_w = int(round(max(140, min(244, 180 + (float(max_hp) - 100.0) * 0.90))))
+    hx0, hy0, hx1, hy1 = 8, 8, 8 + hp_bar_w, 26
     d.rectangle([hx0 - 1, hy0 - 1, hx1 + 1, hy1 + 1], fill=(16, 10, 22, 230), outline=(218, 166, 200, 245), width=1)
     d.rectangle([hx0 + 1, hy0 + 1, hx1 - 1, hy1 - 1], fill=(42, 18, 34, 225))
     inner_w = (hx1 - hx0) - 4
@@ -956,8 +958,9 @@ def make_hud_hearts_image(hp: float, max_hp: float = 100.0, stamina: float = 100
         d.rectangle([hx0 + 2, hy0 + 2, hx0 + 2 + hp_w, hy0 + 5], fill=(255, 164, 206, 255))
         d.line([(hx0 + 2, hy1 - 3), (hx0 + 2 + hp_w, hy1 - 3)], fill=(156, 28, 76, 255))
 
-    # 2. Dark Souls Stamina Bar underneath the HP bar!
-    bx0, by0, bx1, by1 = 8, 33, 214, 46
+    # 2. Dark Souls Stamina Bar underneath the HP bar (visibly grows wider with END!)
+    stam_bar_w = int(round(max(120, min(220, 156 + (float(max_stamina) - 100.0) * 1.15))))
+    bx0, by0, bx1, by1 = 8, 33, 8 + stam_bar_w, 46
     d.rectangle([bx0 - 1, by0 - 1, bx1 + 1, by1 + 1], fill=(16, 10, 22, 225), outline=(168, 134, 164, 235), width=1)
     d.rectangle([bx0 + 1, by0 + 1, bx1 - 1, by1 - 1], fill=(28, 22, 34, 220))
     frac = max(0.0, min(1.0, float(stamina) / max(1.0, float(max_stamina))))
@@ -1670,24 +1673,28 @@ def main():
             "heavy_poise_dmg": 120.0,
             "reach": 3.65,
             "poke_reach": 4.35,
+            "str_grade": "B",
+            "dex_grade": "E",
         },
     }
     equipped_weapon = WEAPONS["black_knight_greatsword"]
+    player_stats = stats_from_argv(sys.argv)
+    print(f"Mr. Teehee Stats: {player_stats.summary(equipped_weapon)}", flush=True)
 
     blood_puffs = []
     dust_puffs = []
     soul_bursts = []
     heart_drops = []
     registered_heart_cells = set()
-    player_hp = 100.0
-    max_hp = 100.0
-    player_hp_trail = 100.0
-    last_hud_hp = 100
-    last_hud_trail = 100
-    player_stamina = 100.0
-    max_stamina = 100.0
+    max_hp = player_stats.max_hp
+    player_hp = max_hp
+    player_hp_trail = max_hp
+    last_hud_hp = int(round(max_hp))
+    last_hud_trail = int(round(max_hp))
+    max_stamina = player_stats.max_stamina
+    player_stamina = max_stamina
     stamina_delay = 0.0
-    last_hud_stam = 100
+    last_hud_stam = int(round(max_stamina))
     invuln_timer = 0.0
     strafe_sign = 1.0
     strafe_timer = 0.0
@@ -1957,8 +1964,9 @@ def main():
     prev_blade_tip = None
     estus_flasks = 0
     if DEMO_FIGHT:
-        player_hp = 100.0
-        player_hp_trail = 100.0
+        player_hp = max_hp
+        player_hp_trail = max_hp
+        tex_hud.write(make_hud_hearts_image(player_hp, max_hp, player_stamina, max_stamina, hp_trail=player_hp_trail).tobytes())
         _hb0 = spawn_actor(HAM_BEAR_SPEC, 0.0, -23.0, 0.0, terrain_h, ham_bear_meshes)
         if DURATION >= 60.0:
             if _hb0["spec"].is_boss:
@@ -3046,7 +3054,7 @@ def main():
             if stamina_delay > 0.0:
                 stamina_delay = max(0.0, stamina_delay - dt_p)
             elif ai_state in ("APPROACH", "DISENGAGE"):
-                player_stamina = min(max_stamina, player_stamina + 38.0 * dt_p)
+                player_stamina = min(max_stamina, player_stamina + player_stats.stamina_regen * dt_p)
             if player_hit_flash > 0.0:
                 player_hit_flash = max(0.0, player_hit_flash - dt_p)
             strafe_timer += dt_p
@@ -5863,14 +5871,15 @@ def main():
                     })
             _is_hvy_p = (ai_state in HEAVY_ATTACK_STATES) if (show_player and show_slash) else False
             _is_lnch_p = (ai_state in ("HEAVY_VERTICAL", "HEAVY_HORIZONTAL")) if (show_player and show_slash) else False
-            _p_dmg = (equipped_weapon["heavy_dmg"] if _is_hvy_p else equipped_weapon["light_dmg"]) * (6 if DEMO_FIGHT else 1)
-            _p_poise = equipped_weapon["heavy_poise_dmg"] if _is_hvy_p else equipped_weapon["light_poise_dmg"]
+            _p_dmg = (equipped_weapon["heavy_dmg"] if _is_hvy_p else equipped_weapon["light_dmg"]) * (6 if DEMO_FIGHT else 1) * player_stats.attack_mult(equipped_weapon, two_handed=True)
+            _p_poise = (equipped_weapon["heavy_poise_dmg"] if _is_hvy_p else equipped_weapon["light_poise_dmg"]) * player_stats.poise_dmg_mult(two_handed=True)
             _p_guard = (ai_state == "GUARD")
-            _p_parry = (ai_state == "GUARD" and ai_timer < 0.16)
+            _p_parry = (ai_state == "GUARD" and ai_timer < player_stats.parry_window)
             _u_ai = ai_timer / max(0.01, ai_dur)
+            _adp_b = player_stats.dodge_iframe_bonus
             _in_dodge_iframes = (
-                (ai_state == "ROLL" and 0.06 <= _u_ai <= 0.65)
-                or (ai_state in ("DODGE_LEFT", "DODGE_RIGHT", "DODGE_BACK") and 0.06 <= _u_ai <= 0.56)
+                (ai_state == "ROLL" and 0.06 <= _u_ai <= 0.65 + _adp_b)
+                or (ai_state in ("DODGE_LEFT", "DODGE_RIGHT", "DODGE_BACK") and 0.06 <= _u_ai <= 0.56 + _adp_b)
             )
             _p_vuln = (invuln_timer <= 0.0 and not _in_dodge_iframes and ai_state not in ("FLINCH", "LAUNCHED", "GRABBED", "GUARD"))
             for ge in generic_enemies:
@@ -5955,9 +5964,9 @@ def main():
                         })
                     _p_vuln = False
                 elif _ev["player_blocked"]:
-                    # Dark Souls 2H Greatsword Block: 25% chip HP + stamina drain + clank sparks (or GUARD_BREAK at 0 stam!)
+                    # Dark Souls 2H Greatsword Block: 25% chip HP + END-scaled stamina drain + clank sparks (or GUARD_BREAK at 0 stam!)
                     player_hp = max(4.0, player_hp - _ev["player_dmg"])
-                    player_stamina = max(0.0, player_stamina - _ev["player_stam_dmg"])
+                    player_stamina = max(0.0, player_stamina - _ev["player_stam_dmg"] * player_stats.guard_stam_mult)
                     stamina_delay = 0.55
                     guard_recoil = 1.0
                     sfx_events.append(("block", i / FPS))
