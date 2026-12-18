@@ -78,9 +78,9 @@ HAM_BEAR_MOVES = {
             {"u0": 0.55, "u1": 0.64, "socket": "foot_r", "count": 2},
         ),
     },
-    # New snappy & surreal kick moves
+    # Saved kick variants (disabled cleanly without commenting out; still renderable via --demo-bear=<MOVE>)
     "CAPOEIRA_KICK": {
-        "enabled": True, "dur": 1.85, "demo_dur": 2.10, "track_end": 0.14, "active": (0.18, 0.34),
+        "enabled": False, "dur": 1.85, "demo_dur": 2.10, "track_end": 0.14, "active": (0.18, 0.34),
         "threat_range": 2.55, "is_heavy": True, "category": "close_kick",
         "dust_events": (
             {"u0": 0.11, "u1": 0.17, "socket": "hand_r", "count": 2},
@@ -96,7 +96,7 @@ HAM_BEAR_MOVES = {
         ),
     },
     "FLASH_KICK": {
-        "enabled": True, "dur": 1.65, "demo_dur": 1.90, "track_end": 0.10, "active": (0.14, 0.30),
+        "enabled": False, "dur": 1.65, "demo_dur": 1.90, "track_end": 0.10, "active": (0.14, 0.30),
         "threat_range": 2.45, "is_heavy": True, "category": "close_kick",
         "dust_events": (
             {"u0": 0.39, "u1": 0.45, "socket": "hand_r", "count": 2},
@@ -104,11 +104,11 @@ HAM_BEAR_MOVES = {
         ),
     },
     "SLINKY_KICK": {
-        "enabled": True, "dur": 2.10, "demo_dur": 2.35, "track_end": 0.18, "active": (0.28, 0.46),
-        "threat_range": 3.45, "is_heavy": True, "category": "mid_kick",
+        "enabled": True, "dur": 2.20, "demo_dur": 2.45, "track_end": 0.18, "active": (0.28, 0.74),
+        "threat_range": 3.85, "is_heavy": True, "category": "mid_kick",
         "dust_events": (
             {"u0": 0.52, "u1": 0.60, "socket": "foot_l", "count": 2},
-            {"u0": 0.63, "u1": 0.69, "socket": "foot_r", "count": 3, "shake": 0.18},
+            {"u0": 0.62, "u1": 0.70, "socket": "hand_l", "count": 4, "spread": 0.28, "vx": 2.2, "vy": (0.7, 1.8), "life": 0.52, "shake": 0.24},
         ),
     },
     # Turkey Maul punches
@@ -1251,17 +1251,17 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.86, 0.46,  0.0),
             (1.00, 0.47,  0.0),
         ])
-        # SURREAL SPINE STRETCH: upper half lags WAY behind (-1.55m!) then rubber-bands violently forward (+0.34m!)
+        # SURREAL SPINE STRETCH: upper half lags WAY behind (-1.55m!) then rubber-bands violently PAST pelvis (+0.52m!) into a bite + maul!
         waist_z = heval(u, [
             (0.00, ARCH_WZ,   0.0),
             (0.18, -0.26,    -0.5),   # Coiled
             (0.32, -1.28,    -8.0),   # PELVIS ROCKETS AWAY while chest stays anchored back!
-            (0.44, -1.55,     0.0),   # MAX RUBBER-BAND STRETCH (~2m bony slinky spine!)
-            (0.56, -0.38,    14.0),   # VIOLENT RUBBER-BAND YANK pulling upper half forward!
-            (0.64,  0.34,     2.5),   # OVERSHOOTS past pelvis on snap-back impact!
-            (0.72, -0.56,    -2.5),   # Elastic recoil bounce backward!
-            (0.80, -0.22,     0.5),   # Secondary damped wobble!
-            (0.90, ARCH_WZ,   0.0),
+            (0.44, -1.55,     0.0),   # MAX RUBBER-BAND STRETCH (~2.5m bony slinky spine!)
+            (0.56, -0.25,    16.0),   # VIOLENT RUBBER-BAND YANK pulling upper half forward!
+            (0.64,  0.52,     2.0),   # FEROCIOUS FORWARD OVERSHOOT LUNGE into double-arm maul + bite!
+            (0.73,  0.22,    -5.0),   # Bite-thrash hold before snapping back
+            (0.82, -0.54,    -1.5),   # Elastic recoil bounce backward!
+            (0.91, -0.24,     0.4),   # Secondary damped wobble!
             (1.00, ARCH_WZ,   0.0),
         ])
         # Positive waist_y_off compensates for pelvis_pitch tilt so upper torso trails HORIZONTALLY above the ground!
@@ -1270,23 +1270,24 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.18,  0.08,  1.2),
             (0.32,  0.86,  3.5),  # Keeps trailing chest & head cleanly ~0.8m above dirt during launch!
             (0.44,  0.96,  0.0),  # Horizontal elastic suspension at max stretch!
-            (0.56,  0.32, -3.5),  # Zips forward at waist height during rubber-band yank!
-            (0.66, -0.08, -0.8),  # Squashes down onto pelvis on reattachment!
-            (0.76,  0.06,  0.0),  # Rebound pop
+            (0.56,  0.34, -3.5),  # Zips forward at waist height during rubber-band yank!
+            (0.64, -0.06, -0.6),  # Squashes down onto pelvis while chomping & mauling forward!
+            (0.76,  0.08,  0.0),  # Rebound pop
             (0.88,  0.00,  0.0),
             (1.00,  0.00,  0.0),
         ])
         # MARIO 64 N64 LONG-JUMP SQUASH-AND-STRETCH:
-        # Stretches long along Z & thin in X/Y during launch + yank, then squashes wide/tall on snap-back!
+        # Stretches long along Z & thin in X/Y during launch + yank, then squashes wide/tall on bite-maul snap!
         st_z = heval(u, [
             (0.00, 1.00,  0.0),
             (0.18, 0.94,  0.0),
             (0.34, 1.54,  2.2),   # Peak Mario-64 horizontal elongation!
             (0.44, 1.62,  0.0),   # Max surreal stretch!
-            (0.56, 1.44, -4.5),   # Still stretched mid-yank
-            (0.66, 0.70, -1.0),   # JUICY SQUASH ON REATTACHMENT SLAM!
-            (0.76, 1.14,  0.8),   # Elastic rebound stretch
-            (0.86, 0.96,  0.0),
+            (0.56, 1.48, -3.5),   # Stretched flying into the pounce!
+            (0.65, 1.24, -4.0),   # Lunging forward into bite + claw reach!
+            (0.74, 0.72, -0.8),   # JUICY SQUASH ON SNAP-BACK IMPACT!
+            (0.84, 1.12,  0.6),   # Elastic rebound stretch
+            (0.92, 0.96,  0.0),
             (1.00, 1.00,  0.0),
         ])
         st_x = float(1.0 / np.sqrt(max(0.55, st_z)))
@@ -1294,9 +1295,10 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.00, 1.00,  0.0),
             (0.34, 0.80,  0.0),   # Thin & stretched during launch
             (0.44, 0.78,  0.0),
-            (0.66, 1.28,  1.2),   # Pops tall/fat on impact squash!
-            (0.76, 0.92,  0.0),
-            (0.88, 1.00,  0.0),
+            (0.64, 0.88,  0.0),
+            (0.74, 1.26,  1.0),   # Pops tall/fat on impact squash!
+            (0.84, 0.94,  0.0),
+            (0.92, 1.00,  0.0),
             (1.00, 1.00,  0.0),
         ])
 
@@ -1314,41 +1316,48 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.00, ARCH_LEAN,  0.0),
             (0.18, -1.55,     -1.5),   # Falling back
             (0.44, -0.82,      2.5),   # Dragged taut horizontally behind pelvis!
-            (0.56,  0.88,      9.0),   # FLIES HEAD-FIRST FORWARD during rubber-band yank!
-            (0.66,  1.05,     -6.0),   # Slams forward on reattachment overshoot!
-            (0.76, -1.68,     -3.0),   # Whiplash bounce backward into deep arch!
-            (0.88, ARCH_LEAN,  0.0),
+            (0.56,  0.72,      9.0),   # FLIES HEAD-FIRST FORWARD during rubber-band yank!
+            (0.64,  1.22,      1.5),   # FEROCIOUS FORWARD POUNCE driving head & arms out in front!
+            (0.73,  0.96,     -7.0),   # Chomping & raking at peak reach
+            (0.83, -1.68,     -3.0),   # Whiplash bounce backward into deep arch!
+            (0.92, ARCH_LEAN,  0.0),
             (1.00, ARCH_LEAN,  0.0),
         ])
+        # FEROCIOUS DOUBLE-ARM FLYOVER POUNCE + FORWARD CLAW & TURKEY-MAUL RAKE!
+        _arm_thrust = heval(u, [(0.00, 0.0, 0.0), (0.52, 0.0, 0.0), (0.63, 0.12, 0.0), (0.72, 0.10, 0.0), (0.84, 0.0, 0.0), (1.00, 0.0, 0.0)])
         arm_r = ArmPose(
             mode="fk",
             swing=heval(u, [
-                (0.00, ARCH_SWING, 0.0),
-                (0.18, 2.85,       2.0),   # Plants back on dirt during fall
-                (0.44, 2.70,      -1.5),   # Clinging back as pelvis launches away!
-                (0.58, 2.35,      -4.0),   # Trailing behind in wind drag during yank!
-                (0.68, -0.85,     -4.0),   # Flings forward on snap-back slam!
-                (0.82, ARCH_SWING, 0.0),
-                (1.00, ARCH_SWING, 0.0),
+                (0.00, ARCH_SWING,  0.0),
+                (0.18,  2.85,       2.0),   # Plants back on dirt during fall
+                (0.44,  2.70,      -1.0),   # Anchored back as pelvis rockets away
+                (0.54,  2.85,      -3.0),   # Winds wide overhead mid-flyover!
+                (0.63, -1.48,     -14.0),   # VIOLENT FORWARD CLAW LUNGE past pelvis!
+                (0.72, -1.15,       4.0),   # Raking claw swipe through target!
+                (0.86, ARCH_SWING,  0.0),
+                (1.00, ARCH_SWING,  0.0),
             ]),
-            yaw=heval(u, [(0.00, 0.12, 0.0), (0.44, -0.25, 0.0), (0.66, 0.35, 0.0), (1.00, 0.12, 0.0)]),
-            roll=heval(u, [(0.00, 0.52, 0.0), (0.44, 0.85, 0.0), (0.66, 0.30, 0.0), (1.00, 0.52, 0.0)]),
-            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.18, 0.65, 0.0), (0.44, 0.15, 0.0), (0.66, 0.95, 0.0), (1.00, ARCH_ELB, 0.0)]),
+            yaw=heval(u, [(0.00, 0.12, 0.0), (0.54, -0.55, 0.0), (0.63, 0.45, 4.0), (0.72, 0.82, 0.0), (0.86, 0.12, 0.0), (1.00, 0.12, 0.0)]),
+            roll=heval(u, [(0.00, 0.52, 0.0), (0.54, 1.15, 0.0), (0.63, 0.25, 0.0), (0.72, -0.15, 0.0), (0.86, 0.52, 0.0), (1.00, 0.52, 0.0)]),
+            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.18, 0.65, 0.0), (0.54, 0.55, 0.0), (0.63, 0.14, 0.0), (0.72, 0.85, 0.0), (0.86, ARCH_ELB, 0.0), (1.00, ARCH_ELB, 0.0)]),
+            thrust_z=_arm_thrust,
         )
         arm_l = ArmPose(
             mode="fk",
             swing=heval(u, [
-                (0.00, ARCH_SWING, 0.0),
-                (0.18, 2.15,       0.0),
-                (0.44, 2.55,       0.0),   # Heavy turkey dragging behind during stretch!
-                (0.58, 2.65,      -3.0),   # Trailing behind during yank!
-                (0.68, -0.65,     -3.5),   # Whips forward on impact slam!
-                (0.84, ARCH_SWING, 0.0),
-                (1.00, ARCH_SWING, 0.0),
+                (0.00, ARCH_SWING,  0.0),
+                (0.18,  2.15,       0.0),
+                (0.44,  2.55,       0.0),   # Heavy turkey dragging behind during stretch
+                (0.54,  2.95,      -3.0),   # Hoists raw turkey maul wide overhead mid-flight!
+                (0.64, -1.58,     -14.0),   # FEROCIOUS FORWARD TURKEY-MAUL SLAM past pelvis!
+                (0.73, -1.18,       4.0),   # Crushing inward maul rake!
+                (0.88, ARCH_SWING,  0.0),
+                (1.00, ARCH_SWING,  0.0),
             ]),
-            yaw=heval(u, [(0.00, -0.12, 0.0), (0.44, 0.25, 0.0), (0.66, -0.35, 0.0), (1.00, -0.12, 0.0)]),
-            roll=heval(u, [(0.00, -0.52, 0.0), (0.44, -0.95, 0.0), (0.66, -0.35, 0.0), (1.00, -0.52, 0.0)]),
-            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.44, 0.18, 0.0), (0.66, 0.85, 0.0), (1.00, ARCH_ELB, 0.0)]),
+            yaw=heval(u, [(0.00, -0.12, 0.0), (0.54, 0.55, 0.0), (0.64, -0.45, -4.0), (0.73, -0.82, 0.0), (0.88, -0.12, 0.0), (1.00, -0.12, 0.0)]),
+            roll=heval(u, [(0.00, -0.52, 0.0), (0.54, -1.20, 0.0), (0.64, -0.22, 0.0), (0.73, 0.18, 0.0), (0.88, -0.52, 0.0), (1.00, -0.52, 0.0)]),
+            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.54, 0.50, 0.0), (0.64, 0.12, 0.0), (0.73, 0.80, 0.0), (0.88, ARCH_ELB, 0.0), (1.00, ARCH_ELB, 0.0)]),
+            thrust_z=_arm_thrust,
         )
         # Flying horizontal/upward catapult kick (foot_l spears straight forward, leg_r tucks tight!)
         leg_l_ang = heval(u, [
@@ -1357,7 +1366,7 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.34, -1.52, -1.0),   # FLYING FORWARD SPEAR KICK!
             (0.44, -1.48,  1.5),   # Peak extension
             (0.56, -0.68,  2.5),   # Plants firmly on dirt
-            (0.66, -0.82,  0.0),   # Braces for torso slam
+            (0.66, -0.86,  0.0),   # Deep lunge brace during forward bite & maul!
             (0.84, -0.46,  0.0),
             (1.00, -0.46,  0.0),
         ])
@@ -1367,7 +1376,7 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.34, 0.04,  0.0),    # RAZOR-STRAIGHT flying kick!
             (0.44, 0.08,  2.0),
             (0.56, 0.92,  2.0),    # Plants knee bent
-            (0.66, 1.32,  0.0),    # Absorbs snap-back slam!
+            (0.66, 1.35,  0.0),    # Deep brace for bite-maul!
             (0.84, 0.76,  0.0),
             (1.00, 0.76,  0.0),
         ])
@@ -1379,29 +1388,48 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.00, 0.76, 0.0), (0.18, 1.65, 0.0), (0.34, 1.48, 0.0),
             (0.56, 0.96, 0.0), (0.66, 1.35, 0.0), (1.00, 0.76, 0.0),
         ])
-        # Violent head/neck rattle on snap-back reattachment (0.64-0.84)!
-        _snap_rattle = float(np.exp(-10.0 * max(0.0, u - 0.64)) * np.sin((u - 0.64) * 58.0)) if u > 0.64 else 0.0
+        # RABID SKULL-BITE THRASH (0.62-0.78) + violent neck rattle on snap-back!
+        _bite_thrash = float(np.sin((u - 0.62) * 72.0) * np.exp(-6.5 * (u - 0.62))) if (0.62 < u < 0.84) else 0.0
         pose = Pose(
             py_off=py_off,
             torso_lean=torso_lean,
-            torso_twist=heval(u, [(0.00, 0.0, 0.0), (0.34, -0.26, 0.0), (0.66, 0.22, 0.0), (1.00, 0.0, 0.0)]),
+            torso_twist=heval(u, [(0.00, 0.0, 0.0), (0.34, -0.26, 0.0), (0.64, 0.24, 0.0), (0.74, -0.22, 0.0), (1.00, 0.0, 0.0)]) + 0.16 * _bite_thrash,
             pelvis_pitch=pelvis_pitch,
             pelvis_roll=heval(u, [(0.00, 0.0, 0.0), (0.34, 0.28, 0.0), (0.66, -0.18, 0.0), (1.00, 0.0, 0.0)]),
-            rag_roll=0.18 * _snap_rattle,
+            rag_roll=0.22 * _bite_thrash,
             waist_z_off=waist_z,
             waist_y_off=waist_y,
             stretch_vec=(st_x, st_y, st_z),
-            head_pitch=heval(u, [(0.00, ARCH_HP, 0.0), (0.34, -0.45, 0.0), (0.56, 0.65, 0.0), (0.66, -0.55, 0.0), (0.84, ARCH_HP, 0.0), (1.00, ARCH_HP, 0.0)]) + 0.48 * _snap_rattle + 0.22 * h_snap_p * z_env,
-            head_yaw=0.45 * _snap_rattle + 0.30 * h_snap_y * z_env,
-            head_roll=0.55 * _snap_rattle + 0.36 * h_snap_r * z_env,
-            sh_r_y=ARCH_SH_Y, sh_l_y=ARCH_SH_Y, sh_r_z=ARCH_SH_Z, sh_l_z=ARCH_SH_Z,
+            # Cock head back open mid-flight (0.56), then VIOLENTLY CHOMP DOWN-FORWARD (0.63) & thrash rabidly!
+            head_pitch=heval(u, [
+                (0.00, ARCH_HP, 0.0),
+                (0.34, -0.45,   0.0),
+                (0.56, -0.68,  -3.0),   # Jaw/skull cocked wide back mid-flight!
+                (0.63,  0.88,  14.0),   # VIOLENT VIPER CHOMP FORWARD-DOWN!
+                (0.73,  0.65,  -4.0),   # Gnashing & thrashing!
+                (0.84, -0.35,   0.0),   # Snap-back whiplash
+                (0.93, ARCH_HP, 0.0),
+                (1.00, ARCH_HP, 0.0),
+            ]) + 0.38 * _bite_thrash + 0.22 * h_snap_p * z_env,
+            head_yaw=0.62 * _bite_thrash + 0.30 * h_snap_y * z_env,
+            head_roll=0.68 * _bite_thrash + 0.36 * h_snap_r * z_env,
+            sh_r_y=heval(u, [(0.00, ARCH_SH_Y, 0.0), (0.54, 0.10, 0.0), (0.64, 0.04, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
+            sh_l_y=heval(u, [(0.00, ARCH_SH_Y, 0.0), (0.54, 0.10, 0.0), (0.64, 0.04, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
+            sh_r_z=heval(u, [(0.00, ARCH_SH_Z, 0.0), (0.64, 0.12, 0.0), (0.86, ARCH_SH_Z, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
+            sh_l_z=heval(u, [(0.00, ARCH_SH_Z, 0.0), (0.64, 0.12, 0.0), (0.86, ARCH_SH_Z, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
             foot_lunge=True,
             leg_l_ang=leg_l_ang, leg_r_ang=leg_r_ang,
             leg_l_roll=-0.16, leg_r_roll=0.20,
             knee_l_ang=knee_l_ang, knee_r_ang=knee_r_ang,
             arm_r=arm_r, arm_l=arm_l,
         )
-        hit = "foot_l" if (0.28 < u < 0.46) else None
+        # TWO-STAGE MULTI-HIT: 1) Flying leg kick (0.28-0.46), 2) Flying head-bite + double-arm maul (0.57-0.72)!
+        if 0.28 < u < 0.46:
+            hit = "foot_l"
+        elif 0.57 < u < 0.72:
+            hit = "head"
+        else:
+            hit = None
         return pose, py_off, step_d, hit
 
     elif state == "TURKEY_HOOK":

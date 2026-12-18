@@ -171,10 +171,13 @@ def step_actor_fsm(
             trk_spd = float(meta.get("track_speed", 3.8))
             actor["yaw"] += float(np.clip(dy, -trk_spd * adt, trk_spd * adt))
 
+    prev_hit_bone = actor["hit_bone"]
     pose, py_off, step_d, hit_bone = spec.eval_pose(actor["state"], actor["u"], actor["wph"], t)
     actor["pose"] = pose
     actor["py_off"] = py_off
     actor["hit_bone"] = hit_bone
+    if prev_hit_bone is not None and hit_bone is None:
+        actor["hit_done"] = False  # Enables clean multi-hit moves (e.g. SLINKY_KICK kick -> flying bite/maul!)
     if actor["state"] != spec.walk_state:
         actor["x"] = actor["start_x"] + float(np.sin(actor["yaw"])) * (step_d * sc)
         actor["z"] = actor["start_z"] + float(np.cos(actor["yaw"])) * (step_d * sc)
