@@ -108,6 +108,7 @@ def _start_move(actor: dict, move_name: str, des_yaw: float, rng) -> None:
     meta = spec.moves[move_name]
     actor["state"] = move_name
     actor["timer"] = 0.0
+    actor["u"] = 0.0
     actor["dur"] = float(meta["dur"])
     actor["start_x"], actor["start_z"] = actor["x"], actor["z"]
     if not meta.get("no_entry_yaw_snap", False):
@@ -295,6 +296,7 @@ def step_actor_fsm(
                     if nxt_m in spec.moves and spec.moves[nxt_m].get("enabled", True):
                         actor["state"] = nxt_m
                         actor["timer"] = 0.0
+                        actor["u"] = 0.0
                         actor["dur"] = float(spec.moves[nxt_m]["dur"])
                         actor["start_x"], actor["start_z"] = actor["x"], actor["z"]
                         actor["hit_done"] = False
@@ -304,6 +306,7 @@ def step_actor_fsm(
             was_flinch = (st == spec.flinch_state)
             end_cd = meta.get("end_cd")
             actor["state"] = spec.walk_state
+            actor["u"] = 0.0
             actor["timer"] = 0.0
             actor["grab_active"] = False
             actor["start_x"], actor["start_z"] = actor["x"], actor["z"]

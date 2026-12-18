@@ -2726,7 +2726,7 @@ def main():
                     if _hb_st == "SLINKY_KICK":
                         sfx_events.append(("slinky_stretch", i / FPS + 0.28))
                     prev_hb_state = _hb_st
-                if _hb_st == "TURKEY_HOOK_3" and ge["u"] >= 0.48 and not hb_slam_sfx_fired:
+                if _hb_st == "TURKEY_HOOK_3" and ge["u"] >= 0.50 and not hb_slam_sfx_fired:
                     hb_slam_sfx_fired = True
                     sfx_events.append(("slam", i / FPS))
                     _sx_h = ge["x"] + float(np.sin(ge["yaw"])) * 1.15
@@ -5616,7 +5616,12 @@ def main():
             _p_poise = equipped_weapon["heavy_poise_dmg"] if _is_hvy_p else equipped_weapon["light_poise_dmg"]
             _p_guard = (ai_state == "GUARD")
             _p_parry = (ai_state == "GUARD" and ai_timer < 0.16)
-            _p_vuln = (invuln_timer <= 0.0 and ai_state not in ("DODGE_LEFT", "DODGE_RIGHT", "DODGE_BACK", "ROLL", "FLINCH", "LAUNCHED", "GRABBED", "GUARD"))
+            _u_ai = ai_timer / max(0.01, ai_dur)
+            _in_dodge_iframes = (
+                (ai_state == "ROLL" and 0.06 <= _u_ai <= 0.65)
+                or (ai_state in ("DODGE_LEFT", "DODGE_RIGHT", "DODGE_BACK") and 0.06 <= _u_ai <= 0.56)
+            )
+            _p_vuln = (invuln_timer <= 0.0 and not _in_dodge_iframes and ai_state not in ("FLINCH", "LAUNCHED", "GRABBED", "GUARD"))
             for ge in generic_enemies:
                 _ev = render_and_collide_actor(
                     ge, i, t, draw, shadow_mesh, terrain_h, rng,
