@@ -28,6 +28,7 @@ from rig import (
     RigSpec,
     draw_limbs,
     heval,
+    make_limb_mat,
     mat4_rot_x,
     mat4_rot_y,
     mat4_rot_z,
@@ -216,13 +217,12 @@ def build_candle_wraith_meshes(upload_mesh, make_lathe, make_box, make_octa_puff
         (0.085, 0.56), (0.115, 0.64), (0.118, 0.88), (0.105, 0.98), (0.065, 1.00),
     ], segs=8, color=pewter_dark, rx_scale=1.18, rz_scale=0.68))
     whip_handle = upload_mesh(make_lathe([(0.024, -0.12), (0.030, 0.04), (0.022, 0.18)], segs=7, color=pewter_dark))
-    whip_seg_blade = upload_mesh(make_lathe([
-        (0.012, 0.00), (0.036, 0.08), (0.028, 0.22), (0.008, 0.30),
-    ], segs=5, color=whip_metal, rx_scale=1.35, rz_scale=0.42))
-    whip_seg_link = upload_mesh(make_lathe([(0.014, 0.0), (0.014, 0.22)], segs=6, color=whip_rope))
-    whip_tip = upload_mesh(make_lathe([
-        (0.018, 0.00), (0.048, 0.10), (0.032, 0.24), (0.004, 0.38),
-    ], segs=5, color=(0.94, 0.95, 0.98), rx_scale=1.40, rz_scale=0.38))
+    # Continuous tapered whip segments oriented along -Y (0 -> -1.0) for seamless make_limb_mat() chaining!
+    whip_cord_thick = upload_mesh(make_lathe([(0.024, 0.0), (0.020, -0.5), (0.017, -1.0)], segs=7, color=whip_rope))
+    whip_cord_mid   = upload_mesh(make_lathe([(0.018, 0.0), (0.015, -0.5), (0.012, -1.0)], segs=7, color=whip_metal))
+    whip_cord_thin  = upload_mesh(make_lathe([(0.013, 0.0), (0.009, -0.5), (0.004, -1.0)], segs=6, color=(0.94, 0.96, 1.00)))
+    whip_shard      = upload_mesh(make_octa_puff(0.032, (0.92, 0.94, 0.98)))
+    whip_seg_link   = upload_mesh(make_lathe([(0.015, 0.0), (0.015, 0.22)], segs=6, color=whip_rope))
 
     # Spindly Silver Reindeer Familiar wearing a little golden bell!
     deer_body = upload_mesh(make_lathe([
@@ -258,7 +258,8 @@ def build_candle_wraith_meshes(upload_mesh, make_lathe, make_box, make_octa_puff
         "upper_arm": upper_arm, "elbow": elbow, "forearm": forearm, "hand": hand,
         "thigh": thigh, "knee": knee, "shin": shin,
         "backpack": backpack, "whip_handle": whip_handle,
-        "whip_seg_blade": whip_seg_blade, "whip_seg_link": whip_seg_link, "whip_tip": whip_tip,
+        "whip_cord_thick": whip_cord_thick, "whip_cord_mid": whip_cord_mid,
+        "whip_cord_thin": whip_cord_thin, "whip_shard": whip_shard, "whip_seg_link": whip_seg_link,
         "deer_body": deer_body, "deer_neck": deer_neck, "deer_head": deer_head,
         "deer_leg": deer_leg, "deer_antler": deer_antler, "deer_bell": deer_bell,
         "palm_stick": palm_stick, "stick_knob": stick_knob,
@@ -510,54 +511,115 @@ def draw_candle_whip(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: 
     # Woven wicker backpack on his back (matches right reference candle holder!)
     draw_fn(meshes["backpack"], u_torso @ mat4_translate(0.0, 0.0, -0.145), emissive=emissive)
 
-    # Castlevania x SoulCalibur Ivy EXPLODING SEGMENTED WHIP!
-    # Uncoils and shatters into 9 separated floating metallic whip-blade segments mid-lash!
+    # Authentic Connected Tapered Whip with Traveling-Loop Snap Physics + Tip Shards on Crack!
     hr = joints["hand_r"]
     draw_fn(meshes["whip_handle"], hr, emissive=emissive)
 
     is_whipping = st in ("WHIP_CRACK", "IVY_SHATTER_SWEEP", "BELMONT_SLAM")
-    ext = 0.0
-    if st == "WHIP_CRACK":
-        ext = heval(u_st, [(0.00, 0.0, 0.0), (0.28, 0.12, 0.0), (0.38, 1.0, 0.0), (0.58, 0.96, 0.0), (0.85, 0.10, 0.0), (1.00, 0.0, 0.0)])
-    elif st == "IVY_SHATTER_SWEEP":
-        ext = heval(u_st, [(0.00, 0.0, 0.0), (0.32, 0.25, 0.0), (0.44, 1.15, 0.0), (0.68, 1.10, 0.0), (0.90, 0.12, 0.0), (1.00, 0.0, 0.0)])
-    elif st == "BELMONT_SLAM":
-        ext = heval(u_st, [(0.00, 0.0, 0.0), (0.36, 0.30, 0.0), (0.48, 1.20, 0.0), (0.64, 1.12, 0.0), (0.88, 0.10, 0.0), (1.00, 0.0, 0.0)])
-
-    if ext > 0.08 and is_whipping:
-        # Explode into 9 separated floating Ivy whip-blade segments arcing along the strike!
-        n_segs = 9
+    if is_whipping:
+        n_segs = 14
         base_w = hr[:3, 3]
         fwd_w = p_root[:3, 2]
         right_w = p_root[:3, 0]
         up_w = np.array([0.0, 1.0, 0.0], dtype=np.float32)
-        for si in range(n_segs):
-            frac = (si + 1) / float(n_segs)
-            # Shatter gap expands dramatically at peak extension!
-            reach = (0.36 + 3.55 * ext) * frac
-            if st == "IVY_SHATTER_SWEEP":
-                sweep_a = heval(u_st, [(0.34, -1.25, 0.0), (0.56, 1.15, 0.0), (0.76, 0.75, 0.0)]) - frac * 0.45
-                dir_v = fwd_w * float(np.cos(sweep_a)) + right_w * float(np.sin(sweep_a))
-                arc_y = float(np.sin(frac * np.pi)) * 0.48 * ext - frac * 0.15
-            elif st == "BELMONT_SLAM":
-                slam_y = heval(u_st, [(0.36, 1.65, 0.0), (0.50, -0.78, 0.0), (0.68, -0.72, 0.0)])
-                dir_v = fwd_w
-                arc_y = slam_y * frac + float(np.sin(frac * np.pi)) * 0.35
+
+        # Attack crack timing (u_crack = exact frame the traveling loop hits the tip and snaps taut!)
+        if st == "WHIP_CRACK":
+            u_start, u_crack, u_retract = 0.24, 0.42, 0.78
+            max_len = 3.85
+        elif st == "IVY_SHATTER_SWEEP":
+            u_start, u_crack, u_retract = 0.28, 0.50, 0.84
+            max_len = 4.05
+        else:  # BELMONT_SLAM
+            u_start, u_crack, u_retract = 0.34, 0.52, 0.84
+            max_len = 4.25
+
+        # Traveling wave progress (0 = coiled/lagging behind hand, 1 = snapped 100% taut!)
+        if u_st < u_start:
+            # Back-loop windup: whip trails gracefully behind his drawing-back hand
+            w_prog = 0.0
+            cur_len = 1.65 + 0.65 * (u_st / max(0.01, u_start))
+        elif u_st <= u_crack:
+            # Accelerating traveling wave racing from handle -> tip!
+            w_prog = ((u_st - u_start) / max(0.01, u_crack - u_start)) ** 1.45
+            cur_len = 2.30 + (max_len - 2.30) * w_prog
+        elif u_st <= u_retract:
+            # Snapped taut + damped elastic recoil ripple!
+            w_prog = 1.0 + (u_st - u_crack) / max(0.01, u_retract - u_crack)
+            cur_len = max_len * (1.0 - 0.14 * (w_prog - 1.0))
+        else:
+            # Coiling smoothly back into his hand
+            ret_u = (u_st - u_retract) / max(0.01, 1.0 - u_retract)
+            w_prog = 2.0 + ret_u
+            cur_len = max_len * 0.86 * (1.0 - ret_u) + 0.35 * ret_u
+
+        pts = [base_w]
+        for si in range(1, n_segs + 1):
+            f = si / float(n_segs)
+            if u_st < u_start:
+                # Trailing curved S-loop behind his hand during draw-back
+                back_d = -f * cur_len * 0.78
+                side_d = float(np.sin(f * np.pi)) * 0.55 + f * 0.35
+                up_d = (0.85 * f if st == "BELMONT_SLAM" else -0.35 * f) + float(np.sin(f * np.pi)) * 0.25
+                pt = base_w + fwd_w * back_d + right_w * side_d + up_w * up_d
+            elif w_prog <= 1.0:
+                # Traveling crack loop racing along the cord: taut behind w_prog, curling loop ahead of w_prog!
+                dist_from_wave = f - w_prog
+                loop_env = float(np.exp(-((dist_from_wave / 0.22) ** 2))) * (1.0 - 0.82 * w_prog)
+                if st == "IVY_SHATTER_SWEEP":
+                    ang_s = heval(u_st, [(u_start, -1.15, 0.0), (u_crack, 0.85, 0.0)]) - max(0.0, dist_from_wave) * 1.45
+                    d_vec = fwd_w * float(np.cos(ang_s)) + right_w * float(np.sin(ang_s))
+                    y_off = float(np.sin(f * np.pi)) * 0.38 * (1.0 - 0.65 * w_prog) - 0.12 * f
+                    pt = base_w + d_vec * (f * cur_len) + right_w * (loop_env * 0.48) + up_w * y_off
+                elif st == "BELMONT_SLAM":
+                    # Overhead arch slamming down to the ground!
+                    pitch_s = heval(w_prog, [(0.0, 1.15, 0.0), (0.75, 0.35, -2.2), (1.0, -0.32, 0.0)])
+                    lag_y = max(0.0, dist_from_wave) * 1.65
+                    pt = base_w + fwd_w * (f * cur_len * float(np.cos(pitch_s))) + up_w * (f * cur_len * float(np.sin(pitch_s)) + lag_y + loop_env * 0.55)
+                else:
+                    # WHIP_CRACK: tight horizontal traveling S-loop -> snaps dead-straight!
+                    s_curl = float(np.sin(dist_from_wave * 6.5)) * loop_env * 0.62
+                    back_curl = -max(0.0, dist_from_wave) * (1.0 - w_prog) * 1.15
+                    pt = base_w + fwd_w * (f * cur_len + back_curl) + right_w * s_curl + up_w * (loop_env * 0.28 - 0.08 * f)
             else:
-                # WHIP_CRACK: crisp horizontal S-wave crack!
-                wave_x = float(np.sin(frac * 2.0 * np.pi - u_st * 16.0)) * 0.24 * (1.0 - 0.5 * frac)
-                dir_v = fwd_w + right_w * wave_x
-                arc_y = float(np.sin(frac * np.pi)) * 0.14
-            seg_pos = base_w + dir_v * reach + up_w * arc_y
-            # Align segment along local whip direction
-            d_norm = dir_v / (float(np.linalg.norm(dir_v)) + 1e-6)
-            seg_yaw = float(np.arctan2(d_norm[0], d_norm[2]))
-            seg_m = mat4_translate(float(seg_pos[0]), max(0.08, float(seg_pos[1])), float(seg_pos[2])) @ mat4_rot_y(seg_yaw) @ mat4_rot_x(float(np.pi * 0.5))
-            # Tipper sweet-spot glows hot when extended or frenzied!
-            tip_em = emissive + (0.65 if (si == n_segs - 1 and ext > 0.7) else (0.32 if frenzied else 0.14))
-            draw_fn(meshes["whip_tip" if si == n_segs - 1 else "whip_seg_blade"], seg_m, emissive=tip_em)
-            if si < n_segs - 1 and ext < 0.75:
-                draw_fn(meshes["whip_seg_link"], seg_m @ mat4_translate(0.0, -0.12, 0.0), emissive=emissive)
+                # Post-crack damped elastic whip ripple!
+                post_t = w_prog - 1.0
+                ripple = float(np.exp(-3.8 * post_t)) * float(np.sin(f * 8.5 - post_t * 22.0)) * 0.18 * f
+                if st == "IVY_SHATTER_SWEEP":
+                    ang_e = 0.85 - post_t * 0.45
+                    d_vec = fwd_w * float(np.cos(ang_e)) + right_w * float(np.sin(ang_e))
+                    pt = base_w + d_vec * (f * cur_len) + up_w * (ripple - 0.18 * f)
+                elif st == "BELMONT_SLAM":
+                    pt = base_w + fwd_w * (f * cur_len * 0.95) + up_w * (-0.30 * f + ripple)
+                else:
+                    pt = base_w + fwd_w * (f * cur_len) + right_w * ripple + up_w * (-0.12 * f + ripple * 0.5)
+            pt = np.array([float(pt[0]), max(0.08, float(pt[1])), float(pt[2])], dtype=np.float32)
+            pts.append(pt)
+
+        # Render seamlessly joined tapered whip segments along the exact 3D curve!
+        crack_flash = 0.85 if (u_crack - 0.03 <= u_st <= u_crack + 0.06) else 0.0
+        for si in range(n_segs):
+            seg_m = make_limb_mat(pts[si], pts[si + 1], 1.0)
+            if si < 4:
+                mesh_k, seg_em = "whip_cord_thick", emissive + (0.18 if frenzied else 0.04)
+            elif si < 10:
+                mesh_k, seg_em = "whip_cord_mid", emissive + (0.28 if frenzied else 0.10) + crack_flash * 0.35
+            else:
+                mesh_k, seg_em = "whip_cord_thin", emissive + (0.45 if frenzied else 0.18) + crack_flash
+            draw_fn(meshes[mesh_k], seg_m, emissive=seg_em)
+
+        # Pewter shards breaking off from the whip tip right at the sonic crack!
+        if u_crack <= u_st <= u_crack + 0.18:
+            sh_u = (u_st - u_crack) / 0.18
+            tip_w = pts[-1]
+            sh_sc = max(0.15, 1.0 - sh_u * 0.85)
+            for shi, (svx, svy, svz) in enumerate((
+                (0.75, 0.55, 0.45), (-0.65, 0.42, 0.60), (0.35, -0.25, 0.85),
+                (-0.45, 0.72, -0.35), (0.55, 0.18, -0.55),
+            )):
+                sp = tip_w + np.array([svx * sh_u * 0.95, svy * sh_u * 0.85 - 0.65 * sh_u * sh_u, svz * sh_u * 0.95], dtype=np.float32)
+                sm = mat4_translate(float(sp[0]), max(0.08, float(sp[1])), float(sp[2])) @ mat4_rot_x(t * 14.0 + shi) @ mat4_rot_z(t * 11.0) @ mat4_scale(sh_sc, sh_sc, sh_sc)
+                draw_fn(meshes["whip_shard"], sm, emissive=emissive + 0.85 * (1.0 - sh_u))
     else:
         # Coiled pewter rope/wreath loop hanging cleanly from his right hand (matches reference photo!)
         for ci in range(8):
