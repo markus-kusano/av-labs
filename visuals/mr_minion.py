@@ -296,6 +296,10 @@ def eval_mr_minion_pose(state: str, u: float, wph: float, t: float) -> tuple:
     step_d = 0.0
     hit_bone = None
 
+    def _aim_spear(target_pitch: float, lean: float, sw: float, el: float, pelvis_p: float = 0.0) -> float:
+        """Exact wrist_pitch solver so the +Y spear points at `target_pitch` (+1.57 = dead-horizontal +Z!)."""
+        return target_pitch - (pelvis_p + lean + (-0.85 + sw) - el + MR_MINION_RIG.weapon_base_pitch)
+
     if state == "CRAB_WALK":
         # Playful, bouncy wide-kneed crab scuttle!
         b = float(np.sin(wph * 1.45))
@@ -316,8 +320,11 @@ def eval_mr_minion_pose(state: str, u: float, wph: float, t: float) -> tuple:
         pose.leg_r_ang = -0.18 + b * 0.42
         pose.knee_l_ang = 0.58 + max(0.0, b) * 0.48
         pose.knee_r_ang = 0.58 + max(0.0, -b) * 0.48
-        # Right arm holds spear cocked & bouncing playfully; left arm flared out crab-style!
-        pose.arm_r = ArmPose(mode="fk", swing=0.20 + b2 * 0.14, yaw=-0.18, roll=0.18, elbow=0.88 - b2 * 0.12, wrist_pitch=0.18)
+        # Right arm holds spear angled forward-ready & bouncing playfully; left arm flared out crab-style!
+        _sw_c = 0.20 + b2 * 0.14
+        _el_c = 0.88 - b2 * 0.12
+        _wp_c = _aim_spear(0.95 + b2 * 0.10, pose.torso_lean, _sw_c, _el_c, pose.pelvis_pitch)
+        pose.arm_r = ArmPose(mode="fk", swing=_sw_c, yaw=-0.18, roll=0.18, elbow=_el_c, wrist_pitch=_wp_c)
         pose.arm_l = ArmPose(mode="fk", swing=0.35 - b * 0.28, yaw=0.25, roll=-0.62 - b2 * 0.18, elbow=0.95)
         return pose, py_off, step_d, hit_bone
 
@@ -335,11 +342,12 @@ def eval_mr_minion_pose(state: str, u: float, wph: float, t: float) -> tuple:
         pose.leg_r_ang = heval(u, [(0.00, 0.18, 0.0), (0.24, 0.32, 0.0), (0.38, 0.52, 0.0), (1.00, 0.18, 0.0)])
         pose.knee_l_ang = heval(u, [(0.00, 0.55, 0.0), (0.38, 0.85, 0.0), (1.00, 0.55, 0.0)])
         pose.knee_r_ang = heval(u, [(0.00, 0.55, 0.0), (0.38, 0.32, 0.0), (1.00, 0.55, 0.0)])
-        # Spear rockets straight forward horizontally in 3 frames!
+        # Spear rockets DEAD-HORIZONTAL straight forward in 3 frames!
         sw_r = heval(u, [(0.00, 0.20, 0.0), (0.24, 0.42, 0.0), (0.34, -0.58, 0.0), (0.48, -0.52, 0.0), (1.00, 0.20, 0.0)])
         el_r = heval(u, [(0.00, 0.88, 0.0), (0.24, 1.38, 0.0), (0.34, 0.06, 0.0), (0.48, 0.10, 0.0), (1.00, 0.88, 0.0)])
         tz_r = heval(u, [(0.00, 0.00, 0.0), (0.24, -0.08, 0.0), (0.36, 0.12, 0.0), (0.50, 0.10, 0.0), (1.00, 0.00, 0.0)])
-        pose.arm_r = ArmPose(mode="fk", swing=sw_r, yaw=-0.08, roll=0.10, elbow=el_r, thrust_z=tz_r, wrist_pitch=-0.18)
+        sp_tgt = heval(u, [(0.00, 1.00, 0.0), (0.22, 1.48, 0.0), (0.32, 1.57, 0.0), (0.52, 1.57, 0.0), (1.00, 1.00, 0.0)])
+        pose.arm_r = ArmPose(mode="fk", swing=sw_r, yaw=-0.08, roll=0.10, elbow=el_r, thrust_z=tz_r, wrist_pitch=_aim_spear(sp_tgt, pose.torso_lean, sw_r, el_r))
         pose.arm_l = ArmPose(mode="fk", swing=0.45, yaw=0.35, roll=-0.78, elbow=0.85)
         if 0.28 <= u <= 0.46:
             hit_bone = "spear"
@@ -364,7 +372,8 @@ def eval_mr_minion_pose(state: str, u: float, wph: float, t: float) -> tuple:
         sw_r = heval(u, [(0.00, 0.20, 0.0), (0.34, 0.65, 0.0), (0.44, -0.82, 0.0), (0.64, -0.74, 0.0), (1.00, 0.20, 0.0)]) + 0.05 * chg
         el_r = heval(u, [(0.00, 0.88, 0.0), (0.34, 1.65, 0.0), (0.44, 0.04, 0.0), (0.64, 0.08, 0.0), (1.00, 0.88, 0.0)])
         tz_r = heval(u, [(0.00, 0.00, 0.0), (0.34, -0.10, 0.0), (0.46, 0.12, 0.0), (0.64, 0.10, 0.0), (1.00, 0.00, 0.0)])
-        pose.arm_r = ArmPose(mode="fk", swing=sw_r, yaw=-0.05, roll=0.06, elbow=el_r, thrust_z=tz_r, wrist_pitch=-0.38)
+        sp_tgt = heval(u, [(0.00, 1.00, 0.0), (0.32, 1.52, 0.0), (0.42, 1.57, 0.0), (0.66, 1.57, 0.0), (1.00, 1.00, 0.0)])
+        pose.arm_r = ArmPose(mode="fk", swing=sw_r, yaw=-0.05, roll=0.06, elbow=el_r, thrust_z=tz_r, wrist_pitch=_aim_spear(sp_tgt, pose.torso_lean, sw_r, el_r))
         pose.arm_l = ArmPose(mode="fk", swing=0.72, yaw=0.40, roll=-0.95, elbow=0.45)
         if 0.40 <= u <= 0.62:
             hit_bone = "spear"
@@ -410,11 +419,12 @@ def eval_mr_minion_pose(state: str, u: float, wph: float, t: float) -> tuple:
             pose.leg_l_ang = heval(u, [(0.52, -0.20, 0.0), (0.68, -0.75, 0.0), (0.84, -0.60, 0.0), (1.00, -0.20, 0.0)])
             pose.leg_r_ang = heval(u, [(0.52, 0.20, 0.0), (0.68, 0.88, 0.0), (0.84, 0.45, 0.0), (1.00, 0.20, 0.0)])
             pose.knee_l_ang, pose.knee_r_ang = 0.95, 0.45
-        # Cocks spear WAY back behind shoulder on the way down (0.38..0.54) -> snaps forward horizontally (0.56..0.78)!
+        # Cocks spear WAY back behind shoulder on the way down (0.38..0.54) -> snaps DEAD-HORIZONTAL forward (0.56..0.78)!
         sw_r = heval(u, [(0.00, 0.20, 0.0), (0.34, 0.35, 0.0), (0.52, 0.88, 0.0), (0.62, -0.76, 0.0), (0.78, -0.68, 0.0), (1.00, 0.20, 0.0)])
         el_r = heval(u, [(0.00, 0.88, 0.0), (0.52, 1.62, 0.0), (0.62, 0.04, 0.0), (0.78, 0.08, 0.0), (1.00, 0.88, 0.0)])
         tz_r = heval(u, [(0.00, 0.00, 0.0), (0.52, -0.10, 0.0), (0.62, 0.12, 0.0), (0.78, 0.10, 0.0), (1.00, 0.00, 0.0)])
-        pose.arm_r = ArmPose(mode="fk", swing=sw_r, yaw=-0.06, roll=0.06, elbow=el_r, thrust_z=tz_r, wrist_pitch=-0.38 if u >= 0.52 else 0.15)
+        sp_tgt = heval(u, [(0.00, 0.95, 0.0), (0.36, 0.85, 0.0), (0.52, 1.72, 0.0), (0.62, 1.60, 0.0), (0.78, 1.57, 0.0), (1.00, 0.95, 0.0)])
+        pose.arm_r = ArmPose(mode="fk", swing=sw_r, yaw=-0.06, roll=0.06, elbow=el_r, thrust_z=tz_r, wrist_pitch=_aim_spear(sp_tgt, pose.torso_lean, sw_r, el_r))
         pose.arm_l = ArmPose(mode="fk", swing=0.65, yaw=0.35, roll=-0.88, elbow=0.55)
         if 0.56 <= u <= 0.78:
             hit_bone = "spear"
@@ -436,10 +446,11 @@ def eval_mr_minion_pose(state: str, u: float, wph: float, t: float) -> tuple:
         pose.leg_r_ang = heval(u, [(0.00, 0.20, 0.0), (0.46, 0.45, 0.0), (0.58, 1.08, 0.0), (1.00, 0.20, 0.0)])
         pose.knee_l_ang = heval(u, [(0.00, 0.55, 0.0), (0.46, 1.25, 0.0), (0.58, 1.12, 0.0), (1.00, 0.55, 0.0)])
         pose.knee_r_ang = heval(u, [(0.00, 0.55, 0.0), (0.46, 1.12, 0.0), (0.58, 0.22, 0.0), (1.00, 0.55, 0.0)])
-        # Snaps spear dead-horizontal straight ahead along his stretched eyestalks!
+        # Snaps spear DEAD-HORIZONTAL straight ahead along his stretched eyestalks!
         sw_r = heval(u, [(0.00, 0.20, 0.0), (0.44, 0.72, 0.0), (0.54, -0.68, 0.0), (0.74, -0.62, 0.0), (1.00, 0.20, 0.0)])
         el_r = heval(u, [(0.00, 0.88, 0.0), (0.44, 1.62, 0.0), (0.54, 0.04, 0.0), (0.74, 0.08, 0.0), (1.00, 0.88, 0.0)])
-        pose.arm_r = ArmPose(mode="fk", swing=sw_r, yaw=-0.04, roll=0.05, elbow=el_r, thrust_z=0.12 if 0.48 <= u <= 0.72 else -0.10, wrist_pitch=-0.46)
+        sp_tgt = heval(u, [(0.00, 1.00, 0.0), (0.42, 1.54, 0.0), (0.52, 1.57, 0.0), (0.76, 1.57, 0.0), (1.00, 1.00, 0.0)])
+        pose.arm_r = ArmPose(mode="fk", swing=sw_r, yaw=-0.04, roll=0.05, elbow=el_r, thrust_z=0.12 if 0.48 <= u <= 0.72 else -0.10, wrist_pitch=_aim_spear(sp_tgt, pose.torso_lean, sw_r, el_r))
         pose.arm_l = ArmPose(mode="fk", swing=0.75, yaw=0.45, roll=-0.95, elbow=0.40)
         if 0.48 <= u <= 0.72:
             hit_bone = "spear"
