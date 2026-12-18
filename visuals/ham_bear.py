@@ -333,54 +333,158 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
         return pose, pose.py_off, 0.0, None
 
     elif state == "HAM_DASH":
-        # CREEPY FERAL BURST-DASH: drops low out of his demonic back-bend, surges forward 2.4m in ~0.46s
-        # with arms sweeping back like a demented beast, then plants hard ready to fire TURKEY_JAB/HOOK/CRAB_KICK!
+        # CREEPY WOBBLY-NECK SAKURAI BURST-DASH (handoff into HAM_BITE at u=0.78 if close, else hard braking skid!):
+        # 1. 0.00-0.22: Violent predatory crouch-launch — chest whips forward while spindly skull LAGS back!
+        # 2. 0.22-0.78: Feral burst-sprint (+2.25m) with wobbly skeleton neck whipping wildly side-to-side!
+        # 3. 0.78-1.00: If not close enough to bite: hard braking skid -> skull whips forward from inertia -> back to arch!
         step_d = heval(u, [
             (0.00, 0.00, 0.0),
-            (0.18, 0.18, 2.5),   # Quick coiled launch
-            (0.74, 2.15, 3.6),   # Explosive feral surge!
-            (1.00, 2.45, 0.4),   # Braking plant right into attack!
+            (0.20, 0.24, 2.6),   # Crisp crouch-launch
+            (0.78, 2.25, 2.8),   # Handoff point into HAM_BITE (u=0.78)!
+            (0.90, 2.48, 0.4),   # Hard braking skid if stopping as a dash
+            (1.00, 2.48, 0.0),
         ])
         py_off = heval(u, [
             (0.00, 0.47,  0.0),
-            (0.22, 0.43, -0.1),  # Drops into predatory lurch (feet cleanly on ground!)
-            (0.72, 0.44,  0.1),
-            (1.00, 0.46,  0.0),
+            (0.22, 0.42, -0.1),
+            (0.78, 0.43,  0.0),  # Exact match to HAM_BITE(u=0.00)!
+            (0.90, 0.40,  0.0),  # Braking dip
+            (1.00, 0.47,  0.0),
         ])
-        w_str = float(np.sin(u * np.pi * 2.5))
+        # Stride waves fade smoothly to exact pose at u=0.78 so HAM_DASH(0.78) == HAM_BITE(0.00) with zero pop!
+        _d_env = float(np.clip(u / 0.16, 0.0, 1.0)) * float(np.clip((0.78 - u) / 0.14, 0.0, 1.0))
+        w_str = float(np.sin(u * np.pi * 3.0)) * _d_env
+        # Violent wobbly skeleton neck: lags behind on launch, whips wildly during dash, jerks forward on brake!
+        _neck_wob_y = float(np.sin(u * np.pi * 6.0)) * 0.48 * _d_env + 0.34 * h_snap_y * _d_env
+        _neck_wob_r = float(np.cos(u * np.pi * 6.0)) * 0.56 * _d_env + 0.42 * h_snap_r * _d_env
+        _neck_wob_p = float(np.sin(u * np.pi * 5.0)) * 0.32 * _d_env + 0.24 * h_snap_p * _d_env
+
         arm_r = ArmPose(
             mode="fk",
-            swing=heval(u, [(0.00, ARCH_SWING, 0.0), (0.28, 1.35, 0.0), (0.78, 1.25, 0.0), (1.00, ARCH_SWING, 0.0)]),
-            yaw=heval(u, [(0.00, 0.12, 0.0), (0.50, -0.32, 0.0), (1.00, 0.12, 0.0)]),
-            roll=heval(u, [(0.00, 0.52, 0.0), (0.50, 0.88, 0.0), (1.00, 0.52, 0.0)]),
-            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.50, 0.72, 0.0), (1.00, ARCH_ELB, 0.0)]),
+            swing=heval(u, [(0.00, ARCH_SWING, 0.0), (0.24, 1.42, 0.0), (0.78, 1.32, 0.0), (1.00, ARCH_SWING, 0.0)]),
+            yaw=heval(u, [(0.00, 0.12, 0.0), (0.24, -0.35, 0.0), (0.78, -0.32, 0.0), (1.00, 0.12, 0.0)]),
+            roll=heval(u, [(0.00, 0.52, 0.0), (0.24, 0.92, 0.0), (0.78, 0.88, 0.0), (1.00, 0.52, 0.0)]),
+            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.24, 0.72, 0.0), (0.78, 0.72, 0.0), (1.00, ARCH_ELB, 0.0)]),
         )
         arm_l = ArmPose(
             mode="fk",
-            swing=heval(u, [(0.00, ARCH_SWING, 0.0), (0.28, 1.42, 0.0), (0.78, 1.30, 0.0), (1.00, ARCH_SWING, 0.0)]),
-            yaw=heval(u, [(0.00, -0.12, 0.0), (0.50, 0.25, 0.0), (1.00, -0.12, 0.0)]),
-            roll=heval(u, [(0.00, -0.52, 0.0), (0.50, -0.82, 0.0), (1.00, -0.52, 0.0)]),
-            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.50, 0.65, 0.0), (1.00, ARCH_ELB, 0.0)]),
+            swing=heval(u, [(0.00, ARCH_SWING, 0.0), (0.24, 1.48, 0.0), (0.78, 1.36, 0.0), (1.00, ARCH_SWING, 0.0)]),
+            yaw=heval(u, [(0.00, -0.12, 0.0), (0.24, 0.28, 0.0), (0.78, 0.26, 0.0), (1.00, -0.12, 0.0)]),
+            roll=heval(u, [(0.00, -0.52, 0.0), (0.24, -0.88, 0.0), (0.78, -0.84, 0.0), (1.00, -0.52, 0.0)]),
+            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.24, 0.65, 0.0), (0.78, 0.65, 0.0), (1.00, ARCH_ELB, 0.0)]),
         )
         pose = Pose(
             py_off=py_off,
-            torso_lean=heval(u, [(0.00, ARCH_LEAN, 0.0), (0.25, 0.82, 0.0), (0.76, 0.72, 0.0), (1.00, 0.22, 0.0)]),
-            torso_twist=0.28 * w_str,
-            pelvis_pitch=heval(u, [(0.00, ARCH_PELVIS, 0.0), (0.25, -0.28, 0.0), (0.78, -0.22, 0.0), (1.00, 0.05, 0.0)]),
-            rag_roll=0.22 * w_str,
-            waist_z_off=heval(u, [(0.00, ARCH_WZ, 0.0), (0.50, 0.06, 0.0), (1.00, ARCH_WZ, 0.0)]),
-            head_pitch=heval(u, [(0.00, ARCH_HP, 0.0), (0.25, -0.55, 0.0), (0.78, -0.48, 0.0), (1.00, -0.10, 0.0)]) + 0.14 * h_snap_p,
-            head_roll=0.24 * h_snap_r,
+            torso_lean=heval(u, [(0.00, ARCH_LEAN, 0.0), (0.24, 0.78, 0.0), (0.78, 0.72, 0.0), (0.90, 0.45, 0.0), (1.00, ARCH_LEAN, 0.0)]),
+            torso_twist=0.34 * w_str,
+            pelvis_pitch=heval(u, [(0.00, ARCH_PELVIS, 0.0), (0.24, -0.26, 0.0), (0.78, -0.22, 0.0), (1.00, ARCH_PELVIS, 0.0)]),
+            rag_roll=0.28 * w_str,
+            waist_z_off=heval(u, [(0.00, ARCH_WZ, 0.0), (0.24, 0.06, 0.0), (0.78, 0.06, 0.0), (1.00, ARCH_WZ, 0.0)]),
+            # Skull lags back on launch (+0.48), whips wildly during sprint, snaps forward on brake (-0.65)!
+            head_pitch=heval(u, [(0.00, ARCH_HP, 0.0), (0.16, 0.48, 0.0), (0.45, -0.35, 0.0), (0.78, -0.35, 0.0), (0.90, -0.68, 0.0), (1.00, ARCH_HP, 0.0)]) + _neck_wob_p,
+            head_yaw=_neck_wob_y,
+            head_roll=_neck_wob_r,
             sh_r_z=ARCH_SH_Z, sh_l_z=ARCH_SH_Z, sh_r_y=ARCH_SH_Y, sh_l_y=ARCH_SH_Y,
             foot_lunge=True,
             leg_l_ang=-0.46 + 0.78 * w_str,
             leg_r_ang=-0.46 - 0.78 * w_str,
             leg_l_roll=-0.18, leg_r_roll=0.18,
-            knee_l_ang=0.88 + 0.45 * max(0.0, -w_str),
-            knee_r_ang=0.88 + 0.45 * max(0.0, w_str),
+            knee_l_ang=0.76 + 0.48 * max(0.0, -w_str),
+            knee_r_ang=0.76 + 0.48 * max(0.0, w_str),
             arm_r=arm_r, arm_l=arm_l,
         )
         return pose, py_off, step_d, None
+
+    elif state == "HAM_BITE":
+        # SAKURAI VIOLENT WOBBLY-NECK SKULL BITE (flows seamlessly out of HAM_DASH at u=0.78!):
+        # 1. 0.00-0.28: Cobra-coil — yanks spindly neck & bloody maw WAY back with ramping Smash charge tremor!
+        # 2. 0.28-0.39: 3-FRAME NUCLEAR VIPER CHOMP — spine folds violently forward (+1.18), skull/maw rockets
+        #               straight ahead (+0.95m lunge) with active 3D head hitbox!
+        # 3. 0.39-0.64: Rabid side-to-side skull thrash + damped back-leg recoil jiggle!
+        # 4. 0.64-1.00: Snappy boxer peel-back into demonic back-bend stance.
+        z_env = float(np.clip((u - 0.84) / 0.14, 0.0, 1.0))
+        _b_chg = float(np.clip((u - 0.12) / 0.14, 0.0, 1.0)) * float(np.clip((0.29 - u) / 0.03, 0.0, 1.0)) * float(np.sin(t * 82.0))
+        if u > 0.39:
+            _bdt = (u - 0.39) * 1.15
+            _b_env = float(np.exp(-6.2 * _bdt)) * float(np.clip((0.66 - u) / 0.06, 0.0, 1.0))
+            _thrash_y = _b_env * float(np.sin(_bdt * 52.0))
+            _thrash_r = _b_env * float(np.cos(_bdt * 48.0))
+            _leg_jig = _b_env * float(np.sin(_bdt * 40.0))
+        else:
+            _thrash_y = _thrash_r = _leg_jig = 0.0
+
+        step_d = heval(u, [
+            (0.00,  0.00,  0.0),
+            (0.26, -0.18, -0.4),  # Cobra-coil back
+            (0.39,  0.96, 12.0),  # 3-FRAME VIOLENT CHOMP LUNGE!
+            (0.46,  1.06,  0.3),  # Overshoot skid
+            (0.64,  1.00,  0.0),
+            (0.86,  0.76, -0.4),  # Snappy peel-back
+            (1.00,  0.76,  0.0),
+        ])
+        py_off = heval(u, [
+            (0.00, 0.43,  0.0),   # Exact match to HAM_DASH(0.78)!
+            (0.26, 0.46,  0.2),   # Rears slightly up like a cobra
+            (0.39, 0.37, -1.5),   # Drops low into biting lunge
+            (0.64, 0.39,  0.0),
+            (0.86, 0.48,  0.1),
+            (1.00, 0.47,  0.0),
+        ]) + 0.015 * _leg_jig
+        arm_r = ArmPose(
+            mode="fk",
+            swing=heval(u, [(0.00, 1.32, 0.0), (0.26, 1.15, 0.0), (0.39, 1.65, 6.0), (0.64, 1.50, 0.0), (0.86, ARCH_SWING, 0.0), (1.00, ARCH_SWING, 0.0)]),
+            yaw=heval(u, [(0.00, -0.32, 0.0), (0.26, -0.58, 0.0), (0.39, -0.72, 0.0), (0.86, 0.12, 0.0), (1.00, 0.12, 0.0)]),
+            roll=heval(u, [(0.00, 0.88, 0.0), (0.26, 1.15, 0.0), (0.39, 1.25, 0.0), (0.86, 0.52, 0.0), (1.00, 0.52, 0.0)]),
+            elbow=heval(u, [(0.00, 0.72, 0.0), (0.26, 0.85, 0.0), (0.39, 0.55, 0.0), (0.86, ARCH_ELB, 0.0), (1.00, ARCH_ELB, 0.0)]),
+        )
+        arm_l = ArmPose(
+            mode="fk",
+            swing=heval(u, [(0.00, 1.36, 0.0), (0.26, 1.20, 0.0), (0.39, 1.68, 6.0), (0.64, 1.52, 0.0), (0.86, ARCH_SWING, 0.0), (1.00, ARCH_SWING, 0.0)]),
+            yaw=heval(u, [(0.00, 0.26, 0.0), (0.26, 0.55, 0.0), (0.39, 0.68, 0.0), (0.86, -0.12, 0.0), (1.00, -0.12, 0.0)]),
+            roll=heval(u, [(0.00, -0.84, 0.0), (0.26, -1.12, 0.0), (0.39, -1.22, 0.0), (0.86, -0.52, 0.0), (1.00, -0.52, 0.0)]),
+            elbow=heval(u, [(0.00, 0.65, 0.0), (0.26, 0.80, 0.0), (0.39, 0.50, 0.0), (0.86, ARCH_ELB, 0.0), (1.00, ARCH_ELB, 0.0)]),
+        )
+        pose = Pose(
+            py_off=py_off,
+            torso_lean=heval(u, [
+                (0.00,  0.72,  0.0),  # Exact match to HAM_DASH(0.78)!
+                (0.26, -0.38, -2.5),  # Rears spine back like a striking cobra!
+                (0.39,  1.18, 22.0),  # 3-FRAME NUCLEAR FORWARD CHOMP!
+                (0.45,  1.28,  0.0),  # Overshoot bite
+                (0.52,  1.10,  0.0),  # Elastic recoil
+                (0.64,  1.02,  0.0),
+                (0.86, ARCH_LEAN - 0.10, -0.8),
+                (1.00, ARCH_LEAN,  0.0),
+            ]) + 0.04 * _b_chg,
+            torso_twist=0.18 * _thrash_y + 0.05 * _b_chg,
+            pelvis_pitch=heval(u, [(0.00, -0.22, 0.0), (0.26, 0.24, 0.0), (0.39, -0.44, -4.0), (0.64, -0.38, 0.0), (0.86, ARCH_PELVIS, 0.0), (1.00, ARCH_PELVIS, 0.0)]),
+            rag_roll=0.22 * _thrash_r,
+            waist_z_off=heval(u, [(0.00, 0.06, 0.0), (0.26, -0.10, 0.0), (0.39, 0.14, 0.0), (0.64, 0.10, 0.0), (0.86, ARCH_WZ, 0.0), (1.00, ARCH_WZ, 0.0)]),
+            # Spindly neck whips from +0.72 coiled back -> -0.85 rammed forward + rabid side-to-side thrash!
+            head_pitch=heval(u, [
+                (0.00, -0.35,  0.0),
+                (0.26,  0.72,  1.5),  # Jaw reared skyward!
+                (0.39, -0.86, -24.0), # VIOLENT VIPER CHOMP FORWARD!
+                (0.45, -0.96,  0.0),
+                (0.64, -0.74,  0.0),
+                (0.86, ARCH_HP, 0.0),
+                (1.00, ARCH_HP, 0.0),
+            ]) + 0.10 * _b_chg + 0.16 * h_snap_p * z_env,
+            head_yaw=0.58 * _thrash_y + 0.08 * _b_chg + 0.20 * h_snap_y * z_env,
+            head_roll=0.64 * _thrash_r + 0.22 * h_snap_r * z_env,
+            sh_r_z=heval(u, [(0.00, ARCH_SH_Z, 0.0), (0.26, -0.14, 0.0), (0.39, -0.18, 0.0), (0.86, ARCH_SH_Z, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
+            sh_l_z=heval(u, [(0.00, ARCH_SH_Z, 0.0), (0.26, -0.14, 0.0), (0.39, -0.18, 0.0), (0.86, ARCH_SH_Z, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
+            sh_r_y=ARCH_SH_Y, sh_l_y=ARCH_SH_Y,
+            foot_lunge=True,
+            leg_r_ang=heval(u, [(0.00, -0.46, 0.0), (0.26, -0.62, 0.0), (0.39, -1.06, 0.0), (0.64, -1.00, 0.0), (0.86, -0.46, 0.0), (1.00, -0.46, 0.0)]) - 0.05 * _leg_jig,
+            leg_l_ang=heval(u, [(0.00, -0.46, 0.0), (0.26, -0.30, 0.0), (0.39,  1.05, 10.0), (0.64,  0.98, 0.0), (0.86, -0.46, 0.0), (1.00, -0.46, 0.0)]) + 0.18 * _leg_jig,
+            leg_l_roll=-0.18, leg_r_roll=0.18,
+            knee_r_ang=heval(u, [(0.00, 0.76, 0.0), (0.26, 0.96, 0.0), (0.39, 1.44, 0.0), (0.64, 1.38, 0.0), (0.86, 0.76, 0.0), (1.00, 0.76, 0.0)]) + 0.10 * _leg_jig,
+            knee_l_ang=heval(u, [(0.00, 0.76, 0.0), (0.26, 0.88, 0.0), (0.39, 0.12, -8.0), (0.64, 0.18, 0.0), (0.86, 0.76, 0.0), (1.00, 0.76, 0.0)]) + 0.20 * abs(_leg_jig),
+            arm_r=arm_r, arm_l=arm_l,
+        )
+        hit = "head" if (0.31 < u < 0.45) else None
+        return pose, py_off, step_d, hit
 
     elif state == "BELLY_PAT":
         # Starts & ends in arched back-bend: leans back even further, slapping his exposed bony ribs & open cavity!

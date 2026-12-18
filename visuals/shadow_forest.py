@@ -2632,10 +2632,10 @@ def main():
                     new_cakes.append(ck)
             layer_cakes = new_cakes
 
-            # --- Ham-Bear Autonomous Boss FSM AI (Dark Souls Medium-Knight Scale + Burst-Dash + Charge Tracking!) ---
+            # --- Ham-Bear Autonomous Boss FSM AI (Dark Souls Medium-Knight Scale + Dash/Bite + Charge Tracking!) ---
             HB_DURS = {
-                "HAM_DASH": 0.46, "BELLY_PAT": 2.1, "CRAB_KICK": 2.45, "TURKEY_HOOK": 1.85,
-                "TURKEY_HOOK_2": 1.15, "TURKEY_HOOK_3": 1.95, "TURKEY_JAB": 2.15, "FLINCH": 0.55,
+                "HAM_DASH": 0.56, "HAM_BITE": 1.15, "BELLY_PAT": 2.1, "CRAB_KICK": 2.45,
+                "TURKEY_HOOK": 1.85, "TURKEY_HOOK_2": 1.15, "TURKEY_HOOK_3": 1.95, "TURKEY_JAB": 2.15, "FLINCH": 0.55,
             }
             _hb_sc = HAM_BEAR_RIG.root_scale
             for hb in ham_bears:
@@ -2677,8 +2677,8 @@ def main():
                     # Pick next boss action matched to 1.34x Dark Souls Knight reach (burst-dash to close gaps!)
                     if hb["atk_cd"] <= 0.0:
                         r_pick = float(rng.random())
-                        if dist_h > 3.55:
-                            nxt = "HAM_DASH"  # Feral burst-dash straight into attack range!
+                        if dist_h > 3.45:
+                            nxt = "HAM_DASH"  # Feral burst-dash (chains to HAM_BITE if close, else stops as dash!)
                         elif dist_h < 2.25:
                             nxt = "CRAB_KICK" if r_pick < 0.45 else "TURKEY_HOOK"
                         elif dist_h < 2.95:
@@ -2689,14 +2689,16 @@ def main():
                         hb["timer"] = 0.0
                         hb["dur"] = HB_DURS[nxt]
                         hb["start_x"], hb["start_z"] = hb["x"], hb["z"]
-                        hb["yaw"] = des_yaw_h
+                        if nxt != "HAM_DASH":
+                            hb["yaw"] = des_yaw_h
                         hb["hit_done"] = False
                         hb["strafe_dir"] = -hb["strafe_dir"] if rng.random() < 0.5 else hb["strafe_dir"]
                 else:
                     hb["u"] = float(np.clip(hb["timer"] / max(0.01, hb["dur"]), 0.0, 1.0))
                     # Dark Souls Windup / Charge Rotational Tracking: re-aims smoothly through charge, then LOCKS aim right before release!
                     _trk_lim = {
-                        "HAM_DASH": 0.85,
+                        "HAM_DASH": 0.76,       # Steers smoothly into the dash with zero snap-glitch!
+                        "HAM_BITE": 0.28,       # Tracks during cobra-coil, locks right before viper chomp!
                         "TURKEY_JAB": 0.40,     # Tracks through the entire Smash charge tremor, locks 2 frames before rocket lunge!
                         "TURKEY_HOOK": 0.36,    # Tracks through coil, locks right before whip!
                         "TURKEY_HOOK_3": 0.38,  # Tracks through overhead hoist, locks before vertical smash!
@@ -2704,7 +2706,7 @@ def main():
                     }.get(hb["state"], 0.0)
                     if hb["u"] < _trk_lim:
                         dy_h = (des_yaw_h - hb["yaw"] + np.pi) % (2.0 * np.pi) - np.pi
-                        _trk_spd = 5.5 if hb["state"] == "HAM_DASH" else 3.8
+                        _trk_spd = 7.0 if hb["state"] == "HAM_DASH" else 3.8
                         hb["yaw"] += float(np.clip(dy_h, -_trk_spd * hb_dt, _trk_spd * hb_dt))
 
                 b_pose_f, b_py_f, b_step_f, b_hit_f = eval_ham_bear_pose(hb["state"], hb["u"], hb["wph"], t)
@@ -2724,8 +2726,8 @@ def main():
                 elif _hb_st in ("FLINCH", "BELLY_PAT"):
                     hb["phase"], hb["threat_range"], hb["time_to_hit"], hb["is_heavy"] = "RECOVER", 0.0, 9.9, False
                 else:
-                    _hb_active_start = 0.24 if _hb_st == "TURKEY_HOOK_2" else (0.35 if _hb_st == "CRAB_KICK" else 0.40)
-                    _hb_active_end = 0.40 if _hb_st == "TURKEY_HOOK_2" else (0.47 if _hb_st == "CRAB_KICK" else 0.56)
+                    _hb_active_start = 0.24 if _hb_st == "TURKEY_HOOK_2" else (0.31 if _hb_st == "HAM_BITE" else (0.35 if _hb_st == "CRAB_KICK" else 0.40))
+                    _hb_active_end = 0.40 if _hb_st == "TURKEY_HOOK_2" else (0.45 if _hb_st == "HAM_BITE" else (0.47 if _hb_st == "CRAB_KICK" else 0.56))
                     hb["threat_range"] = (3.35 if _hb_st == "TURKEY_JAB" else (2.15 if _hb_st == "CRAB_KICK" else 2.65)) * _hb_sc
                     hb["is_heavy"] = (_hb_st != "TURKEY_HOOK_2")
                     if _hb_u < _hb_active_start:
@@ -2738,8 +2740,16 @@ def main():
                         hb["phase"] = "RECOVER"
                         hb["time_to_hit"] = 9.9
 
+                # Conditional Dash -> Bite handoff at u >= 0.78: if close enough, go straight into HAM_BITE; else finish braking dash!
+                if hb["state"] == "HAM_DASH" and hb["u"] >= 0.78 and hb["hitstop"] <= 0.0:
+                    if dist_h < 2.85:
+                        hb["state"] = "HAM_BITE"
+                        hb["timer"] = 0.0
+                        hb["dur"] = HB_DURS["HAM_BITE"]
+                        hb["start_x"], hb["start_z"] = hb["x"], hb["z"]
+                        hb["hit_done"] = False
                 # Cancelable 3-hit Turkey Combo handoffs at u >= 0.56 (zero pop!)
-                if hb["state"] == "TURKEY_HOOK" and hb["u"] >= 0.56 and hb["hitstop"] <= 0.0:
+                elif hb["state"] == "TURKEY_HOOK" and hb["u"] >= 0.56 and hb["hitstop"] <= 0.0:
                     if dist_h < 3.25 and rng.random() < 0.74:
                         hb["state"] = "TURKEY_HOOK_2"
                         hb["timer"] = 0.0
@@ -2754,19 +2764,12 @@ def main():
                         hb["start_x"], hb["start_z"] = hb["x"], hb["z"]
                         hb["hit_done"] = False
 
-                # Finish HAM_DASH -> immediately launch straight into a follow-up attack!
+                # Finish HAM_DASH (didn't bite because target was too far) -> stops cleanly as a gap-closing dash!
                 if hb["state"] == "HAM_DASH" and hb["timer"] >= hb["dur"] and hb["hitstop"] <= 0.0:
-                    r_f = float(rng.random())
-                    if dist_h < 2.35:
-                        nxt_d = "TURKEY_HOOK" if r_f < 0.60 else "CRAB_KICK"
-                    else:
-                        nxt_d = "TURKEY_JAB" if r_f < 0.68 else "TURKEY_HOOK"
-                    hb["state"] = nxt_d
+                    hb["state"] = "HAM_WALK"
                     hb["timer"] = 0.0
-                    hb["dur"] = HB_DURS[nxt_d]
                     hb["start_x"], hb["start_z"] = hb["x"], hb["z"]
-                    hb["yaw"] = des_yaw_h
-                    hb["hit_done"] = False
+                    hb["atk_cd"] = 0.15  # Ready to follow up immediately after stopping!
                 # Finish attack / flinch -> return to HAM_WALK with shorter, relentless cooldown
                 elif hb["state"] != "HAM_WALK" and hb["timer"] >= hb["dur"] and hb["hitstop"] <= 0.0:
                     was_flinch = (hb["state"] == "FLINCH")
@@ -5499,10 +5502,12 @@ def main():
                             hb["yaw"] = float(np.arctan2(ai_px - hb["x"], ai_pz - hb["z"]))
                             hb["poise"] = hb["max_poise"]
 
-                # 2. Ham-Bear's active 3D limb/turkey capsule (scaled by root_scale) vs Mr. Teehee pelvis->head capsule (r=0.28m)
+                # 2. Ham-Bear's active 3D limb/turkey/skull capsule (scaled by root_scale) vs Mr. Teehee pelvis->head capsule (r=0.28m)
                 _hb_bone = hb["hit_bone"]
                 if show_player and _hb_bone is not None and not hb["hit_done"] and hb["hitstop"] <= 0.0:
-                    if _hb_bone == "foot_l":
+                    if _hb_bone == "head":
+                        _la, _lb, _lr = socket_world_pos(hb_j, "torso"), socket_world_pos(hb_j, "head"), 0.30 * HAM_BEAR_RIG.root_scale  # Bloody jaw/skull bite!
+                    elif _hb_bone == "foot_l":
                         _la, _lb, _lr = socket_world_pos(hb_j, "knee_l"), socket_world_pos(hb_j, "foot_l"), 0.22 * HAM_BEAR_RIG.root_scale
                     elif _hb_bone == "hand_l":
                         _la, _lb, _lr = socket_world_pos(hb_j, "elbow_l"), socket_world_pos(hb_j, "hand_l"), 0.28 * HAM_BEAR_RIG.root_scale  # Giant raw turkey maul!
