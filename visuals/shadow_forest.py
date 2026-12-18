@@ -5166,7 +5166,7 @@ def main():
                             "vel": np.array([float(rng.uniform(-2.0, 2.0)), float(rng.uniform(0.6, 1.6)), float(rng.uniform(-2.0, 2.0))], dtype=np.float32),
                             "age": 0.0, "life": 0.55,
                         })
-            elif b_state == "CRAB_KICK" and ((0.23 < b_u < 0.30) or (0.62 < b_u < 0.72)):
+            elif b_state == "CRAB_KICK" and ((0.23 < b_u < 0.30) or (0.55 < b_u < 0.64)):
                 if 0.23 < b_u < 0.30:
                     cam_shake = max(cam_shake, 0.16)
                 _dk = "hand_r" if b_u < 0.45 else "foot_r"
