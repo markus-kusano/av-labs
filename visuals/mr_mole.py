@@ -579,27 +579,67 @@ def eval_mr_mole_pose(state: str, u: float, wph: float, t: float) -> tuple:
         return pose, py_off, step_d, hit_bone
 
     if state == "HAM_BITE_LASH":
-        # Phase 2: Mr. Mole heaves his whole body forward as shoulder Ham-Bear TOPS erupt, then snaps back on recoil!
+        # Phase 2: 4 erratic Ham-Bear TOPS explode off Mr. Mole at staggered times (0.16, 0.30, 0.44, 0.58)!
+        # Each eruption violently jerks & recoils Mr. Mole's torso, then yanks him forward as the tendril snaps back!
         pose.foot_lunge = True
-        step_d = heval(u, [(0.00, 0.0, 0.0), (0.28, -0.32, 0.0), (0.42, 0.72, 3.8), (0.72, 0.58, 0.0), (0.86, 0.35, 0.0), (1.00, 0.38, 0.0)])
-        py_off = heval(u, [(0.00, 0.56, 0.0), (0.28, 0.44, 0.0), (0.42, 0.40, 0.0), (0.82, 0.62, 0.0), (1.00, 0.56, 0.0)])
-        pose.torso_lean = heval(u, [(0.00, 0.04, 0.0), (0.28, -0.30, 0.0), (0.42, 0.52, 5.0), (0.70, 0.42, 0.0), (0.84, -0.14, 0.0), (1.00, 0.04, 0.0)])
-        pose.leg_l_ang, pose.leg_r_ang = (-0.44, 0.46) if 0.32 <= u <= 0.76 else (-0.16, 0.16)
-        pose.knee_l_ang, pose.knee_r_ang = (0.52, 0.44) if 0.32 <= u <= 0.76 else (0.24, 0.24)
-        pose.arm_r = ArmPose(mode="fk", swing=0.20, yaw=0.72, roll=0.45, elbow=0.42)
-        pose.arm_l = ArmPose(mode="fk", swing=0.20, yaw=-0.72, roll=-0.45, elbow=0.42)
-        if 0.36 <= u <= 0.68:
+        _jolt_ts = ((0.16, 1.0), (0.30, -1.0), (0.44, 1.0), (0.58, -1.0))
+        j_twist, j_roll, j_lean, j_py, j_step = 0.0, 0.0, 0.0, 0.0, 0.0
+        for jt, js in _jolt_ts:
+            dt_j = u - jt
+            if 0.0 <= dt_j <= 0.24:
+                # Sharp recoil back on launch (0.00->0.07) -> elastic yank forward on extension/snapback (0.08->0.22)!
+                burst_recoil = float(np.exp(-((dt_j - 0.03) / 0.032) ** 2))
+                yank_pull = float(np.exp(-((dt_j - 0.13) / 0.055) ** 2))
+                j_twist += js * (-0.52 * burst_recoil + 0.46 * yank_pull)
+                j_roll += js * (-0.28 * burst_recoil + 0.24 * yank_pull)
+                j_lean += (-0.36 * burst_recoil + 0.44 * yank_pull)
+                j_py += (-0.11 * burst_recoil + 0.08 * yank_pull)
+                j_step += (-0.18 * burst_recoil + 0.32 * yank_pull)
+        step_d = heval(u, [(0.00, 0.0, 0.0), (0.68, 0.72, 0.0), (1.00, 0.50, 0.0)]) + j_step
+        py_off = 0.52 + j_py
+        pose.torso_lean = 0.12 + j_lean
+        pose.torso_twist = j_twist
+        pose.rag_roll = j_roll
+        pose.head_yaw = -j_twist * 0.55
+        pose.leg_l_ang = -0.34 + j_roll * 0.8
+        pose.leg_r_ang = 0.36 - j_roll * 0.8
+        pose.knee_l_ang = 0.44 + max(0.0, -j_py * 2.5)
+        pose.knee_r_ang = 0.42 + max(0.0, -j_py * 2.5)
+        pose.arm_r = ArmPose(mode="fk", swing=0.22 - j_lean * 0.45, yaw=0.78 + abs(j_roll) * 0.4, roll=0.48, elbow=0.42)
+        pose.arm_l = ArmPose(mode="fk", swing=0.22 - j_lean * 0.45, yaw=-0.78 - abs(j_roll) * 0.4, roll=-0.48, elbow=0.42)
+        if 0.18 <= u <= 0.80:
             hit_bone = "ham_lash"
         return pose, py_off, step_d, hit_bone
 
     if state == "HAM_KICK_VOLLEY":
-        # Phase 2: Mr. Mole strikes a smug muscular flex (arms OUTWARD!) while hip Ham-Bear BOTTOMS rocket forward doing stretch kicks!
+        # Phase 2: 4 erratic Ham-Bear BOTTOMS explode off his hips/flanks at staggered times (0.16, 0.30, 0.44, 0.58)
+        # delivering stretch kicks while jolting & yanking Mr. Mole's flexing body with every eruption!
         pose.foot_lunge = True
-        step_d = heval(u, [(0.00, 0.0, 0.0), (0.36, 0.25, 0.0), (0.72, 0.65, 0.0), (1.00, 0.45, 0.0)])
-        pose.torso_lean = heval(u, [(0.00, 0.04, 0.0), (0.38, -0.24, 0.0), (0.72, -0.20, 0.0), (1.00, 0.04, 0.0)])
-        pose.arm_r = ArmPose(mode="fk", swing=-0.78, yaw=1.22, roll=0.38, elbow=1.68)
-        pose.arm_l = ArmPose(mode="fk", swing=-0.78, yaw=-1.22, roll=-0.38, elbow=1.68)
-        if 0.38 <= u <= 0.72:
+        _jolt_ts = ((0.16, -1.0), (0.30, 1.0), (0.44, -1.0), (0.58, 1.0))
+        j_twist, j_roll, j_lean, j_py, j_step = 0.0, 0.0, 0.0, 0.0, 0.0
+        for jt, js in _jolt_ts:
+            dt_j = u - jt
+            if 0.0 <= dt_j <= 0.24:
+                burst_recoil = float(np.exp(-((dt_j - 0.03) / 0.032) ** 2))
+                yank_pull = float(np.exp(-((dt_j - 0.13) / 0.055) ** 2))
+                j_twist += js * (-0.48 * burst_recoil + 0.42 * yank_pull)
+                j_roll += js * (-0.30 * burst_recoil + 0.26 * yank_pull)
+                j_lean += (-0.32 * burst_recoil + 0.42 * yank_pull)
+                j_py += (-0.12 * burst_recoil + 0.10 * yank_pull)
+                j_step += (-0.16 * burst_recoil + 0.34 * yank_pull)
+        step_d = heval(u, [(0.00, 0.0, 0.0), (0.72, 0.78, 0.0), (1.00, 0.55, 0.0)]) + j_step
+        py_off = 0.54 + j_py
+        pose.torso_lean = -0.14 + j_lean
+        pose.torso_twist = j_twist
+        pose.rag_roll = j_roll
+        pose.head_yaw = -j_twist * 0.55
+        pose.leg_l_ang = -0.28 + j_roll * 0.85
+        pose.leg_r_ang = 0.28 - j_roll * 0.85
+        pose.knee_l_ang = 0.36 + max(0.0, -j_py * 2.5)
+        pose.knee_r_ang = 0.36 + max(0.0, -j_py * 2.5)
+        pose.arm_r = ArmPose(mode="fk", swing=-0.76 - j_lean * 0.35, yaw=1.22, roll=0.38, elbow=1.68)
+        pose.arm_l = ArmPose(mode="fk", swing=-0.76 - j_lean * 0.35, yaw=-1.22, roll=-0.38, elbow=1.68)
+        if 0.18 <= u <= 0.82:
             hit_bone = "ham_lash"
         return pose, py_off, step_d, hit_bone
 
@@ -623,12 +663,11 @@ def _ensure_mole_springs(actor: dict, p_root: np.ndarray, u_torso: np.ndarray) -
     sp = actor.get("_mole_springs")
     if sp is None:
         sp = {
-            "sash": SpringChain(4, 0.24, gravity=-6.5, drag=0.86),
-            "hb_top_r": SpringChain(3, 0.22, gravity=-7.5, drag=0.85),
-            "hb_top_l": SpringChain(3, 0.22, gravity=-7.5, drag=0.85),
-            "hb_bot_r": SpringChain(3, 0.22, gravity=-8.0, drag=0.85),
-            "hb_bot_l": SpringChain(3, 0.22, gravity=-8.0, drag=0.85),
+            f"hb_top_{i}": SpringChain(3, 0.19 + 0.03 * (i % 2), gravity=-7.2 - 0.5 * i, drag=0.84)
+            for i in range(4)
         }
+        for i in range(4):
+            sp[f"hb_bot_{i}"] = SpringChain(3, 0.20 + 0.03 * (i % 2), gravity=-7.8 - 0.4 * i, drag=0.84)
         actor["_mole_springs"] = sp
     return sp
 
@@ -667,15 +706,34 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
     draw_fn(meshes["pelvis"], p_root, emissive=emissive)
     draw_fn(meshes["torso_upper"], u_torso, emissive=emissive)
 
-    # Organic cluster of pulsing pastel-pink & red pustules across chest, shoulders, back, and hips!
+    # Dense organic cluster of ~34 pulsing pastel-pink & crimson-red pustules scattered erratically across his ENTIRE body!
+    _sh_r = joints.get("shoulder_r", u_torso)
+    _sh_l = joints.get("shoulder_l", u_torso)
+    _th_r = joints.get("thigh_r", p_root)
+    _th_l = joints.get("thigh_l", p_root)
     _pustule_spots = (
-        (u_torso, (0.22, 0.90, 0.20), 1.15, 0), (u_torso, (-0.24, 0.88, 0.18), 1.25, 1),
-        (u_torso, (0.04, 0.82, 0.27), 0.95, 1), (u_torso, (-0.12, 0.70, 0.25), 1.10, 0),
-        (u_torso, (0.16, 0.66, 0.24), 0.90, 1), (u_torso, (0.34, 0.94, 0.04), 1.30, 0),
-        (u_torso, (-0.34, 0.94, 0.02), 1.28, 1), (u_torso, (0.18, 0.88, -0.22), 1.15, 0),
-        (u_torso, (-0.16, 0.80, -0.23), 1.20, 1), (u_torso, (0.02, 0.68, -0.22), 1.00, 0),
-        (p_root,  (0.24, 0.34, 0.16), 1.15, 1), (p_root,  (-0.24, 0.32, 0.14), 1.10, 0),
-        (p_root,  (0.25, 0.36, -0.15), 1.22, 0), (p_root,  (-0.25, 0.36, -0.15), 1.25, 1),
+        # Front chest & belly
+        (u_torso, (0.24, 0.92, 0.20), 1.25, 0), (u_torso, (-0.25, 0.90, 0.18), 1.32, 1),
+        (u_torso, (0.04, 0.86, 0.28), 1.05, 1), (u_torso, (-0.11, 0.78, 0.27), 1.18, 0),
+        (u_torso, (0.17, 0.72, 0.25), 0.95, 1), (u_torso, (-0.02, 0.62, 0.26), 1.28, 0),
+        (u_torso, (0.21, 0.56, 0.22), 1.02, 0), (u_torso, (-0.20, 0.54, 0.21), 1.15, 1),
+        (u_torso, (0.09, 0.98, 0.22), 0.88, 0), (u_torso, (-0.14, 0.98, 0.20), 0.92, 1),
+        # Flanks & shoulders
+        (u_torso, (0.36, 0.94, 0.04), 1.35, 0), (u_torso, (-0.36, 0.92, 0.02), 1.30, 1),
+        (u_torso, (0.32, 0.76, -0.06), 1.12, 1), (u_torso, (-0.33, 0.72, -0.04), 1.18, 0),
+        (u_torso, (0.28, 0.60, 0.10), 0.96, 1), (u_torso, (-0.27, 0.64, 0.12), 1.05, 0),
+        # Back
+        (u_torso, (0.20, 0.90, -0.22), 1.28, 0), (u_torso, (-0.18, 0.84, -0.24), 1.24, 1),
+        (u_torso, (0.02, 0.72, -0.24), 1.16, 0), (u_torso, (0.16, 0.62, -0.22), 1.08, 1),
+        (u_torso, (-0.14, 0.58, -0.21), 1.20, 0), (u_torso, (0.00, 0.96, -0.20), 0.94, 1),
+        # Pelvis & hips
+        (p_root,  (0.24, 0.34, 0.16), 1.22, 1), (p_root,  (-0.24, 0.32, 0.15), 1.18, 0),
+        (p_root,  (0.10, 0.24, 0.22), 1.05, 0), (p_root,  (-0.12, 0.18, 0.21), 1.12, 1),
+        (p_root,  (0.26, 0.36, -0.15), 1.28, 0), (p_root,  (-0.26, 0.34, -0.15), 1.30, 1),
+        (p_root,  (0.04, 0.22, -0.22), 1.15, 1), (p_root,  (-0.10, 0.38, -0.21), 0.98, 0),
+        # Arms & thighs
+        (_sh_r,   (0.08, -0.14, 0.08), 0.95, 1), (_sh_l,   (-0.08, -0.18, 0.07), 1.02, 0),
+        (_th_r,   (0.09, -0.16, 0.09), 0.98, 0), (_th_l,   (-0.09, -0.20, 0.08), 1.04, 1),
     )
     for pi, (j_m, (px_p, py_p, pz_p), p_sc, p_kind) in enumerate(_pustule_spots):
         throb = p_sc * (1.0 + 0.14 * float(np.sin(t * 7.5 + pi * 1.3)))
@@ -775,65 +833,90 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
         _draw_pink_ring(draw_fn, meshes, gnd_ctr + up_w * 1.10, 0.45 + fxp * 2.95, emissive=1.70, alpha=0.90 * (1.0 - fxp))
         _draw_pink_ring(draw_fn, meshes, gnd_ctr + up_w * 1.10, 0.25 + fxp * 2.15, emissive=1.55, alpha=0.72 * (1.0 - fxp), rot_x=float(np.pi * 0.5))
 
-    # 6. PHASE 2 SURREAL HAM-BEAR ARMOR: REAL Ham-Bear TOPS & BOTTOMS erupting from pustules in blood + pastel green & yellow puffs!
+    # 6. PHASE 2 SURREAL HAM-BEAR ARMOR: 8 ERRATICALLY-SCATTERED REAL HAM-BEAR TOPS & BOTTOMS ATTACKING INDEPENDENTLY!
     if phase2:
-        # Track pustule eruption timer so blood/green/yellow puffs burst out right when Phase 2 activates!
+        # 4 erratic Ham-Bear TOP anchors (joint, local_pos, scale, tilt_z, stagger_u0, side_bias, vert_bias)
+        _hb_tops = (
+            (u_torso, (0.35, 0.94, 0.06),   0.92, -0.58, 0.16,  0.55,  0.18),   # Right shoulder front
+            (u_torso, (-0.26, 0.84, 0.18),  0.84,  0.48, 0.30, -0.45, -0.06),   # Left pec/chest
+            (u_torso, (0.22, 0.90, -0.22),  1.00, -0.35, 0.44,  0.30,  0.34),   # Upper right back
+            (u_torso, (-0.33, 0.68, -0.10), 0.80,  0.72, 0.58, -0.68, -0.18),   # Lower left ribcage
+        )
+        # 4 erratic Ham-Bear BOTTOM anchors (joint, local_pos, scale, tilt_z, stagger_u0, side_bias, vert_bias)
+        _hb_bots = (
+            (p_root,  (-0.26, 0.36, 0.14),  0.90,  0.52, 0.16, -0.60,  0.12),   # Left hip front
+            (p_root,  (0.28, 0.30, -0.06),  0.96, -0.62, 0.30,  0.65,  0.22),   # Right flank/hip
+            (p_root,  (-0.22, 0.28, -0.20), 0.82,  0.40, 0.44, -0.32,  0.36),   # Lower back left
+            (p_root,  (0.16, 0.20, 0.20),   0.86, -0.35, 0.58,  0.35, -0.04),   # Lower belly/pelvis right
+        )
+
+        # Track pustule eruption timer so blood/green/yellow puffs burst out across all 8 pustules when Phase 2 activates!
         if actor is not None:
             p2_t = float(actor.get("_p2_burst_t", 0.0)) + (1.0 / 30.0)
             actor["_p2_burst_t"] = p2_t
             if p2_t < 0.85:
-                for sx_b in (-0.34, 0.34):
-                    _draw_pustule_burst(draw_fn, meshes, (u_torso @ np.array([sx_b, 0.94, 0.0, 1.0], dtype=np.float32))[:3], p2_t / 0.85, t)
-                    _draw_pustule_burst(draw_fn, meshes, (p_root @ np.array([sx_b * 0.8, 0.36, 0.0, 1.0], dtype=np.float32))[:3], p2_t / 0.85, t)
+                for jm_b, loc_b, _, _, _, _, _ in (_hb_tops + _hb_bots):
+                    _draw_pustule_burst(draw_fn, meshes, (jm_b @ np.array([loc_b[0], loc_b[1], loc_b[2], 1.0], dtype=np.float32))[:3], p2_t / 0.85, t)
 
-        # Shoulder REAL Ham-Bear TOPS (bobbing/dragging with SpringChain, or rocketing out of pustules during HAM_BITE_LASH!)
-        for side_s, key_k, sx in (("r", "hb_top_r", 0.34), ("l", "hb_top_l", -0.34)):
-            anch = (u_torso @ np.array([sx, 0.96, -0.14, 1.0], dtype=np.float32))[:3]
-            if st == "HAM_BITE_LASH" and 0.26 <= u_st <= 0.84:
-                if u_st <= 0.54:
-                    _draw_pustule_burst(draw_fn, meshes, anch, (u_st - 0.26) / 0.28, t)
-                ext = heval(u_st, [(0.26, 0.0, 0.0), (0.42, 3.15, 11.0), (0.64, 3.25, 0.0), (0.84, 0.0, 0.0)])
-                wob = float(np.sin(t * 32.0 + sx * 4.0)) * 0.16 * min(1.0, ext / 2.0)
-                tip = anch + fwd_w * ext + right_w * (sx * 0.55 + wob) + up_w * (0.25 * float(np.sin(min(1.0, ext / 3.2) * np.pi)) - 0.22)
-                if ext > 0.15:
-                    draw_fn(meshes["hb_tendril"], make_limb_mat(anch, tip, 1.0), emissive=emissive + 0.22)
+        # Render 4 erratic REAL Ham-Bear TOPS (staggered independent attacks in HAM_BITE_LASH + occasional independent pop-outs!)
+        for idx, (jm_t, loc_t, sc_t, tz_t, u0_t, sb_t, vb_t) in enumerate(_hb_tops):
+            key_k = f"hb_top_{idx}"
+            anch = (jm_t @ np.array([loc_t[0], loc_t[1], loc_t[2], 1.0], dtype=np.float32))[:3]
+            # Independent launch window: either its own staggered beat in HAM_BITE_LASH, or periodic rogue pop-out!
+            u_dur = 0.34
+            is_attacking = (st == "HAM_BITE_LASH" and u0_t <= u_st <= u0_t + u_dur)
+            if is_attacking:
+                lu = (u_st - u0_t) / u_dur
+                if lu <= 0.55:
+                    _draw_pustule_burst(draw_fn, meshes, anch, lu / 0.55, t)
+                ext = heval(lu, [(0.00, 0.0, 0.0), (0.30, 3.25, 16.0), (0.62, 3.40, 0.0), (1.00, 0.0, 0.0)])
+                wob = float(np.sin(t * 34.0 + idx * 2.3)) * 0.18 * min(1.0, ext / 1.8)
+                tip = anch + fwd_w * ext + right_w * (sb_t + wob) + up_w * (vb_t + 0.26 * float(np.sin(min(1.0, ext / 3.2) * np.pi)))
+                if ext > 0.14:
+                    draw_fn(meshes["hb_tendril"], make_limb_mat(anch, tip, 1.0), emissive=emissive + 0.24)
                 tm = np.eye(4, dtype=np.float32)
                 tm[:3, :3] = p_root[:3, :3]
                 tm[:3, 3] = tip
-                _draw_ham_bear_top(draw_fn, meshes, tm @ mat4_scale(1.18, 1.18, 1.18), emissive + 0.24, t, chomp=1.0 if 0.36 <= u_st <= 0.68 else 0.2)
-                if 0.40 <= u_st <= 0.64:
-                    _draw_pink_ring(draw_fn, meshes, tip + fwd_w * 0.25, 0.32 + 0.18 * abs(float(np.sin(t * 24.0))), emissive=1.55, alpha=0.70, rot_x=float(np.pi * 0.5))
+                _draw_ham_bear_top(draw_fn, meshes, tm @ mat4_scale(sc_t * 1.24, sc_t * 1.24, sc_t * 1.24), emissive + 0.26, t, chomp=1.0 if 0.20 <= lu <= 0.72 else 0.2)
+                if 0.26 <= lu <= 0.65:
+                    _draw_pink_ring(draw_fn, meshes, tip + fwd_w * 0.22, 0.28 + 0.20 * abs(float(np.sin(t * 26.0 + idx))), emissive=1.55, alpha=0.72, rot_x=float(np.pi * 0.5))
             elif key_k in springs:
-                pts = springs[key_k].step(anch, dt=1.0 / 30.0, wind_vec=-fwd_w * 2.5 + right_w * (sx * 2.2))
+                wind_v = -fwd_w * (2.2 + 0.4 * idx) + right_w * (sb_t * 3.2) + up_w * (float(np.sin(t * 5.0 + idx * 1.9)) * 1.4)
+                pts = springs[key_k].step(anch, dt=1.0 / 30.0, wind_vec=wind_v)
                 draw_fn(meshes["hb_tendril"], make_limb_mat(pts[0], pts[-1], 1.0), emissive=emissive + 0.12)
                 tm = np.eye(4, dtype=np.float32)
                 tm[:3, :3] = p_root[:3, :3]
                 tm[:3, 3] = pts[-1]
-                _draw_ham_bear_top(draw_fn, meshes, tm @ mat4_rot_z(-sx * 0.55), emissive + 0.10, t)
+                _draw_ham_bear_top(draw_fn, meshes, tm @ mat4_rot_z(tz_t) @ mat4_scale(sc_t, sc_t, sc_t), emissive + 0.10, t)
 
-        # Hip REAL Ham-Bear BOTTOMS (bobbing/dragging with SpringChain, or firing Mario 64 stretch kicks out of pustules during HAM_KICK_VOLLEY!)
-        for side_s, key_k, sx in (("r", "hb_bot_r", 0.28), ("l", "hb_bot_l", -0.28)):
-            anch = (p_root @ np.array([sx, 0.36, -0.14, 1.0], dtype=np.float32))[:3]
-            if st == "HAM_KICK_VOLLEY" and 0.28 <= u_st <= 0.86:
-                if u_st <= 0.56:
-                    _draw_pustule_burst(draw_fn, meshes, anch, (u_st - 0.28) / 0.28, t)
-                ext = heval(u_st, [(0.28, 0.0, 0.0), (0.44, 3.25, 11.0), (0.68, 3.35, 0.0), (0.86, 0.0, 0.0)])
-                tip = anch + fwd_w * ext + right_w * (sx * 0.85) + up_w * (0.32 * float(np.sin(min(1.0, ext / 3.2) * np.pi)))
-                if ext > 0.15:
-                    draw_fn(meshes["hb_tendril"], make_limb_mat(anch, tip, 1.0), emissive=emissive + 0.22)
+        # Render 4 erratic REAL Ham-Bear BOTTOMS (staggered independent stretch-kicks in HAM_KICK_VOLLEY!)
+        for idx, (jm_b, loc_b, sc_b, tz_b, u0_b, sb_b, vb_b) in enumerate(_hb_bots):
+            key_k = f"hb_bot_{idx}"
+            anch = (jm_b @ np.array([loc_b[0], loc_b[1], loc_b[2], 1.0], dtype=np.float32))[:3]
+            u_dur = 0.34
+            is_attacking = (st == "HAM_KICK_VOLLEY" and u0_b <= u_st <= u0_b + u_dur)
+            if is_attacking:
+                lu = (u_st - u0_b) / u_dur
+                if lu <= 0.55:
+                    _draw_pustule_burst(draw_fn, meshes, anch, lu / 0.55, t)
+                ext = heval(lu, [(0.00, 0.0, 0.0), (0.30, 3.35, 16.0), (0.64, 3.50, 0.0), (1.00, 0.0, 0.0)])
+                tip = anch + fwd_w * ext + right_w * sb_b + up_w * (vb_b + 0.30 * float(np.sin(min(1.0, ext / 3.3) * np.pi)))
+                if ext > 0.14:
+                    draw_fn(meshes["hb_tendril"], make_limb_mat(anch, tip, 1.0), emissive=emissive + 0.24)
                 bm = np.eye(4, dtype=np.float32)
                 bm[:3, :3] = p_root[:3, :3]
                 bm[:3, 3] = tip
-                _draw_ham_bear_bottom(draw_fn, meshes, bm @ mat4_scale(1.20, 1.20, 1.20), emissive + 0.24, t, kick=1.0 if 0.38 <= u_st <= 0.72 else 0.2)
-                if 0.42 <= u_st <= 0.68:
-                    _draw_cloud_burst(draw_fn, meshes, np.array([float(tip[0]), 0.15, float(tip[2])], dtype=np.float32), (u_st - 0.42) / 0.26, 4, 1.35, t)
+                _draw_ham_bear_bottom(draw_fn, meshes, bm @ mat4_scale(sc_b * 1.24, sc_b * 1.24, sc_b * 1.24), emissive + 0.26, t, kick=1.0 if 0.20 <= lu <= 0.72 else 0.2)
+                if 0.28 <= lu <= 0.66:
+                    _draw_cloud_burst(draw_fn, meshes, np.array([float(tip[0]), _gnd_y + 0.12, float(tip[2])], dtype=np.float32), (lu - 0.28) / 0.38, 4, 1.35, t)
             elif key_k in springs:
-                pts = springs[key_k].step(anch, dt=1.0 / 30.0, wind_vec=-fwd_w * 2.2 + right_w * (sx * 2.8))
+                wind_v = -fwd_w * (2.0 + 0.4 * idx) + right_w * (sb_b * 3.4) + up_w * (float(np.cos(t * 4.8 + idx * 2.1)) * 1.2)
+                pts = springs[key_k].step(anch, dt=1.0 / 30.0, wind_vec=wind_v)
                 draw_fn(meshes["hb_tendril"], make_limb_mat(pts[0], pts[-1], 1.0), emissive=emissive + 0.12)
                 bm = np.eye(4, dtype=np.float32)
                 bm[:3, :3] = p_root[:3, :3]
                 bm[:3, 3] = pts[-1]
-                _draw_ham_bear_bottom(draw_fn, meshes, bm @ mat4_rot_z(-sx * 0.45), emissive + 0.10, t)
+                _draw_ham_bear_bottom(draw_fn, meshes, bm @ mat4_rot_z(tz_b) @ mat4_scale(sc_b, sc_b, sc_b), emissive + 0.10, t)
 
 
 # ---------------------------------------------------------------------------
