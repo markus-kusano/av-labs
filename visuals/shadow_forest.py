@@ -52,6 +52,16 @@ from mr_minion import (
     draw_mr_minion,
     eval_mr_minion_pose,
 )
+from candle_wraith import (
+    CANDLE_SACK_SPEC,
+    CANDLE_WHIP_SPEC,
+    CANDLE_WRAITH_RIG,
+    build_candle_wraith_meshes,
+    draw_candle_sack,
+    draw_candle_whip,
+    eval_candle_sack_pose,
+    eval_candle_whip_pose,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = REPO_ROOT / "out"
@@ -63,8 +73,12 @@ DEMO_BEAR = False
 DEMO_BEAR_MOVE = None
 DEMO_MINION = False
 DEMO_MINION_MOVE = None
+DEMO_WHIP = False
+DEMO_SACK = False
 DEMO_FIGHT = False
 DEMO_FIGHT_MINION = False
+DEMO_FIGHT_WHIP = False
+DEMO_FIGHT_SACK = False
 USE_NVENC = "--no-nvenc" not in sys.argv
 for _ai, _arg in enumerate(sys.argv[1:], 1):
     if _arg.startswith("--demo="):
@@ -81,12 +95,22 @@ for _ai, _arg in enumerate(sys.argv[1:], 1):
     elif _arg.startswith("--demo-minion="):
         DEMO_MINION = True
         DEMO_MINION_MOVE = _arg.split("=", 1)[1].strip().upper()
+    elif _arg == "--demo-whip":
+        DEMO_WHIP = True
+    elif _arg == "--demo-sack":
+        DEMO_SACK = True
     elif _arg == "--demo-fight":
         DEMO_FIGHT = True
     elif _arg == "--demo-fight-minion":
         DEMO_FIGHT = True
         DEMO_FIGHT_MINION = True
-MOVESET_DEMO = ("--demo" in sys.argv) or (DEMO_MOVE is not None) or DEMO_BEAR or DEMO_MINION
+    elif _arg == "--demo-fight-whip":
+        DEMO_FIGHT = True
+        DEMO_FIGHT_WHIP = True
+    elif _arg == "--demo-fight-sack":
+        DEMO_FIGHT = True
+        DEMO_FIGHT_SACK = True
+MOVESET_DEMO = ("--demo" in sys.argv) or (DEMO_MOVE is not None) or DEMO_BEAR or DEMO_MINION or DEMO_WHIP or DEMO_SACK
 _DEFAULT_SH_WAV = OUT_DIR / "silent_hill_dark_ambient.wav"
 WAV_PATH = str(_DEFAULT_SH_WAV if _DEFAULT_SH_WAV.exists() else (OUT_DIR / "stage15_b_bukem_dnb_extended.wav"))
 for _mi, _marg in enumerate(sys.argv[1:], 1):
@@ -94,10 +118,18 @@ for _mi, _marg in enumerate(sys.argv[1:], 1):
         WAV_PATH = _marg.split("=", 1)[1].strip()
     elif _marg == "--music" and _mi + 1 < len(sys.argv):
         WAV_PATH = sys.argv[_mi + 1].strip()
-if DEMO_FIGHT_MINION:
+if DEMO_FIGHT_WHIP:
+    OUT_MP4 = str(OUT_DIR / "teehee_vs_candle_whip.mp4")
+elif DEMO_FIGHT_SACK:
+    OUT_MP4 = str(OUT_DIR / "teehee_vs_candle_sack.mp4")
+elif DEMO_FIGHT_MINION:
     OUT_MP4 = str(OUT_DIR / "teehee_vs_mr_minion.mp4")
 elif DEMO_FIGHT:
     OUT_MP4 = str(OUT_DIR / "teehee_vs_hambear.mp4")
+elif DEMO_WHIP:
+    OUT_MP4 = str(OUT_DIR / "candle_whip_demo.mp4")
+elif DEMO_SACK:
+    OUT_MP4 = str(OUT_DIR / "candle_sack_demo.mp4")
 elif DEMO_MINION:
     OUT_MP4 = str(OUT_DIR / "mr_minion_demo.mp4")
 elif DEMO_BEAR:
@@ -115,6 +147,8 @@ W, H = 960, 720
 FPS = 30
 if DEMO_FIGHT:
     DURATION = 16.0
+elif DEMO_WHIP or DEMO_SACK:
+    DURATION = 11.5
 elif DEMO_MINION:
     DURATION = 14.4 if DEMO_MINION_MOVE == "SURREAL" else (3.2 if DEMO_MINION_MOVE else 12.0)
 else:
@@ -1535,6 +1569,8 @@ def main():
     ham_bear_meshes = build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
     mr_minion_meshes = build_mr_minion_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
     minion_demo_actor = {"state": "CRAB_WALK", "u": 0.0, "hit_bone": None}
+    candle_wraith_meshes = build_candle_wraith_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
+    candle_demo_actor = {"state": "CREEP_WALK", "u": 0.0, "hit_bone": None, "combat_time": 0.0, "frenzied": False}
     if MOVESET_DEMO:
         hud_quad = upload_mesh(np.array([
             -0.78, 0.77, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
@@ -1995,7 +2031,11 @@ def main():
         player_hp = max_hp
         player_hp_trail = max_hp
         tex_hud.write(make_hud_hearts_image(player_hp, max_hp, player_stamina, max_stamina, hp_trail=player_hp_trail).tobytes())
-        if DEMO_FIGHT_MINION:
+        if DEMO_FIGHT_WHIP:
+            _hb0 = spawn_actor(CANDLE_WHIP_SPEC, 0.0, -23.0, 0.0, terrain_h, candle_wraith_meshes)
+        elif DEMO_FIGHT_SACK:
+            _hb0 = spawn_actor(CANDLE_SACK_SPEC, 0.0, -23.0, 0.0, terrain_h, candle_wraith_meshes)
+        elif DEMO_FIGHT_MINION:
             _hb0 = spawn_actor(MR_MINION_SPEC, 0.0, -23.0, 0.0, terrain_h, mr_minion_meshes)
         else:
             _hb0 = spawn_actor(HAM_BEAR_SPEC, 0.0, -23.0, 0.0, terrain_h, ham_bear_meshes)
@@ -5007,6 +5047,40 @@ def main():
                 des_eye = np.array([px + np.sin(d_ang) * 5.2, py + 2.10, pz + np.cos(d_ang) * 5.2], dtype=np.float32)
                 des_tgt = np.array([px, py + 0.62, pz - 0.35], dtype=np.float32)
 
+        if DEMO_WHIP or DEMO_SACK:
+            ct_d = i / FPS
+            show_player = False
+            cw_x, cw_z, cw_yaw, cw_wph = 0.0, -22.2, np.pi, 0.0
+            candle_demo_actor["force_frenzy"] = (ct_d >= 5.6)
+            if DEMO_WHIP:
+                if ct_d < 2.6:
+                    cw_st, cw_u, demo_label, cw_ang, cw_wph = "CREEP_WALK", (ct_d % 1.0), "CANDLE-WRAITH: CREEP & REINDEER", -0.45 + ct_d * 0.42, ct_d * 4.6
+                elif ct_d < 5.6:
+                    cw_st, cw_u, demo_label, cw_ang = "WHIP_CRACK", min(1.0, (ct_d - 2.6) / 1.65), "CANDLE-WRAITH: BELMONT WHIP CRACK", -1.18
+                elif ct_d < 8.6:
+                    cw_st, cw_u, demo_label, cw_ang = "IVY_SHATTER_SWEEP", min(1.0, (ct_d - 5.6) / 2.05), "FRENZIED: IVY SHATTER SWEEP", -1.10
+                else:
+                    cw_st, cw_u, demo_label, cw_ang = "BELMONT_SLAM", min(1.0, (ct_d - 8.6) / 2.10), "FRENZIED: BELMONT OVERHEAD SLAM", -1.25
+                cw_pose, cw_py_off, cw_step, cw_hit = eval_candle_whip_pose(cw_st, cw_u, cw_wph, ct_d)
+            else:
+                if ct_d < 2.6:
+                    cw_st, cw_u, demo_label, cw_ang, cw_wph = "CREEP_WALK", (ct_d % 1.0), "CANDLE-SACK: PALMED STICK & BAG", -0.45 + ct_d * 0.42, ct_d * 4.4
+                elif ct_d < 5.6:
+                    cw_st, cw_u, demo_label, cw_ang = "PALM_FLICK", min(1.0, (ct_d - 2.6) / 1.05), "CANDLE-SACK: FAST PALM FLICK", -1.15
+                elif ct_d < 8.6:
+                    cw_st, cw_u, demo_label, cw_ang = "SACK_SLAM", min(1.0, (ct_d - 5.6) / 2.20), "FRENZIED: HEAVY PRESENT SLAM", -1.22
+                else:
+                    cw_st, cw_u, demo_label, cw_ang = "SACK_SWEEP", min(1.0, (ct_d - 8.6) / 2.00), "FRENZIED: TEDDY SACK SWEEP", -1.10
+                cw_pose, cw_py_off, cw_step, cw_hit = eval_candle_sack_pose(cw_st, cw_u, cw_wph, ct_d)
+            cw_z -= cw_step * CANDLE_WRAITH_RIG.root_scale
+            cw_y = terrain_h(cw_x, cw_z) + cw_py_off * CANDLE_WRAITH_RIG.height_scale
+            candle_demo_actor["state"], candle_demo_actor["u"], candle_demo_actor["hit_bone"] = cw_st, cw_u, cw_hit
+            px, py, pz = cw_x, cw_y, cw_z
+            navi_pos = (cw_x, cw_y - 50.0, cw_z)
+            cw_dist = 6.2 if DEMO_WHIP else 5.4
+            des_eye = np.array([cw_x + np.sin(cw_ang) * cw_dist, cw_y + 1.95, cw_z - np.cos(cw_ang) * cw_dist], dtype=np.float32)
+            des_tgt = np.array([cw_x, cw_y + 0.85, cw_z], dtype=np.float32)
+
         if DEMO_MINION:
             mt = i / FPS
             show_player = False
@@ -5863,6 +5937,14 @@ def main():
                 })
                 if len(afterimages) > 10:
                     afterimages.pop(0)
+
+        if DEMO_WHIP or DEMO_SACK:
+            draw(shadow_mesh, mat4_translate(cw_x, terrain_h(cw_x, cw_z) + 0.03, cw_z) @ mat4_scale(1.05, 1.0, 1.05))
+            cwj = eval_skeleton(cw_pose, CANDLE_WRAITH_RIG, cw_x, cw_y, cw_z, cw_yaw, terrain_h_fn=terrain_h)
+            if DEMO_WHIP:
+                draw_candle_whip(draw, cwj, candle_wraith_meshes, cw_pose, t=ct_d, actor=candle_demo_actor)
+            else:
+                draw_candle_sack(draw, cwj, candle_wraith_meshes, cw_pose, t=ct_d, actor=candle_demo_actor)
 
         if DEMO_MINION:
             draw(shadow_mesh, mat4_translate(min_x, terrain_h(min_x, min_z) + 0.03, min_z) @ mat4_scale(0.95, 1.0, 0.95))
