@@ -468,22 +468,24 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.13, -0.04, -0.4),  # Slow creepy tipping point
             (0.24, -0.36, -4.2),  # VIOLENT accelerating backward whip onto hand_r!
             (0.31, -0.44, -0.2),  # Rapid deceleration on hand catch
-            (0.44, -0.34, -0.2),  # Smooth vertical pendulum apex
-            (0.54, -0.48, -2.6),  # Hips tuck & start accelerating over!
-            (0.65, -0.82, -3.6),  # WHIPPING DOWN onto staggered wheel-spoke feet!
-            (0.79, -1.14, -1.0),  # VOLDO EXTREME BACK-BEND FOLD (both feet planted!)
+            (0.41, -0.34, -0.4),  # Snappy vertical kick snap (still drifting continuously!)
+            (0.51, -0.48, -2.8),  # Creeping apex -> hips tuck & accelerate over!
+            (0.62, -0.82, -3.6),  # WHIPPING DOWN onto staggered wheel-spoke feet!
+            (0.77, -1.14, -1.0),  # VOLDO EXTREME BACK-BEND FOLD (both feet planted!)
             (1.00, -1.20,  0.0),
         ])
+        # Option 1 + 2: Violent fast launch (0.31->0.41) + continuous creeping apex (0.41->0.47 still rising +6cm -> immediately rolls over!)
         py_off = heval(u, [
             (0.00, 0.47,  0.0),
             (0.13, 0.46, -0.20),  # Slow tipping hang
             (0.24, 0.39, -2.50),  # RAPID gravity whip down onto hand_r!
             (0.31, 0.28,  0.0),   # SPRING COMPRESSION bottom!
-            (0.44, 1.13,  0.0),   # Weightless pendulum apex!
-            (0.54, 1.07, -2.40),  # Hips tuck & begin accelerating downward!
-            (0.65, 0.52, -3.40),  # FAST WHIPPING DESCENT onto dirt (zero floatiness!)
-            (0.79, 0.40,  0.0),   # VOLDO EXTREME BACK-BEND FOLD bottom
-            (0.91, 0.45,  0.40),  # Creepy Voldo hip-thrust slither rise!
+            (0.41, 1.09,  1.60),  # VIOLENT FAST UP-KICK (still rising through the kick!)
+            (0.47, 1.15, -0.60),  # Creeping apex crest -> zero dead-stop!
+            (0.54, 1.01, -3.00),  # Hips tuck & accelerate smoothly downward!
+            (0.63, 0.52, -3.40),  # FAST WHIPPING DESCENT onto dirt!
+            (0.77, 0.40,  0.0),   # VOLDO EXTREME BACK-BEND FOLD bottom
+            (0.90, 0.45,  0.40),  # Creepy Voldo hip-thrust slither rise!
             (1.00, 0.47,  0.0),
         ])
         pelvis_pitch = heval(u, [
@@ -491,11 +493,11 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.13,  0.58,               -0.1),  # Hips thrust forward at tipping point
             (0.24, -0.54,               -9.6),  # SNAPPY accelerating backward fall!
             (0.31, -0.84,               -2.0),  # Spring compression
-            (0.44, -2.42,               -1.0),  # Weightless pendulum apex
-            (0.54, -3.92,               -12.5), # DEEP HIP TUCK accelerating rapidly over!
-            (0.65, -4.62,               -11.5), # WHIPPING DOWN into staggered landing!
-            (0.79,  0.76 - TWO_PI,      -2.0),  # VOLDO FOLD: hips thrust WAY forward (+0.76)
-            (0.91,  0.62 - TWO_PI,       1.2),  # Undulating Voldo rise
+            (0.41, -2.35,               -3.2),  # Explosive up-kick snap (continuous momentum, never dead-stopped!)
+            (0.51, -3.82,               -13.5), # DEEP HIP TUCK accelerating rapidly over!
+            (0.62, -4.62,               -11.5), # WHIPPING DOWN into staggered landing!
+            (0.77,  0.76 - TWO_PI,      -2.0),  # VOLDO FOLD: hips thrust WAY forward (+0.76)
+            (0.90,  0.62 - TWO_PI,       1.2),  # Undulating Voldo rise
             (1.00, ARCH_PELVIS - TWO_PI, 0.0),
         ])
         torso_lean = heval(u, [
@@ -503,51 +505,52 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.12, -1.66,     -2.0),   # Back collapsing deeper as muscles give out!
             (0.19, -1.78,      0.0),   # MAX limp back-bend collapse right into the whip fall!
             (0.31, -1.04,      5.0),   # Spring compression
-            (0.44, -0.56,      2.5),   # Smooth vertical apex -> starts tucking waist toward legs!
-            (0.54,  0.86,      0.0),   # DEEP TUCKED HIP FOLD!
-            (0.65, -0.62,     -15.5),  # VIOLENT WHIP unfurling out of hip tuck as foot_r slams down!
-            (0.79, -2.36,      0.0),   # ULTRA-FLEXIBLE VOLDO FOLD (head hanging down behind knees/heels!)
-            (0.91, -1.85,      3.2),   # Slowly un-folding in a creepy back-bendy Voldo stand-up!
+            (0.41, -0.54,      4.0),   # Snappy vertical line -> immediately starts tucking waist toward legs!
+            (0.51,  0.86,      0.0),   # DEEP TUCKED HIP FOLD!
+            (0.62, -0.62,     -15.5),  # VIOLENT WHIP unfurling out of hip tuck as foot_r slams down!
+            (0.77, -2.36,      0.0),   # ULTRA-FLEXIBLE VOLDO FOLD (head hanging down behind knees/heels!)
+            (0.90, -1.85,      3.2),   # Slowly un-folding in a creepy back-bendy Voldo stand-up!
             (1.00, ARCH_LEAN,  0.0),
         ])
         spin_yaw = heval(u, [
             (0.00,  0.00,  0.0),
-            (0.42,  0.00,  0.0),
-            (0.54, -0.18, -1.0),
-            (0.67, -0.24,  0.5),
-            (0.86,  0.00,  0.0),
+            (0.39,  0.00,  0.0),
+            (0.51, -0.18, -1.0),
+            (0.64, -0.24,  0.5),
+            (0.84,  0.00,  0.0),
             (1.00,  0.00,  0.0),
         ])
         torso_twist = heval(u, [
             (0.00,  0.00, 0.0),
             (0.12, -0.24, 0.0),
             (0.24, -0.38, 0.0),
-            (0.44, -0.24, -0.4),
-            (0.58, -0.38, 0.0),
-            (0.70, -0.16, 0.0),
-            (0.83,  0.28, 0.0),
-            (0.93, -0.18, 0.0),
+            (0.41, -0.24, -0.5),
+            (0.55, -0.38, 0.0),
+            (0.67, -0.16, 0.0),
+            (0.81,  0.28, 0.0),
+            (0.92, -0.18, 0.0),
             (1.00,  0.00, 0.0),
         ])
         pelvis_roll = heval(u, [
             (0.00,  0.00, 0.0),
             (0.31,  0.24, 0.0),
-            (0.44,  0.58, 0.0),
-            (0.55,  0.44, -2.2),
-            (0.67,  0.14, -1.2),
-            (0.83, -0.20, 0.0),
-            (0.93,  0.12, 0.0),
+            (0.41,  0.54, 0.8),   # Still dropping non-kicking hip slightly through the creeping apex!
+            (0.47,  0.60, -0.6),
+            (0.54,  0.42, -2.4),
+            (0.65,  0.14, -1.2),
+            (0.81, -0.20, 0.0),
+            (0.92,  0.12, 0.0),
             (1.00,  0.00, 0.0),
         ])
         rag_roll = heval(u, [
             (0.00,  0.00, 0.0),
             (0.24, -0.26, 0.0),
             (0.31, -0.34, 0.0),
-            (0.44, -0.26, -0.5),
-            (0.58, -0.48, 0.0),
-            (0.70, -0.14, 0.0),
-            (0.83,  0.32, 0.0),
-            (0.93, -0.18, 0.0),
+            (0.41, -0.26, -0.6),
+            (0.55, -0.48, 0.0),
+            (0.67, -0.14, 0.0),
+            (0.81,  0.32, 0.0),
+            (0.92, -0.18, 0.0),
             (1.00,  0.00, 0.0),
         ])
         r_sw = heval(u, [
@@ -555,10 +558,10 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.12, 2.38,                1.8),
             (0.24, 2.95,                1.2),
             (0.31, 2.92,                0.6),
-            (0.44, 3.68,                0.8),
-            (0.54, 4.10,                7.5),
-            (0.65, 6.75,                14.5),
-            (0.79, 2.55 + TWO_PI,       0.0),
+            (0.41, 3.62,                2.4),
+            (0.51, 4.10,                8.0),
+            (0.62, 6.75,                15.0),
+            (0.77, 2.55 + TWO_PI,       0.0),
             (1.00, ARCH_SWING + TWO_PI, 0.0),
         ])
         r_elb = heval(u, [
@@ -566,17 +569,17 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.12, 0.12,     0.0),
             (0.24, 0.16,     5.8),   # Snappy impact bend!
             (0.31, 0.98,     0.0),   # MAX SPRING COMPRESSION!
-            (0.44, 0.06,     0.2),
-            (0.54, 0.14,     0.6),
-            (0.65, 0.22,     0.6),
-            (0.79, 0.18,     0.0),
+            (0.41, 0.05,     0.3),   # Explosive lock-out into vertical kick!
+            (0.51, 0.14,     0.6),
+            (0.62, 0.22,     0.6),
+            (0.77, 0.18,     0.0),
             (1.00, ARCH_ELB, 0.0),
         ])
         arm_r = ArmPose(
             mode="fk",
             swing=r_sw,
-            yaw=heval(u, [(0.00, 0.12, 0.0), (0.24, -0.18, 0.0), (0.44, -0.12, 0.0), (0.65, -0.10, 0.0), (1.00, 0.12, 0.0)]),
-            roll=heval(u, [(0.00, 0.52, 0.0), (0.24, 0.26, 0.0), (0.31, 0.44, 0.0), (0.44, 0.14, 0.0), (0.65, 0.16, 0.0), (0.79, 0.46, 0.0), (1.00, 0.52, 0.0)]),
+            yaw=heval(u, [(0.00, 0.12, 0.0), (0.24, -0.18, 0.0), (0.41, -0.12, 0.0), (0.62, -0.10, 0.0), (1.00, 0.12, 0.0)]),
+            roll=heval(u, [(0.00, 0.52, 0.0), (0.24, 0.26, 0.0), (0.31, 0.44, 0.0), (0.41, 0.14, 0.0), (0.62, 0.16, 0.0), (0.77, 0.46, 0.0), (1.00, 0.52, 0.0)]),
             elbow=r_elb,
         )
         arm_l = ArmPose(
@@ -585,35 +588,35 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
                 (0.00, ARCH_SWING, 0.0),
                 (0.12, 1.35,      -2.0),
                 (0.24, -0.15,     -3.0),
-                (0.44,  1.15,     -0.2),
-                (0.54,  1.05,      0.0),
-                (0.65,  1.20,      3.5),
-                (0.79,  2.45,      0.0),
+                (0.41,  1.22,     -1.2),  # Keeps swinging smoothly through the creeping apex!
+                (0.51,  1.02,     -0.6),
+                (0.62,  1.20,      3.5),
+                (0.77,  2.45,      0.0),
                 (1.00, ARCH_SWING, 0.0),
             ]),
-            yaw=heval(u, [(0.00, -0.12, 0.0), (0.44, -0.28, 0.0), (0.65, -0.25, 0.0), (1.00, -0.12, 0.0)]),
-            roll=heval(u, [(0.00, -0.52, 0.0), (0.24, -0.62, 0.0), (0.44, -1.25, 0.0), (0.65, -1.05, 0.0), (0.79, -0.48, 0.0), (1.00, -0.52, 0.0)]),
-            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.24, 0.50, 0.0), (0.44, 0.44, 0.0), (0.65, 0.52, 0.0), (0.79, 0.22, 0.0), (1.00, ARCH_ELB, 0.0)]),
+            yaw=heval(u, [(0.00, -0.12, 0.0), (0.41, -0.28, 0.0), (0.62, -0.25, 0.0), (1.00, -0.12, 0.0)]),
+            roll=heval(u, [(0.00, -0.52, 0.0), (0.24, -0.62, 0.0), (0.41, -1.25, 0.0), (0.62, -1.05, 0.0), (0.77, -0.48, 0.0), (1.00, -0.52, 0.0)]),
+            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.24, 0.50, 0.0), (0.41, 0.44, 0.0), (0.62, 0.52, 0.0), (0.77, 0.22, 0.0), (1.00, ARCH_ELB, 0.0)]),
         )
         sh_r_y = heval(u, [
             (0.00, ARCH_SH_Y, 0.0),
             (0.24, -0.02,     0.0),
             (0.31, -0.15,     0.0),
-            (0.44,  0.04,     0.0),
-            (0.65,  0.00,     0.0),
-            (0.79, -0.08,     0.0),
+            (0.41,  0.04,     0.0),
+            (0.62,  0.00,     0.0),
+            (0.77, -0.08,     0.0),
             (1.00, ARCH_SH_Y, 0.0),
         ])
-        # WHIPPY STAGGERED WHEEL-SPOKE LEGS!
+        # WHIPPY STAGGERED WHEEL-SPOKE LEGS with ZERO dead-stop at the apex!
         leg_r_ang = heval(u, [
             (0.00, -0.46,   0.0),
             (0.12, -0.54,   0.0),
             (0.24, -0.58,   0.0),
             (0.31, -0.68,   0.0),
-            (0.44,  0.58,   0.0),   # Tucked balance leg at apex
-            (0.54, -1.72, -17.0),   # FIRST WHEEL SPOKE WHIPS DOWN FAST!
-            (0.64, -1.78,   4.5),   # FOOT_R SLAMS FLAT FIRST!
-            (0.79, -0.82,   3.5),   # Deep bent Voldo-fold legs
+            (0.41,  0.52,  -4.5),   # Balance leg ALREADY unfolding downward as attacking leg peaks!
+            (0.51, -1.72, -17.5),   # FIRST WHEEL SPOKE WHIPS DOWN FAST!
+            (0.62, -1.78,   4.5),   # FOOT_R SLAMS FLAT FIRST!
+            (0.77, -0.82,   3.5),   # Deep bent Voldo-fold legs
             (1.00, -0.46,   0.0),
         ])
         knee_r_ang = heval(u, [
@@ -621,10 +624,10 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.12, 0.92,  0.0),
             (0.24, 1.48,  0.0),
             (0.31, 1.72,  0.0),
-            (0.44, 1.66, -4.5),
-            (0.54, 0.36, -4.0),
-            (0.64, 0.52,  4.5),
-            (0.79, 1.24,  0.0),
+            (0.41, 1.62, -5.5),
+            (0.51, 0.36, -4.0),
+            (0.62, 0.52,  4.5),
+            (0.77, 1.24,  0.0),
             (1.00, 0.76,  0.0),
         ])
         leg_l_ang = heval(u, [
@@ -632,22 +635,22 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             (0.12, -0.58,  -0.8),
             (0.24, -1.25,  -4.8),
             (0.31, -1.48,  -1.5),
-            (0.44, -0.38,   0.0),   # Vertical spear apex
-            (0.54, -0.42,  -3.5),   # Wide wheel-spoke split while leg_r drops!
-            (0.63, -1.18, -13.5),   # WHIPPING DOWN VIOLENTLY as second spoke!
-            (0.72, -1.58,   3.5),   # FOOT_L SNAPS DOWN SECOND!
-            (0.80, -0.82,   4.0),   # Deep bent Voldo-fold legs
+            (0.41, -0.32,  -1.8),   # VIOLENT UP-KICK SNAP -> continuous creeping sweep past vertical (NO stall!)
+            (0.51, -0.56,  -5.5),   # Wide wheel-spoke split already accelerating over!
+            (0.60, -1.22, -14.0),   # WHIPPING DOWN VIOLENTLY as second spoke!
+            (0.69, -1.58,   3.5),   # FOOT_L SNAPS DOWN SECOND!
+            (0.78, -0.82,   4.0),   # Deep bent Voldo-fold legs
             (1.00, -0.46,   0.0),
         ])
         knee_l_ang = heval(u, [
             (0.00, 0.76,  0.0),
             (0.12, 0.92,  0.0),
             (0.30, 1.54,  0.0),
-            (0.44, 0.04,  0.0),
-            (0.54, 0.14,  1.6),
-            (0.64, 0.42,  4.5),
-            (0.73, 0.85,  4.5),
-            (0.80, 1.24,  0.0),
+            (0.41, 0.03,  0.4),     # Razor-straight snap kick -> immediately stays alive!
+            (0.51, 0.14,  1.8),
+            (0.61, 0.42,  4.5),
+            (0.70, 0.85,  4.5),
+            (0.78, 1.24,  0.0),
             (1.00, 0.76,  0.0),
         ])
         pose = Pose(
@@ -658,25 +661,25 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             pelvis_pitch=pelvis_pitch,
             pelvis_roll=pelvis_roll,
             rag_roll=rag_roll,
-            waist_z_off=heval(u, [(0.00, ARCH_WZ, 0.0), (0.19, -0.14, 0.0), (0.44, -0.02, 0.0), (0.79, -0.16, 0.0), (1.00, ARCH_WZ, 0.0)]),
-            head_pitch=heval(u, [(0.00, ARCH_HP, 0.0), (0.19, 0.10, 0.0), (0.31, 0.65, 0.0), (0.44, 0.78, 0.0), (0.65, 0.25, 0.0), (0.79, -0.25, 0.0), (1.00, ARCH_HP, 0.0)]) + 0.24 * h_snap_p * z_env,
-            head_yaw=heval(u, [(0.00, 0.0, 0.0), (0.44, 0.30, 0.0), (0.65, 0.32, 0.0), (0.82, -0.22, 0.0), (1.00, 0.0, 0.0)]) + 0.34 * h_snap_y * z_env,
-            head_roll=heval(u, [(0.00, 0.0, 0.0), (0.82, 0.28, 0.0), (1.00, 0.0, 0.0)]) + 0.40 * h_snap_r * z_env + 0.14 * h_shud_r * z_env,
+            waist_z_off=heval(u, [(0.00, ARCH_WZ, 0.0), (0.19, -0.14, 0.0), (0.41, -0.02, 0.0), (0.77, -0.16, 0.0), (1.00, ARCH_WZ, 0.0)]),
+            head_pitch=heval(u, [(0.00, ARCH_HP, 0.0), (0.19, 0.10, 0.0), (0.31, 0.65, 0.0), (0.41, 0.78, 0.0), (0.62, 0.25, 0.0), (0.77, -0.25, 0.0), (1.00, ARCH_HP, 0.0)]) + 0.24 * h_snap_p * z_env,
+            head_yaw=heval(u, [(0.00, 0.0, 0.0), (0.41, 0.30, 0.0), (0.62, 0.32, 0.0), (0.80, -0.22, 0.0), (1.00, 0.0, 0.0)]) + 0.34 * h_snap_y * z_env,
+            head_roll=heval(u, [(0.00, 0.0, 0.0), (0.80, 0.28, 0.0), (1.00, 0.0, 0.0)]) + 0.40 * h_snap_r * z_env + 0.14 * h_shud_r * z_env,
             sh_r_y=sh_r_y,
-            sh_l_y=heval(u, [(0.00, ARCH_SH_Y, 0.0), (0.44, 0.08, 0.0), (0.65, 0.06, 0.0), (0.79, -0.08, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
-            sh_r_z=heval(u, [(0.00, ARCH_SH_Z, 0.0), (0.31, -0.14, 0.0), (0.44, -0.04, 0.0), (0.65, -0.06, 0.0), (0.79, -0.14, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
-            sh_l_z=heval(u, [(0.00, ARCH_SH_Z, 0.0), (0.79, -0.14, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
+            sh_l_y=heval(u, [(0.00, ARCH_SH_Y, 0.0), (0.41, 0.08, 0.0), (0.62, 0.06, 0.0), (0.77, -0.08, 0.0), (1.00, ARCH_SH_Y, 0.0)]),
+            sh_r_z=heval(u, [(0.00, ARCH_SH_Z, 0.0), (0.31, -0.14, 0.0), (0.41, -0.04, 0.0), (0.62, -0.06, 0.0), (0.77, -0.14, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
+            sh_l_z=heval(u, [(0.00, ARCH_SH_Z, 0.0), (0.77, -0.14, 0.0), (1.00, ARCH_SH_Z, 0.0)]),
             foot_lunge=True,
             leg_l_ang=leg_l_ang,
             leg_r_ang=leg_r_ang,
-            leg_l_roll=heval(u, [(0.00, -0.16, 0.0), (0.44, -0.16, 0.0), (0.65, -0.26, 0.0), (0.79, -0.24, 0.0), (1.00, -0.16, 0.0)]),
-            leg_r_roll=heval(u, [(0.00, 0.18, 0.0), (0.44, 0.58, 0.0), (0.65, 0.32, 0.0), (0.79, 0.24, 0.0), (1.00, 0.18, 0.0)]),
+            leg_l_roll=heval(u, [(0.00, -0.16, 0.0), (0.41, -0.16, 0.0), (0.62, -0.26, 0.0), (0.77, -0.24, 0.0), (1.00, -0.16, 0.0)]),
+            leg_r_roll=heval(u, [(0.00, 0.18, 0.0), (0.41, 0.58, 0.0), (0.62, 0.32, 0.0), (0.77, 0.24, 0.0), (1.00, 0.18, 0.0)]),
             knee_l_ang=knee_l_ang,
             knee_r_ang=knee_r_ang,
             arm_r=arm_r,
             arm_l=arm_l,
         )
-        hit = "foot_l" if (0.36 < u < 0.50) else None
+        hit = "foot_l" if (0.35 < u < 0.48) else None
         return pose, py_off, step_d, hit
 
     else:
