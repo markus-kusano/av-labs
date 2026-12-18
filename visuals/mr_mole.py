@@ -239,15 +239,15 @@ def build_mr_mole_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> d
     ], segs=8, color=mole_gold, rx_scale=1.12, rz_scale=1.65))
     foot_pad = upload_mesh(make_octa_puff(0.075, paw_pad))
 
-    # 4. COLOSSAL ROSE-STEEL GREATSWORDS (sleek wide sculptural blades w/ glowing pastel-pink fuller!)
+    # 4. COLOSSAL ROSE-STEEL GREATSWORDS (sharp cutting edge along +-Z, broad flat faces along +-X!)
     gs_hilt = upload_mesh(make_lathe([
         (0.040, -0.28), (0.028, -0.22), (0.024, -0.02), (0.032, 0.04),
     ], segs=7, color=pink_deep))
-    gs_guard = upload_mesh(make_box(0.34, 0.068, 0.075, rose_gold))
+    gs_guard = upload_mesh(make_box(0.085, 0.068, 0.36, rose_gold))
     gs_blade = upload_mesh(make_lathe([
         (0.112, 0.04), (0.118, 0.42), (0.108, 0.96), (0.092, 1.40), (0.062, 1.68), (0.010, 1.88),
-    ], segs=6, color=pink_steel, rx_scale=1.18, rz_scale=0.22))
-    gs_fuller = upload_mesh(make_box(0.044, 1.52, 0.036, pink_bright))
+    ], segs=6, color=pink_steel, rx_scale=0.24, rz_scale=1.18))
+    gs_fuller = upload_mesh(make_box(0.034, 1.52, 0.052, pink_bright))
 
     # 5. Sakurai Cloud Bursts + Captain-Falcon F-Smash 4-Point Cross Glint Shimmer!
     cloud_puff = upload_mesh(make_octa_puff(0.28, cloud_pink))
@@ -433,19 +433,19 @@ def eval_mr_mole_pose(state: str, u: float, wph: float, t: float) -> tuple:
         return pose, py_off, step_d, hit_bone
 
     if state == "SCISSOR_CLAP":
-        # Radahn dual-greatsword shear clap: flings BOTH colossal blades wide -> 3-frame Sakurai SNAP shut!
+        # Radahn dual-greatsword shear clap: flings BOTH colossal blades wide at chest height -> 3-frame Sakurai SNAP shut dead-level!
         pose.foot_lunge = True
         step_d = heval(u, [(0.00, 0.0, 0.0), (0.30, -0.32, 0.0), (0.42, 1.35, 6.5), (0.58, 1.52, 0.0), (1.00, 1.18, 0.0)])
         py_off = heval(u, [(0.00, 0.56, 0.0), (0.30, 0.50, 0.0), (0.42, 0.44, 0.0), (1.00, 0.56, 0.0)])
-        pose.torso_lean = heval(u, [(0.00, 0.04, 0.0), (0.30, -0.24, 0.0), (0.42, 0.46, 0.0), (0.60, 0.36, 0.0), (1.00, 0.04, 0.0)])
+        pose.torso_lean = heval(u, [(0.00, 0.04, 0.0), (0.30, -0.16, 0.0), (0.42, 0.34, 0.0), (0.60, 0.28, 0.0), (1.00, 0.04, 0.0)])
         pose.leg_l_ang, pose.leg_r_ang = -0.34, 0.36
         pose.knee_l_ang, pose.knee_r_ang = 0.44, 0.34
-        # Both arms fling WAY out wide (yaw -/+1.35) -> slam together across chest!
-        yw = heval(u, [(0.00, -0.22, 0.0), (0.30, -1.42, 0.0), (0.40, 0.72, 12.0), (0.58, 0.65, 0.0), (1.00, -0.22, 0.0)])
-        sw = heval(u, [(0.00, 0.45, 0.0), (0.30, -0.65, 0.0), (0.40, -0.58, 0.0), (1.00, 0.45, 0.0)])
-        el = heval(u, [(0.00, 0.52, 0.0), (0.30, 0.15, 0.0), (0.40, 0.12, 0.0), (1.00, 0.52, 0.0)])
-        pose.arm_r = ArmPose(mode="fk", swing=sw, yaw=yw, roll=0.22, elbow=el, wrist_pitch=0.18)
-        pose.arm_l = ArmPose(mode="fk", swing=sw, yaw=-yw, roll=-0.22, elbow=el, wrist_pitch=0.18)
+        # Both arms sweep wide horizontally at chest height (swing -0.35) -> snap shut dead-center!
+        yw = heval(u, [(0.00, -0.22, 0.0), (0.30, -1.48, 0.0), (0.40, 0.42, 12.0), (0.58, 0.36, 0.0), (1.00, -0.22, 0.0)])
+        sw = heval(u, [(0.00, 0.78, 0.0), (0.30, -0.28, 0.0), (0.40, -0.22, 0.0), (1.00, 0.78, 0.0)])
+        el = heval(u, [(0.00, 0.18, 0.0), (0.30, 0.16, 0.0), (0.40, 0.14, 0.0), (1.00, 0.18, 0.0)])
+        pose.arm_r = ArmPose(mode="fk", swing=sw, yaw=yw, roll=0.18, elbow=el)
+        pose.arm_l = ArmPose(mode="fk", swing=sw, yaw=-yw, roll=-0.18, elbow=el)
         if 0.36 <= u <= 0.58:
             hit_bone = "dual_swords"
         return pose, py_off, step_d, hit_bone
@@ -592,16 +592,20 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
     _fc = np.cross(right_w, up_w)
     _fn = float(np.linalg.norm(_fc))
     fwd_w = (_fc / _fn).astype(np.float32) if _fn > 1e-4 else p_root[:3, 2]
-    gnd_ctr = np.array([float(p_root[0, 3]), 0.10, float(p_root[2, 3])], dtype=np.float32)
+    _gnd_y = min(float(joints["foot_l"][1, 3]), float(joints["foot_r"][1, 3])) - 0.03 if ("foot_l" in joints and "foot_r" in joints) else 0.0
+    gnd_ctr = np.array([float(p_root[0, 3]), _gnd_y, float(p_root[2, 3])], dtype=np.float32)
 
-    # Burrow Mound VFX when underground during BURROW_UPPERCUT!
-    if st == "BURROW_UPPERCUT" and 0.18 <= u_st <= 0.62:
-        m_sc = 1.0 + 0.18 * float(np.sin(t * 28.0))
-        draw_fn(meshes["burrow_mound"], mat4_translate(float(gnd_ctr[0]), 0.02, float(gnd_ctr[2])) @ mat4_scale(m_sc, m_sc, m_sc), emissive=emissive + 0.08)
+    # Burrow Mound VFX when underground during BURROW_UPPERCUT (truly hides body & swords underground!)
+    if st == "BURROW_UPPERCUT" and 0.18 <= u_st <= 0.60:
+        m_sc = 1.15 + 0.22 * float(np.sin(t * 28.0))
+        draw_fn(meshes["burrow_mound"], mat4_translate(float(gnd_ctr[0]), _gnd_y - 0.02, float(gnd_ctr[2])) @ mat4_scale(m_sc, m_sc, m_sc), emissive=emissive + 0.08)
         for bi in range(4):
             ba = t * 14.0 + bi * 1.57
-            bp = gnd_ctr + np.array([float(np.cos(ba)) * 0.65, 0.22 + 0.20 * abs(float(np.sin(t * 22.0 + bi))), float(np.sin(ba)) * 0.65], dtype=np.float32)
+            bp = gnd_ctr + np.array([float(np.cos(ba)) * 0.68, 0.20 + 0.20 * abs(float(np.sin(t * 22.0 + bi))), float(np.sin(ba)) * 0.68], dtype=np.float32)
             draw_fn(meshes["sparkle_star"], mat4_translate(float(bp[0]), float(bp[1]), float(bp[2])) @ mat4_rot_y(t * 18.0), emissive=1.55, alpha=0.88)
+        if 0.24 <= u_st <= 0.53:
+            # Completely submerged underground beneath the rumbling dirt mound!
+            return
 
     # 1. Smooth Muscular Monty Mole Body Covered in Pulsing Pastel-Pink & Crimson-Red Pustules!
     draw_fn(meshes["pelvis"], p_root, emissive=emissive)
@@ -663,7 +667,10 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
         glint_env = float(np.sin(((u_st - 0.54) / 0.14) * np.pi))
 
     for hi_idx, h_mat in enumerate((hr, hl)):
-        sm = h_mat @ mat4_translate(0.0, -0.06, 0.06) @ mat4_rot_x(1.48) @ mat4_scale(sw_pop, sw_pop, sw_pop)
+        # Natural forward-raked greatsword grip (rot_x(2.58) aligns +Y blade naturally out along forearm -Y!)
+        # On SCISSOR_CLAP, roll blades flat into the horizontal shear plane so they clap like giant scissors!
+        blade_roll = (float(np.pi * 0.5) * (1.0 if hi_idx == 0 else -1.0)) if st == "SCISSOR_CLAP" else 0.0
+        sm = h_mat @ mat4_translate(0.0, -0.06, 0.04) @ mat4_rot_x(2.58) @ mat4_rot_y(blade_roll) @ mat4_scale(sw_pop, sw_pop, sw_pop)
         draw_fn(meshes["gs_hilt"], sm, emissive=emissive + 0.10)
         draw_fn(meshes["gs_guard"], sm, emissive=emissive + 0.18)
         draw_fn(meshes["gs_blade"], sm, emissive=emissive + (0.34 if is_sw_active else 0.10))
