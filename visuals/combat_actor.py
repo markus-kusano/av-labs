@@ -87,11 +87,12 @@ def spawn_actor(
         "py_off": spec.initial_py_off,
         "hit_bone": None,
         "u": 0.0,
-        # Generic 4-field Combat Intent contract (consumed by Mr. Teehee's AI!)
+        # Generic Combat Intent contract (consumed by Mr. Teehee's AI!)
         "phase": "NEUTRAL",
         "threat_range": 0.0,
         "time_to_hit": 9.9,
         "is_heavy": False,
+        "is_unblockable": False,
         "prev_limb_a": None,
         "prev_limb_b": None,
         "prev_target_pos": None,
@@ -261,13 +262,14 @@ def step_actor_fsm(
     meta = spec.moves.get(st, {})
     act_win = meta.get("active")
     if st == spec.walk_state or meta.get("category") == "gap_close":
-        actor["phase"], actor["threat_range"], actor["time_to_hit"], actor["is_heavy"] = "NEUTRAL", 0.0, 9.9, False
+        actor["phase"], actor["threat_range"], actor["time_to_hit"], actor["is_heavy"], actor["is_unblockable"] = "NEUTRAL", 0.0, 9.9, False, False
     elif act_win is None:
-        actor["phase"], actor["threat_range"], actor["time_to_hit"], actor["is_heavy"] = "RECOVER", 0.0, 9.9, False
+        actor["phase"], actor["threat_range"], actor["time_to_hit"], actor["is_heavy"], actor["is_unblockable"] = "RECOVER", 0.0, 9.9, False, False
     else:
         a0, a1 = act_win
         actor["threat_range"] = float(meta.get("threat_range", 2.5)) * sc
         actor["is_heavy"] = bool(meta.get("is_heavy", True))
+        actor["is_unblockable"] = bool(meta.get("is_grab", False) or meta.get("is_unblockable", False))
         if u < a0:
             actor["phase"] = "WINDUP"
             actor["time_to_hit"] = max(0.0, (a0 - u) * actor["dur"])
@@ -277,6 +279,7 @@ def step_actor_fsm(
         else:
             actor["phase"] = "RECOVER"
             actor["time_to_hit"] = 9.9
+            actor["is_unblockable"] = False
 
     # Whiffed grab ends early after snatch attempt (u >= 0.44) so player can punish!
     if meta.get("is_grab", False) and not actor["grab_active"] and u >= 0.44 and actor["hitstop"] <= 0.0:
@@ -313,10 +316,10 @@ def step_actor_fsm(
             if end_cd is not None:
                 actor["atk_cd"] = float(end_cd)
             elif was_flinch:
-                actor["atk_cd"] = 0.22
+                actor["atk_cd"] = 0.36
                 actor["poise"] = actor["max_poise"]
             else:
-                actor["atk_cd"] = float(rng.uniform(0.14, 0.34))
+                actor["atk_cd"] = float(rng.uniform(0.32, 0.58))
 
 
 def render_and_collide_actor(

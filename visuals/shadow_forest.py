@@ -1215,14 +1215,20 @@ void main() {
         }
 
         // Vivid Pink / Rose-Violet Aurora Borealis curtains dancing right above the treetops!
-        vec2 au_uv = vec2(az * 1.55, max(0.0, rd.y) * 5.0);
-        float wave1 = sin(au_uv.x * 2.2 + u_time * 0.32 + fbm(vec2(au_uv.x * 1.5, u_time * 0.14)) * 3.4);
-        float curtain1 = exp(-pow((rd.y - (0.11 + 0.055 * wave1)) * 12.5, 2.0));
-        float rays1 = 0.52 + 0.48 * fbm(vec2(au_uv.x * 10.5 + u_time * 0.24, rd.y * 5.0 - u_time * 0.15));
+        // Seamless 360-deg periodic coordinates (unit circle + integer harmonics) so there is zero seam at +/-pi!
+        vec2 hdir = normalize(vec2(rd.x, -rd.z) + vec2(1e-6, 0.0));
+        float c1 = cos(u_time * 0.05), s1 = sin(u_time * 0.05);
+        vec2 h_rot1 = vec2(hdir.x * c1 - hdir.y * s1, hdir.x * s1 + hdir.y * c1);
+        float c2 = cos(-u_time * 0.04), s2 = sin(-u_time * 0.04);
+        vec2 h_rot2 = vec2(hdir.x * c2 - hdir.y * s2, hdir.x * s2 + hdir.y * c2);
 
-        float wave2 = cos(au_uv.x * 1.7 - u_time * 0.24 + fbm(vec2(au_uv.x * 1.9 + 4.0, u_time * 0.11)) * 3.0);
+        float wave1 = sin(az * 3.0 + u_time * 0.32 + fbm(hdir * 2.2 + vec2(u_time * 0.14, -u_time * 0.09)) * 3.4);
+        float curtain1 = exp(-pow((rd.y - (0.11 + 0.055 * wave1)) * 12.5, 2.0));
+        float rays1 = 0.52 + 0.48 * fbm(h_rot1 * 12.0 + vec2(0.0, rd.y * 4.0 - u_time * 0.15));
+
+        float wave2 = cos(az * 2.0 - u_time * 0.24 + fbm(hdir * 2.8 + vec2(4.0, u_time * 0.11)) * 3.0);
         float curtain2 = exp(-pow((rd.y - (0.19 + 0.065 * wave2)) * 10.5, 2.0));
-        float rays2 = 0.50 + 0.50 * fbm(vec2(au_uv.x * 8.0 - u_time * 0.20, rd.y * 4.5 + u_time * 0.12));
+        float rays2 = 0.50 + 0.50 * fbm(h_rot2 * 9.5 + vec2(3.0, rd.y * 3.5 + u_time * 0.12));
 
         vec3 aurora_pink   = vec3(1.00, 0.36, 0.76);
         vec3 aurora_peach  = vec3(1.00, 0.68, 0.88);
@@ -3052,6 +3058,10 @@ def main():
                     ] + [
                         s for s in stigs
                         if s["state"] in ("CHARGE", "ROLL") and np.hypot(s["x"] - ai_px, s["z"] - ai_pz) < 6.8
+                    ] + [
+                        ge for ge in combat_pool
+                        if "phase" in ge and ge["phase"] in ("WINDUP", "ACTIVE")
+                        and np.hypot(ge["x"] - ai_px, ge["z"] - ai_pz) < ge.get("threat_range", 3.4) + 1.1
                     ]
                     any_imminent = len(early_threats) > 0
                     close_enemies = [e for e in living if np.hypot(e["x"] - ai_px, e["z"] - ai_pz) < 2.5]
@@ -3062,13 +3072,15 @@ def main():
                     if urgent_threats and dodge_cd <= 0.0 and player_stamina >= 12.0:
                         te = min(urgent_threats, key=lambda x: np.hypot(x["x"] - ai_px, x["z"] - ai_pz))
                         d_te = float(np.hypot(te["x"] - ai_px, te["z"] - ai_pz))
-                        dodge_cd = 0.55
-                        # Mix in Dark Souls 2H Greatsword GUARD (especially when stamina is tight or ~44% of the time)!
-                        if te in generic_enemies and (player_stamina < 28.0 or rng.random() < 0.44):
+                        te_unblockable = bool(te.get("is_unblockable", False))
+                        te_tth = float(te.get("time_to_hit", 9.9))
+                        dodge_cd = 0.36
+                        # Mix in Dark Souls 2H Greatsword GUARD / Just-Guard Parry — never block unblockable grabs, and time GUARD within the 0.16s parry window!
+                        if (not te_unblockable) and te in generic_enemies and ((te_tth <= 0.15 and rng.random() < 0.52) or player_stamina < 24.0):
                             just_dodged_side = False
                             just_dodged_back = False
                             start_ai_move("GUARD")
-                        elif player_stamina < 24.0:
+                        elif (not te_unblockable) and player_stamina < 24.0:
                             start_ai_move("GUARD")
                         elif te in stigs:
                             rvx, rvz = te.get("roll_vx", dx_e), te.get("roll_vz", dz_e)
@@ -3268,12 +3280,20 @@ def main():
             else:
                 u_m = min(1.0, ai_timer / max(0.01, ai_dur))
                 py_off = 0.62
-                # Dark Souls Lock-On Windup Tracking: smoothly track target during windup so strikes are surgical!
-                if target_e is not None and ai_state in ALL_ATTACK_STATES and ai_state != "ROLL_TO_SLASH" and u_m < 0.30:
-                    des_y = float(np.arctan2(target_e["x"] - ai_px, target_e["z"] - ai_pz))
-                    diff_y = (des_y - ai_yaw + np.pi) % (2.0 * np.pi) - np.pi
-                    ai_yaw += diff_y * 0.25
-                    ai_move_dir = np.array([np.sin(ai_yaw), np.cos(ai_yaw)], dtype=np.float32)
+                # Dark Souls Lock-On Windup Tracking: smoothly track target during windup (including ROLL_TO_SLASH post-roll coil!) without shifting world position!
+                if target_e is not None and ai_state in ALL_ATTACK_STATES:
+                    _can_track_p = (
+                        (ai_state == "ROLL_TO_SLASH" and 0.34 <= u_m < 0.56)
+                        or (ai_state in ("HEAVY_VERTICAL", "HEAVY_HORIZONTAL") and u_m < 0.44)
+                        or (ai_state not in ("ROLL_TO_SLASH", "HEAVY_VERTICAL", "HEAVY_HORIZONTAL") and u_m < 0.34)
+                    )
+                    if _can_track_p:
+                        des_y = float(np.arctan2(target_e["x"] - ai_px, target_e["z"] - ai_pz))
+                        diff_y = (des_y - ai_yaw + np.pi) % (2.0 * np.pi) - np.pi
+                        _cur_d = float((ai_px - ai_start_pos[0]) * ai_move_dir[0] + (ai_pz - ai_start_pos[1]) * ai_move_dir[1])
+                        ai_yaw += diff_y * (0.32 if ai_state == "ROLL_TO_SLASH" else 0.28)
+                        ai_move_dir = np.array([np.sin(ai_yaw), np.cos(ai_yaw)], dtype=np.float32)
+                        ai_start_pos = np.array([ai_px - ai_move_dir[0] * _cur_d, ai_pz - ai_move_dir[1] * _cur_d], dtype=np.float32)
                 REST_SWING, REST_YAW, REST_ROLL, REST_ELBOW, REST_TWIST = -1.68, -0.18, 0.16, 0.78, -0.14
                 if ai_state in ("HEAVY_VERTICAL", "HEAVY_HORIZONTAL"):
                     # LEGENDARY DARK SOULS 1 2H BKGS HEAVY ATTACK (exact gravity-driven weight!):
@@ -5666,7 +5686,7 @@ def main():
 
         # --- Generic Articulated Enemies / Bosses: Render + Exact 3D Swept Capsule Combat ---
         if generic_enemies:
-            if estus_flasks > 0 and player_hp <= 18.0 and ai_state == "WALK":
+            if estus_flasks > 0 and player_hp <= 28.0 and ai_state in ("APPROACH", "DISENGAGE"):
                 estus_flasks -= 1
                 player_hp = min(max_hp, player_hp + 58.0)
                 for _ in range(12):
@@ -5745,11 +5765,14 @@ def main():
                     sfx_events.append(("hit_heavy", i / FPS))
                     slowmo_timer = max(slowmo_timer, 0.22)
                 elif _ev["player_parried"]:
-                    # Sekiro / Dark Souls Just-Guard Parry! Zero HP chip + golden spark burst + slow-mo punch-in!
+                    # Sekiro / Dark Souls Just-Guard Parry! Zero HP chip + golden spark burst + slow-mo punch-in + counter-cancel!
                     player_stamina = max(0.0, player_stamina - _ev["player_stam_dmg"])
-                    stamina_delay = 0.30
+                    stamina_delay = 0.25
                     parry_flash_timer = 0.24
                     guard_recoil = 0.45
+                    ai_timer = max(ai_timer, ai_dur - 0.12)
+                    dodge_cd = 0.0
+                    atk_cd = 0.0
                     sfx_events.append(("parry", i / FPS))
                     slowmo_timer = max(slowmo_timer, 0.28)
                     cam_zoom_punch = max(cam_zoom_punch, 0.92)
