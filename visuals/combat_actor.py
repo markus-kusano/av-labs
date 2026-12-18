@@ -186,8 +186,12 @@ def step_actor_fsm(
     else:
         actor["u"] = float(np.clip(actor["timer"] / max(0.01, actor["dur"]), 0.0, 1.0))
         meta = spec.moves.get(actor["state"], {})
-        trk_lim = float(meta.get("track_end", 0.0))
-        if actor["u"] < trk_lim:
+        trk_wins = meta.get("track_windows")
+        if trk_wins is not None:
+            can_trk = any(w0 <= actor["u"] < w1 for w0, w1 in trk_wins)
+        else:
+            can_trk = actor["u"] < float(meta.get("track_end", 0.0))
+        if can_trk:
             dy = (des_yaw - actor["yaw"] + np.pi) % (2.0 * np.pi) - np.pi
             trk_spd = float(meta.get("track_speed", 3.8))
             actor["yaw"] += float(np.clip(dy, -trk_spd * adt, trk_spd * adt))
