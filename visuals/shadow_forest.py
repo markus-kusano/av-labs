@@ -8,12 +8,14 @@ Stage 17M: Endless Procedural Shadow Forest + Disappearing Tunnel + AI Combat Lo
 - Explosive low-vertical sideways lunge-jump dodges (L/R), backflip, roll, vertical/horizontal slash, roll-to-slash
 - Spawning pastel-purple unicorn waves & Mr. Teehee's autonomous AI combat loop
 """
+import os
 import subprocess
 import sys
 import time
 import numpy as np
 import moderngl
 from PIL import Image, ImageDraw, ImageFont
+from combat_sfx import mix_combat_sfx
 from rig import (
     ArmPose,
     Pose,
@@ -882,6 +884,41 @@ def make_hud_hearts_image(hp: float, max_hp: float = 100.0, stamina: float = 100
     return im
 
 
+def make_boss_hud_image(name: str, hp: float, max_hp: float = 260.0, hp_trail: float = None) -> Image.Image:
+    """Dark Souls bottom-center Boss HP Bar with serif/bold boss title & trailing yellow damage chunk."""
+    im = Image.new("RGBA", (640, 66), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    try:
+        f_title = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf", 22)
+    except Exception:
+        try:
+            f_title = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 21)
+        except Exception:
+            f_title = ImageFont.load_default()
+    # Boss title with crisp drop shadow (Dark Souls style)
+    tx, ty = 14, 4
+    d.text((tx + 2, ty + 2), name, font=f_title, fill=(8, 4, 14, 235))
+    d.text((tx, ty), name, font=f_title, fill=(252, 236, 246, 255))
+
+    # Wide crimson Boss HP bar with ornate pale-gold/rose border
+    bx0, by0, bx1, by1 = 12, 34, 628, 54
+    d.rectangle([bx0 - 2, by0 - 2, bx1 + 2, by1 + 2], fill=(14, 8, 20, 235), outline=(228, 178, 198, 248), width=2)
+    d.rectangle([bx0 + 1, by0 + 1, bx1 - 1, by1 - 1], fill=(38, 14, 28, 228))
+    inner_w = (bx1 - bx0) - 4
+    hp_frac = max(0.0, min(1.0, float(hp) / max(1.0, float(max_hp))))
+    tr_val = float(hp) if hp_trail is None else max(float(hp), float(hp_trail))
+    tr_frac = max(0.0, min(1.0, tr_val / max(1.0, float(max_hp))))
+    tr_w = int(round(inner_w * tr_frac))
+    hp_w = int(round(inner_w * hp_frac))
+    if tr_w > hp_w:
+        d.rectangle([bx0 + 2, by0 + 2, bx0 + 2 + tr_w, by1 - 2], fill=(248, 204, 82, 248))
+    if hp_w > 0:
+        d.rectangle([bx0 + 2, by0 + 2, bx0 + 2 + hp_w, by1 - 2], fill=(198, 28, 66, 252))
+        d.rectangle([bx0 + 2, by0 + 2, bx0 + 2 + hp_w, by0 + 6], fill=(248, 108, 142, 255))
+        d.line([(bx0 + 2, by1 - 3), (bx0 + 2 + hp_w, by1 - 3)], fill=(116, 12, 36, 255))
+    return im
+
+
 def make_fairy_wing_mesh(length=0.28, width=0.11, col=(1.0, 0.88, 0.96)):
     """Detailed sculpted teardrop dragonfly fairy wing with delicate inner vein ribs!"""
     pts_top = []
@@ -1366,6 +1403,22 @@ def main():
         tex_hud = ctx.texture((260, 56), 4, make_hud_hearts_image(100.0, 100.0, 100.0, 100.0).tobytes())
     tex_hud.filter = (moderngl.LINEAR, moderngl.LINEAR)
 
+    # Dedicated Combat VFX meshes: metallic parry/block spark streaks & expanding ground shockwave rings!
+    spark_mesh = upload_mesh(make_box(0.032, 0.24, 0.032, (1.0, 0.94, 0.56)))
+    shockwave_mesh = upload_mesh(make_lathe([
+        (0.80, 0.03), (1.00, 0.03), (0.98, 0.00), (0.78, 0.00),
+    ], segs=22, color=(1.0, 0.78, 0.94)))
+    boss_hud_quad = upload_mesh(np.array([
+        -0.62, -0.94, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
+         0.62, -0.94, 0.0,  0, 0, 1,  1, 1,  1, 1, 1,
+         0.62, -0.78, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
+        -0.62, -0.94, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
+         0.62, -0.78, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
+        -0.62, -0.78, 0.0,  0, 0, 1,  0, 0,  1, 1, 1,
+    ], dtype=np.float32))
+    tex_boss_hud = ctx.texture((640, 66), 4, make_boss_hud_image("HAM-BEAR, THE TURKEY MAULER", 260.0, 260.0).tobytes())
+    tex_boss_hud.filter = (moderngl.LINEAR, moderngl.LINEAR)
+
     # Zombie Crumbin Meshes (rotting corpse-lavender-gray blob, bruised slate-teal belly, sickly zombie eyes & faded mane!)
     uni_upper_body = upload_mesh(make_lathe([
         (0.50, 0.00), (0.49, 0.18), (0.42, 0.34), (0.26, 0.45), (0.01, 0.49)
@@ -1503,6 +1556,19 @@ def main():
     ai_grab_pos = None
     parry_flash_timer = 0.0
     guard_recoil = 0.0
+    spark_puffs = []
+    shockwaves = []
+    afterimages = []
+    sfx_events = []
+    slowmo_timer = 0.0
+    cam_zoom_punch = 0.0
+    boss_hp_trail = 260.0
+    last_boss_hp = 260
+    last_boss_tr = 260
+    prev_slash_sfx = False
+    prev_hb_state = "HAM_WALK"
+    hb_slam_sfx_fired = False
+    p_slam_sfx_fired = False
     rng = np.random.default_rng(777)
 
     cam_eye_s = np.array([0.0, 2.0, 1.2], dtype=np.float32)
@@ -1746,6 +1812,13 @@ def main():
     dt_p = 1.0 / FPS
     for i in range(num_frames):
         t = (i / FPS) + (7.6 if SKIP_INTRO else 0.0)
+        if slowmo_timer > 0.0:
+            sim_dt = dt_p * 0.35
+            slowmo_timer = max(0.0, slowmo_timer - dt_p)
+        else:
+            sim_dt = dt_p
+        if cam_zoom_punch > 0.0:
+            cam_zoom_punch = max(0.0, cam_zoom_punch - dt_p * 1.85)
 
         rag_pitch = 0.0
         rag_roll = 0.0
@@ -2646,7 +2719,30 @@ def main():
                 "BACKSTEP_ATTACK", "ROLL_TO_SLASH", "RUNNING_ATTACK",
             )
             for ge in generic_enemies:
-                step_actor_fsm(ge, ai_px, ai_pz, dt_p, t, terrain_h, rng, target_attacking=_player_is_attacking)
+                step_actor_fsm(ge, ai_px, ai_pz, sim_dt, t, terrain_h, rng, target_attacking=_player_is_attacking)
+                _hb_st = ge["state"]
+                if _hb_st != prev_hb_state:
+                    hb_slam_sfx_fired = False
+                    if _hb_st == "SLINKY_KICK":
+                        sfx_events.append(("slinky_stretch", i / FPS + 0.28))
+                    prev_hb_state = _hb_st
+                if _hb_st == "TURKEY_HOOK_3" and ge["u"] >= 0.48 and not hb_slam_sfx_fired:
+                    hb_slam_sfx_fired = True
+                    sfx_events.append(("slam", i / FPS))
+                    _sx_h = ge["x"] + float(np.sin(ge["yaw"])) * 1.15
+                    _sz_h = ge["z"] + float(np.cos(ge["yaw"])) * 1.15
+                    shockwaves.append({
+                        "pos": np.array([_sx_h, terrain_h(_sx_h, _sz_h) + 0.06, _sz_h], dtype=np.float32),
+                        "age": 0.0, "life": 0.42, "max_r": 2.9, "col": (1.0, 0.55, 0.78),
+                    })
+                if _hb_st in ("HAM_DASH", "SLINKY_KICK") and (i % 2 == 0) and ge["pose"] is not None:
+                    _gj = eval_skeleton(ge["pose"], ge["spec"].rig, ge["x"], ge["y"], ge["z"], ge["yaw"], terrain_h_fn=terrain_h)
+                    afterimages.append({
+                        "kind": "bear", "joints": _gj, "pose": ge["pose"], "t": t,
+                        "age": 0.0, "life": 0.24,
+                    })
+                    if len(afterimages) > 10:
+                        afterimages.pop(0)
 
             # TODO(generic-enemies): Remove legacy enemy pools (living, aggro_stigs, aggro_papas, aggro_cakes) once migrated.
             living = [e for e in enemies if e["state"] in ("SPAWN", "CHASE", "DODGE", "WINDUP", "COMBO_PAUSE", "LUNGE", "RECOVER", "FLINCH")]
@@ -2802,7 +2898,7 @@ def main():
             if teehee_hitstop > 0.0:
                 teehee_hitstop = max(0.0, teehee_hitstop - dt_p)
             else:
-                ai_timer += dt_p
+                ai_timer += sim_dt
 
             # --- Multi-Enemy Personal-Space Repulsion Steering (prevents walking into any bystander) ---
             all_hostiles = combat_pool
@@ -4101,10 +4197,10 @@ def main():
                 elif ai_state == "LAUNCHED":
                     # Melee-style 3D Ballistic Launch -> Ground Bounce -> Tech-Roll Recovery!
                     lvx, lvy, lvz = ai_launch_vel if ai_launch_vel is not None else (0.0, 0.0, 0.0)
-                    lvy -= 14.5 * dt_p
-                    ai_px += lvx * dt_p
-                    ai_pz += lvz * dt_p
-                    ai_launch_y += lvy * dt_p
+                    lvy -= 14.5 * sim_dt
+                    ai_px += lvx * sim_dt
+                    ai_pz += lvz * sim_dt
+                    ai_launch_y += lvy * sim_dt
                     g_floor = terrain_h(ai_px, ai_pz) + 0.34
                     if ai_launch_y <= g_floor:
                         ai_launch_y = g_floor
@@ -4114,6 +4210,11 @@ def main():
                             lvz *= 0.62
                             ai_launch_bounces = 1
                             cam_shake = max(cam_shake, 0.24)
+                            sfx_events.append(("bounce", i / FPS))
+                            shockwaves.append({
+                                "pos": np.array([ai_px, g_floor - 0.28, ai_pz], dtype=np.float32),
+                                "age": 0.0, "life": 0.36, "max_r": 2.1, "col": (0.98, 0.72, 0.94),
+                            })
                             for _ in range(6):
                                 dust_puffs.append({
                                     "pos": np.array([ai_px + float(rng.uniform(-0.25, 0.25)), g_floor + 0.05, ai_pz + float(rng.uniform(-0.25, 0.25))], dtype=np.float32),
@@ -4634,10 +4735,10 @@ def main():
                 side_z =  duel_dir_x * 0.88 - duel_dir_z * 0.48
                 sn = float(np.hypot(side_x, side_z)) + 1e-6
                 side_x, side_z = side_x / sn, side_z / sn
-                d_cam = float(np.clip(4.8 + sep * 0.55, 5.4, 8.2))
+                d_cam = float(np.clip(4.8 + sep * 0.55 - cam_zoom_punch * 1.55, 3.8, 8.2))
                 eye_x = mx + side_x * d_cam
                 eye_z = mz + side_z * d_cam
-                eye_y = max(my + 2.45, terrain_h(eye_x, eye_z) + 1.55)
+                eye_y = max(my + 2.45 - cam_zoom_punch * 0.45, terrain_h(eye_x, eye_z) + 1.40)
                 des_eye = np.array([eye_x, eye_y, eye_z], dtype=np.float32)
                 des_tgt = np.array([mx, my + 0.55, mz], dtype=np.float32)
             elif MOVESET_DEMO:
@@ -5405,16 +5506,34 @@ def main():
                 draw(gs_blade, sw_mat @ mat4_translate(0, 0.22, 0))
 
             if show_slash:
+                if not prev_slash_sfx:
+                    sfx_events.append(("whoosh", i / FPS))
+                    p_slam_sfx_fired = False
                 base_w = socket_world_pos(tj, "weapon_r_raw", (0.0, 0.28, 0.0))
                 tip_w = socket_world_pos(tj, "weapon_r_raw", (0.0, 1.96, 0.0))
                 trail_history.append([base_w, tip_w, 0.0])
                 if ground_slam_dust:
+                    if not p_slam_sfx_fired:
+                        p_slam_sfx_fired = True
+                        sfx_events.append(("slam", i / FPS))
+                        shockwaves.append({
+                            "pos": np.array([tip_w[0], terrain_h(tip_w[0], tip_w[2]) + 0.06, tip_w[2]], dtype=np.float32),
+                            "age": 0.0, "life": 0.38, "max_r": 2.4, "col": (1.0, 0.72, 0.94),
+                        })
                     for _ in range(3):
                         dust_puffs.append({
                             "pos": np.array([tip_w[0] + float(rng.uniform(-0.22, 0.22)), terrain_h(tip_w[0], tip_w[2]) + 0.14, tip_w[2] + float(rng.uniform(-0.22, 0.22))], dtype=np.float32),
                             "vel": np.array([float(rng.uniform(-1.6, 1.6)), float(rng.uniform(0.5, 1.4)), float(rng.uniform(-1.6, 1.6))], dtype=np.float32),
                             "age": 0.0, "life": 0.55,
                         })
+            prev_slash_sfx = bool(show_slash)
+            if ai_state in ("ROLL", "DODGE_LEFT", "DODGE_RIGHT", "DODGE_BACK") and (i % 2 == 0):
+                afterimages.append({
+                    "kind": "teehee", "joints": tj, "sword_in_hand": sword_in_hand,
+                    "age": 0.0, "life": 0.22,
+                })
+                if len(afterimages) > 10:
+                    afterimages.pop(0)
 
         if DEMO_BEAR:
             draw(shadow_mesh, mat4_translate(bear_x, terrain_h(bear_x, bear_z) + 0.03, bear_z) @ mat4_scale(1.45, 1.0, 1.45))
@@ -5520,6 +5639,14 @@ def main():
                 teehee_hitstop = max(teehee_hitstop, _ev["teehee_hitstop"])
                 if _ev["actor_hit"]:
                     ai_hit_done = True
+                    sfx_events.append(("hit_heavy" if _is_hvy_p else "hit_light", i / FPS))
+                    if _is_lnch_p:
+                        slowmo_timer = max(slowmo_timer, 0.26)
+                        cam_zoom_punch = max(cam_zoom_punch, 0.85)
+                        shockwaves.append({
+                            "pos": np.array([ge["x"], terrain_h(ge["x"], ge["z"]) + 0.08, ge["z"]], dtype=np.float32),
+                            "age": 0.0, "life": 0.40, "max_r": 2.7, "col": (1.0, 0.78, 0.96),
+                        })
                 if _ev["grab_pos"] is not None:
                     ai_grab_pos = _ev["grab_pos"]
                 if _ev["grab_tick_dmg"] > 0.0:
@@ -5531,6 +5658,8 @@ def main():
                     ai_dur = 2.5
                     ai_grab_pos = _ev["grab_pos"]
                     player_hit_flash = 0.35
+                    sfx_events.append(("grab", i / FPS))
+                    cam_zoom_punch = max(cam_zoom_punch, 0.75)
                     _p_vuln = False
                 elif _ev["grab_release"] and ai_state == "GRABBED":
                     # Yeet Mr. Teehee across the clearing into Melee LAUNCHED + ground bounce!
@@ -5543,18 +5672,27 @@ def main():
                     ai_launch_bounces = 0
                     ai_grab_pos = None
                     invuln_timer = 0.65
+                    sfx_events.append(("hit_heavy", i / FPS))
+                    slowmo_timer = max(slowmo_timer, 0.22)
                 elif _ev["player_parried"]:
-                    # Sekiro / Dark Souls Just-Guard Parry! Zero HP chip + golden spark burst!
+                    # Sekiro / Dark Souls Just-Guard Parry! Zero HP chip + golden spark burst + slow-mo punch-in!
                     player_stamina = max(0.0, player_stamina - _ev["player_stam_dmg"])
                     stamina_delay = 0.30
                     parry_flash_timer = 0.24
                     guard_recoil = 0.45
+                    sfx_events.append(("parry", i / FPS))
+                    slowmo_timer = max(slowmo_timer, 0.28)
+                    cam_zoom_punch = max(cam_zoom_punch, 0.92)
                     _sp_pt = _ev["hit_pt"] if _ev["hit_pt"] is not None else np.array([ai_px, py + 0.9, ai_pz], dtype=np.float32)
-                    for _ in range(10):
-                        dust_puffs.append({
-                            "pos": _sp_pt.copy() + np.array([float(rng.uniform(-0.12, 0.12)), float(rng.uniform(-0.12, 0.12)), float(rng.uniform(-0.12, 0.12))], dtype=np.float32),
-                            "vel": np.array([float(rng.uniform(-3.6, 3.6)), float(rng.uniform(0.8, 3.4)), float(rng.uniform(-3.6, 3.6))], dtype=np.float32),
-                            "age": 0.0, "life": 0.36,
+                    shockwaves.append({
+                        "pos": np.array([_sp_pt[0], terrain_h(_sp_pt[0], _sp_pt[2]) + 0.08, _sp_pt[2]], dtype=np.float32),
+                        "age": 0.0, "life": 0.36, "max_r": 2.6, "col": (1.0, 0.94, 0.56),
+                    })
+                    for _ in range(18):
+                        spark_puffs.append({
+                            "pos": _sp_pt.copy() + np.array([float(rng.uniform(-0.08, 0.08)), float(rng.uniform(-0.08, 0.08)), float(rng.uniform(-0.08, 0.08))], dtype=np.float32),
+                            "vel": np.array([float(rng.uniform(-6.2, 6.2)), float(rng.uniform(1.4, 5.8)), float(rng.uniform(-6.2, 6.2))], dtype=np.float32),
+                            "age": 0.0, "life": float(rng.uniform(0.24, 0.44)),
                         })
                     _p_vuln = False
                 elif _ev["player_blocked"]:
@@ -5563,14 +5701,20 @@ def main():
                     player_stamina = max(0.0, player_stamina - _ev["player_stam_dmg"])
                     stamina_delay = 0.55
                     guard_recoil = 1.0
+                    sfx_events.append(("block", i / FPS))
                     _sp_pt = _ev["hit_pt"] if _ev["hit_pt"] is not None else np.array([ai_px, py + 0.9, ai_pz], dtype=np.float32)
-                    for _ in range(6):
-                        dust_puffs.append({
-                            "pos": _sp_pt.copy() + np.array([float(rng.uniform(-0.12, 0.12)), float(rng.uniform(-0.12, 0.12)), float(rng.uniform(-0.12, 0.12))], dtype=np.float32),
-                            "vel": np.array([float(rng.uniform(-2.6, 2.6)), float(rng.uniform(0.6, 2.4)), float(rng.uniform(-2.6, 2.6))], dtype=np.float32),
-                            "age": 0.0, "life": 0.34,
+                    for _ in range(10):
+                        spark_puffs.append({
+                            "pos": _sp_pt.copy() + np.array([float(rng.uniform(-0.08, 0.08)), float(rng.uniform(-0.08, 0.08)), float(rng.uniform(-0.08, 0.08))], dtype=np.float32),
+                            "vel": np.array([float(rng.uniform(-4.4, 4.4)), float(rng.uniform(0.9, 4.2)), float(rng.uniform(-4.4, 4.4))], dtype=np.float32),
+                            "age": 0.0, "life": float(rng.uniform(0.20, 0.38)),
                         })
                     if player_stamina <= 0.0:
+                        sfx_events.append(("guard_break", i / FPS))
+                        shockwaves.append({
+                            "pos": np.array([ai_px, terrain_h(ai_px, ai_pz) + 0.08, ai_pz], dtype=np.float32),
+                            "age": 0.0, "life": 0.42, "max_r": 2.8, "col": (1.0, 0.48, 0.52),
+                        })
                         start_ai_move("GUARD_BREAK")
                     _p_vuln = False
                 elif _ev["player_hit"]:
@@ -5578,6 +5722,7 @@ def main():
                     player_hp = max(4.0, player_hp - _ev["player_dmg"])
                     invuln_timer = 0.55
                     player_hit_flash = 0.45
+                    sfx_events.append(("hit_heavy" if _is_hvy_e else "hit_light", i / FPS))
                     _kdx, _kdz = ai_px - ge["x"], ai_pz - ge["z"]
                     _kd = float(np.hypot(_kdx, _kdz)) + 1e-6
                     if _ev["player_launched"]:
@@ -5588,6 +5733,12 @@ def main():
                         ai_launch_y = terrain_h(ai_px, ai_pz) + 0.72
                         ai_launch_vel = ((_kdx / _kd) * 4.8, 5.4, (_kdz / _kd) * 4.8)
                         ai_launch_bounces = 0
+                        slowmo_timer = max(slowmo_timer, 0.24)
+                        cam_zoom_punch = max(cam_zoom_punch, 0.80)
+                        shockwaves.append({
+                            "pos": np.array([ai_px, terrain_h(ai_px, ai_pz) + 0.08, ai_pz], dtype=np.float32),
+                            "age": 0.0, "life": 0.38, "max_r": 2.4, "col": (1.0, 0.62, 0.86),
+                        })
                     else:
                         ai_state = "FLINCH"
                         ai_timer = 0.0
@@ -5657,6 +5808,72 @@ def main():
                 new_blood.append(bl)
         blood_puffs = new_blood
 
+        # Directional golden-white metallic sparks (parry / greatsword block!)
+        new_sparks = []
+        for sp in spark_puffs:
+            sp["age"] += dt_p
+            if sp["age"] < sp["life"]:
+                sp["vel"][1] -= 11.5 * dt_p
+                sp["pos"] += sp["vel"] * dt_p
+                al_sp = max(0.0, 1.0 - (sp["age"] / sp["life"]) ** 1.3)
+                vx, vy, vz = float(sp["vel"][0]), float(sp["vel"][1]), float(sp["vel"][2])
+                spd = float(np.sqrt(vx * vx + vy * vy + vz * vz)) + 1e-6
+                yaw_sp = float(np.arctan2(vx, vz))
+                pitch_sp = float(np.arccos(np.clip(vy / spd, -1.0, 1.0)))
+                len_sp = float(np.clip(spd * 0.16, 0.35, 1.45)) * (0.4 + 0.6 * al_sp)
+                m_sp = (
+                    mat4_translate(sp["pos"][0], sp["pos"][1], sp["pos"][2])
+                    @ mat4_rot_y(yaw_sp)
+                    @ mat4_rot_x(pitch_sp)
+                    @ mat4_scale(0.85, len_sp, 0.85)
+                )
+                draw(spark_mesh, m_sp, emissive=2.1, alpha=al_sp)
+                new_sparks.append(sp)
+        spark_puffs = new_sparks
+
+        # Expanding glowing ground shockwave rings (slams, launches, parries, bounces!)
+        new_sw = []
+        ctx.depth_mask = False
+        for sw in shockwaves:
+            sw["age"] += dt_p
+            if sw["age"] < sw["life"]:
+                u_sw = sw["age"] / sw["life"]
+                r_sw = 0.35 + (sw["max_r"] - 0.35) * (1.0 - (1.0 - u_sw) ** 2.4)
+                al_sw = max(0.0, 0.78 * (1.0 - u_sw) ** 1.4)
+                draw(
+                    shockwave_mesh,
+                    mat4_translate(sw["pos"][0], sw["pos"][1], sw["pos"][2]) @ mat4_scale(r_sw, 1.0 + (1.0 - u_sw) * 1.4, r_sw),
+                    emissive=1.55,
+                    alpha=al_sw,
+                )
+                new_sw.append(sw)
+        shockwaves = new_sw
+
+        # Translucent neon-pink/violet glitch ghost afterimages (HAM_DASH, SLINKY_KICK, Teehee ROLL/DODGE!)
+        new_ai_g = []
+        for ag in afterimages:
+            ag["age"] += dt_p
+            if ag["age"] < ag["life"]:
+                al_g = max(0.0, 0.32 * (1.0 - ag["age"] / ag["life"]) ** 1.2)
+                def _ghost_draw(vao, model_mat, tex=None, emissive=0.0, alpha=1.0, **kw):
+                    draw(vao, model_mat, tex=None, emissive=1.15, alpha=al_g)
+                if ag["kind"] == "bear":
+                    draw_ham_bear(_ghost_draw, ag["joints"], ham_bear_meshes, ag["pose"], t=ag["t"])
+                else:
+                    gj = ag["joints"]
+                    _ghost_draw(lower_skirt, gj["pelvis"])
+                    _ghost_draw(upper_torso, gj["torso"])
+                    _ghost_draw(skin_head, gj["head"])
+                    draw_limbs(_ghost_draw, gj, {
+                        "upper_arm": upper_arm_mesh, "elbow": elbow_joint, "forearm": forearm_mesh,
+                        "thigh": thigh_mesh, "knee": knee_joint, "shin": shin_boot_mesh,
+                    })
+                    if ag.get("sword_in_hand"):
+                        _ghost_draw(gs_blade, gj["weapon_r"] @ mat4_translate(0, 0.22, 0))
+                new_ai_g.append(ag)
+        afterimages = new_ai_g
+        ctx.depth_mask = True
+
         # Floating Pastel-Pink Recovery Heart Drops (classic Zelda blink-out in final 2.0s before despawning!)
         for hd in heart_drops:
             age_h = t - hd["t0"]
@@ -5702,6 +5919,22 @@ def main():
             last_hud_stam = cur_stam_i
         ctx.disable(moderngl.DEPTH_TEST)
         draw(hud_quad, mat4_identity(), tex=tex_hud, is_hud=1)
+        # Bottom-Center Dark Souls Boss HP Bar (when fighting Ham-Bear or any generic boss!)
+        if DEMO_FIGHT and generic_enemies:
+            _b0 = generic_enemies[0]
+            _b_hp = float(_b0["hp"])
+            _b_max = float(_b0["max_hp"])
+            if boss_hp_trail > _b_hp:
+                boss_hp_trail = max(_b_hp, boss_hp_trail - 48.0 * dt_p)
+            else:
+                boss_hp_trail = _b_hp
+            _b_hpi = int(round(_b_hp))
+            _b_tri = int(round(boss_hp_trail))
+            if _b_hpi != last_boss_hp or _b_tri != last_boss_tr:
+                tex_boss_hud.write(make_boss_hud_image("HAM-BEAR, THE TURKEY MAULER", _b_hp, _b_max, hp_trail=boss_hp_trail).tobytes())
+                last_boss_hp = _b_hpi
+                last_boss_tr = _b_tri
+            draw(boss_hud_quad, mat4_identity(), tex=tex_boss_hud, is_hud=1)
         ctx.enable(moderngl.DEPTH_TEST)
 
         raw = fbo.read(components=3)
@@ -5713,6 +5946,22 @@ def main():
     if ret != 0:
         err = open("/tmp/ffmpeg_stage17zy.log", "r").read()
         raise RuntimeError(f"FFmpeg failed:\n{err}")
+
+    # Mix frame-accurate procedural combat SFX onto the DnB soundtrack & remux losslessly!
+    if sfx_events:
+        print(f"Mixing {len(sfx_events)} procedural combat SFX events onto soundtrack...", flush=True)
+        mixed_wav = "/tmp/mixed_combat_sfx.wav"
+        mix_combat_sfx(WAV_PATH, mixed_wav, sfx_events, DURATION)
+        tmp_mp4 = "/tmp/out_with_sfx.mp4"
+        remux = subprocess.run([
+            "ffmpeg", "-y", "-i", OUT_MP4, "-i", mixed_wav,
+            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+            "-map", "0:v:0", "-map", "1:a:0", "-shortest", tmp_mp4,
+        ], capture_output=True, text=True)
+        if remux.returncode == 0:
+            os.replace(tmp_mp4, OUT_MP4)
+        else:
+            print(f"Warning: SFX remux failed: {remux.stderr[-300:]}", flush=True)
     print(f"Done in {time.time() - t0:.1f}s! Saved {OUT_MP4}", flush=True)
 
 

@@ -416,6 +416,27 @@ def eval_skeleton(
         th_m = p_root @ mat4_translate(side * spec.hip_x, spec.hip_y, 0.0) @ mat4_rot_z(l_roll) @ mat4_rot_x(l_ang)
         sh_m = th_m @ mat4_translate(0.0, -spec.thigh_len, 0.0) @ mat4_rot_x(k_ang)
         ft_m = sh_m @ mat4_translate(0.0, -spec.shin_len, 0.0)
+        # 2-Bone Foot-IK Terrain Ground-Pinning: prevents planted feet from clipping through rolling hills!
+        if terrain_h_fn is not None and not pose.is_rolling and abs(pose.rag_pitch) < 0.25 and abs(pose.pelvis_pitch) < 1.1:
+            _ft_w = ft_m[:3, 3]
+            _gy = float(terrain_h_fn(float(_ft_w[0]), float(_ft_w[2]))) + 0.03 * spec.root_scale
+            if _ft_w[1] < _gy:
+                _hip_w = th_m[:3, 3]
+                _tgt_w = np.array([_ft_w[0], _gy, _ft_w[2]], dtype=np.float32)
+                _rs = spec.root_scale
+                _fwd_pole = p_root[:3, 2]
+                _pn = float(np.linalg.norm(_fwd_pole)) + 1e-6
+                _knee_w = solve_2bone_ik(_hip_w, _tgt_w, spec.thigh_len * _rs, spec.shin_len * _rs, _fwd_pole / _pn)
+                _th_ik = make_limb_mat(_hip_w, _knee_w, spec.thigh_len)
+                _sh_ik = make_limb_mat(_knee_w, _tgt_w, spec.shin_len)
+                if _rs != 1.0:
+                    _th_ik = _th_ik @ mat4_scale(_rs, 1.0, _rs)
+                    _sh_ik = _sh_ik @ mat4_scale(_rs, 1.0, _rs)
+                th_m = _th_ik
+                sh_m = _sh_ik
+                ft_m = mat4_translate(float(_tgt_w[0]), float(_tgt_w[1]), float(_tgt_w[2]))
+                if _rs != 1.0:
+                    ft_m = ft_m @ mat4_scale(_rs, _rs, _rs)
         joints[f"thigh_{key}"] = th_m
         joints[f"knee_{key}"] = sh_m
         joints[f"shin_{key}"] = sh_m
@@ -516,4 +537,75 @@ def swept_capsule_hit(
         if md <= radius_sum:
             return True, 0.5 * (mc1 + mc2)
     return False, best_pt
+
+
+class SpringChain:
+    """Reusable Verlet/spring secondary-motion chain solver for capes, scarves, tails, or tendrils."""
+
+    def __init__(
+        self,
+        num_nodes: int = 6,
+        seg_len: float = 0.18,
+        gravity: float = -9.8,
+        drag: float = 0.88,
+        constraint_iters: int = 4,
+    ):
+        self.num_nodes = max(2, int(num_nodes))
+        self.seg_len = float(seg_len)
+        self.gravity = float(gravity)
+        self.drag = float(drag)
+        self.constraint_iters = int(constraint_iters)
+        self.pos: Optional[np.ndarray] = None
+        self.prev: Optional[np.ndarray] = None
+
+    def reset(self, anchor_pos: np.ndarray) -> None:
+        a = np.asarray(anchor_pos, dtype=np.float32)
+        self.pos = np.array([a + np.array([0.0, -i * self.seg_len, 0.0], dtype=np.float32) for i in range(self.num_nodes)], dtype=np.float32)
+        self.prev = self.pos.copy()
+
+    def step(
+        self,
+        anchor_pos: np.ndarray,
+        dt: float,
+        terrain_h_fn: Optional[Callable[[float, float], float]] = None,
+        wind_vec: Optional[np.ndarray] = None,
+    ) -> np.ndarray:
+        a = np.asarray(anchor_pos, dtype=np.float32)
+        if self.pos is None:
+            self.reset(a)
+        dt2 = float(dt * dt)
+        acc = np.array([0.0, self.gravity, 0.0], dtype=np.float32)
+        if wind_vec is not None:
+            acc = acc + np.asarray(wind_vec, dtype=np.float32)
+        nxt = self.pos.copy()
+        nxt[0] = a
+        for idx in range(1, self.num_nodes):
+            vel = (self.pos[idx] - self.prev[idx]) * self.drag
+            nxt[idx] = self.pos[idx] + vel + acc * dt2
+        self.prev = self.pos
+        self.pos = nxt
+        for _ in range(self.constraint_iters):
+            self.pos[0] = a
+            for idx in range(1, self.num_nodes):
+                dv = self.pos[idx] - self.pos[idx - 1]
+                d = float(np.linalg.norm(dv)) + 1e-6
+                corr = dv * ((d - self.seg_len) / d)
+                if idx == 1:
+                    self.pos[idx] -= corr
+                else:
+                    self.pos[idx - 1] += corr * 0.35
+                    self.pos[idx] -= corr * 0.65
+            if terrain_h_fn is not None:
+                for idx in range(1, self.num_nodes):
+                    gy = float(terrain_h_fn(float(self.pos[idx, 0]), float(self.pos[idx, 2]))) + 0.06
+                    if self.pos[idx, 1] < gy:
+                        self.pos[idx, 1] = gy
+        return self.pos
+
+    def segment_matrices(self, seg_mesh_len: Optional[float] = None) -> list:
+        if self.pos is None:
+            return []
+        mlen = self.seg_len if seg_mesh_len is None else float(seg_mesh_len)
+        return [make_limb_mat(self.pos[i], self.pos[i + 1], mlen) for i in range(self.num_nodes - 1)]
+
 
