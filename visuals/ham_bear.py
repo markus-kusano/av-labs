@@ -62,17 +62,17 @@ HAM_BEAR_MOVES = {
     # Locomotion / utility / hit-react
     "HAM_DASH": {
         "enabled": True, "dur": 0.56, "demo_dur": 0.85, "track_end": 0.76, "track_speed": 7.0,
-        "no_entry_yaw_snap": True, "end_cd": 0.15, "active": None, "threat_range": 0.00, "is_heavy": False,
+        "no_entry_yaw_snap": True, "end_cd": 0.15, "active": None, "threat_range": 0.00, "is_heavy": False, "dmg": 0,
         "category": "gap_close",
         "chains": ({"at_u": 0.78, "max_dist": 2.85, "prob": 1.0, "next": "HAM_BITE"},),
     },
-    "HAM_BITE":      {"enabled": True,  "dur": 1.15, "demo_dur": 1.35, "track_end": 0.28, "active": (0.31, 0.45), "threat_range": 2.65, "is_heavy": True,  "category": "dash_followup"},
-    "BELLY_PAT":     {"enabled": True,  "dur": 2.10, "demo_dur": 2.40, "track_end": 0.00, "active": None,         "threat_range": 0.00, "is_heavy": False, "category": "taunt"},
-    "FLINCH":        {"enabled": True,  "dur": 0.58, "demo_dur": 0.65, "track_end": 0.00, "active": None,         "threat_range": 0.00, "is_heavy": False, "category": "hitreact"},
+    "HAM_BITE":      {"enabled": True,  "dur": 1.15, "demo_dur": 1.35, "track_end": 0.28, "active": (0.31, 0.45), "threat_range": 2.65, "is_heavy": True,  "dmg": 16, "category": "dash_followup"},
+    "BELLY_PAT":     {"enabled": True,  "dur": 2.10, "demo_dur": 2.40, "track_end": 0.00, "active": None,         "threat_range": 0.00, "is_heavy": False, "dmg": 0,  "category": "taunt"},
+    "FLINCH":        {"enabled": True,  "dur": 0.58, "demo_dur": 0.65, "track_end": 0.00, "active": None,         "threat_range": 0.00, "is_heavy": False, "dmg": 0,  "category": "hitreact"},
     # Saved original Crab Kick (disabled in active combat AI without commenting out; still renderable via --demo-bear=CRAB_KICK)
     "CRAB_KICK": {
         "enabled": False, "dur": 2.45, "demo_dur": 2.80, "track_end": 0.24, "active": (0.35, 0.47),
-        "threat_range": 2.15, "is_heavy": True, "category": "close_kick",
+        "threat_range": 2.15, "is_heavy": True, "dmg": 20, "category": "close_kick",
         "dust_events": (
             {"u0": 0.23, "u1": 0.30, "socket": "hand_r", "count": 2},
             {"u0": 0.55, "u1": 0.64, "socket": "foot_r", "count": 2},
@@ -81,7 +81,7 @@ HAM_BEAR_MOVES = {
     # Saved kick variants (disabled cleanly without commenting out; still renderable via --demo-bear=<MOVE>)
     "CAPOEIRA_KICK": {
         "enabled": False, "dur": 1.85, "demo_dur": 2.10, "track_end": 0.14, "active": (0.18, 0.34),
-        "threat_range": 2.55, "is_heavy": True, "category": "close_kick",
+        "threat_range": 2.55, "is_heavy": True, "dmg": 18, "category": "close_kick",
         "dust_events": (
             {"u0": 0.11, "u1": 0.17, "socket": "hand_r", "count": 2},
             {"u0": 0.50, "u1": 0.58, "socket": "foot_r", "count": 2},
@@ -89,7 +89,7 @@ HAM_BEAR_MOVES = {
     },
     "LIMBO_KICK": {
         "enabled": True, "dur": 1.80, "demo_dur": 2.05, "track_end": 0.12, "active": (0.17, 0.32),
-        "threat_range": 2.25, "is_heavy": True, "category": "close_kick",
+        "threat_range": 2.25, "is_heavy": True, "dmg": 18, "category": "close_kick",
         "dust_events": (
             {"u0": 0.12, "u1": 0.18, "socket": "hand_r", "count": 2},
             {"u0": 0.52, "u1": 0.60, "socket": "foot_r", "count": 2},
@@ -97,7 +97,7 @@ HAM_BEAR_MOVES = {
     },
     "FLASH_KICK": {
         "enabled": False, "dur": 1.65, "demo_dur": 1.90, "track_end": 0.10, "active": (0.14, 0.30),
-        "threat_range": 2.45, "is_heavy": True, "category": "close_kick",
+        "threat_range": 2.45, "is_heavy": True, "dmg": 17, "category": "close_kick",
         "dust_events": (
             {"u0": 0.39, "u1": 0.45, "socket": "hand_r", "count": 2},
             {"u0": 0.54, "u1": 0.62, "socket": "foot_r", "count": 2},
@@ -105,7 +105,7 @@ HAM_BEAR_MOVES = {
     },
     "SLINKY_KICK": {
         "enabled": True, "dur": 2.20, "demo_dur": 2.45, "track_end": 0.18, "active": (0.28, 0.74),
-        "threat_range": 3.85, "is_heavy": True, "category": "mid_kick",
+        "threat_range": 3.85, "is_heavy": True, "dmg": 14, "category": "mid_kick",  # 2-hit: 14 kick + 14 bite/maul = 28!
         "dust_events": (
             {"u0": 0.52, "u1": 0.60, "socket": "foot_l", "count": 2},
             {"u0": 0.62, "u1": 0.70, "socket": "hand_l", "count": 4, "spread": 0.28, "vx": 2.2, "vy": (0.7, 1.8), "life": 0.52, "shake": 0.24},
@@ -114,22 +114,22 @@ HAM_BEAR_MOVES = {
     # Turkey Maul punches
     "TURKEY_HOOK": {
         "enabled": True, "dur": 1.85, "demo_dur": 2.20, "track_end": 0.36, "active": (0.40, 0.56),
-        "threat_range": 2.65, "is_heavy": True, "category": "close_punch",
+        "threat_range": 2.65, "is_heavy": True, "dmg": 15, "category": "close_punch",
         "chains": ({"at_u": 0.56, "max_dist": 3.25, "prob": 0.74, "next": "TURKEY_HOOK_2"},),
     },
     "TURKEY_HOOK_2": {
         "enabled": True, "dur": 1.15, "demo_dur": 1.35, "track_end": 0.00, "active": (0.24, 0.40),
-        "threat_range": 2.65, "is_heavy": False, "category": "combo",
+        "threat_range": 2.65, "is_heavy": False, "dmg": 9, "category": "combo",
         "chains": ({"at_u": 0.56, "max_dist": 3.15, "prob": 0.74, "next": "TURKEY_HOOK_3"},),
     },
     "TURKEY_HOOK_3": {
         "enabled": True, "dur": 1.95, "demo_dur": 2.20, "track_end": 0.38, "active": (0.40, 0.56),
-        "threat_range": 2.65, "is_heavy": True, "category": "combo",
+        "threat_range": 2.65, "is_heavy": True, "dmg": 24, "category": "combo",
         "dust_events": ({"u0": 0.49, "u1": 0.59, "socket": "hand_l", "count": 4, "spread": 0.28, "vx": 2.4, "vy": (0.8, 2.0), "life": 0.58, "shake": 0.28},),
     },
     "TURKEY_JAB": {
         "enabled": True, "dur": 2.15, "demo_dur": 2.40, "track_end": 0.40, "active": (0.40, 0.56),
-        "threat_range": 3.35, "is_heavy": True, "category": "mid_punch",
+        "threat_range": 3.35, "is_heavy": True, "dmg": 26, "category": "mid_punch",
         "dust_events": ({"u0": 0.43, "u1": 0.56, "socket": "foot_l", "count": 3, "spread": 0.18, "vx": 1.2, "vy": (0.4, 1.1), "life": 0.48, "shake": 0.22},),
     },
 }

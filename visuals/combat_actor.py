@@ -262,7 +262,7 @@ def render_and_collide_actor(
     Returns a dict of combat events for the caller:
       `{"actor_hit": bool, "player_hit": bool, "player_hit_heavy": bool, "cam_shake": float, "teehee_hitstop": float}`
     """
-    out = {"actor_hit": False, "player_hit": False, "player_hit_heavy": False, "cam_shake": 0.0, "teehee_hitstop": 0.0}
+    out = {"actor_hit": False, "player_hit": False, "player_hit_heavy": False, "player_dmg": 0.0, "cam_shake": 0.0, "teehee_hitstop": 0.0}
     if actor["pose"] is None:
         return out
 
@@ -329,6 +329,7 @@ def render_and_collide_actor(
             actor["hitstop"] = 0.14 if is_hvy else 0.09
             out["player_hit"] = True
             out["player_hit_heavy"] = is_hvy
+            out["player_dmg"] = float(spec.moves.get(actor["state"], {}).get("dmg", 16 if is_hvy else 9))
             out["cam_shake"] = max(out["cam_shake"], 0.30 if is_hvy else 0.16)
             out["teehee_hitstop"] = max(out["teehee_hitstop"], 0.16 if is_hvy else 0.10)
             for _ in range(9 if is_hvy else 5):

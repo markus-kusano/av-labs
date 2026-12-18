@@ -625,37 +625,37 @@ def make_pastel_green_bush_texture() -> Image.Image:
 
 
 def make_gothic_armor_texture() -> Image.Image:
-    """64x64 procedural Dark Souls Black Knight etched dark-plum steel & rose-pink filigree texture."""
+    """64x64 procedural luminous pastel-sakura rose-pearl knight armor & vivid pink filigree texture."""
     rng_a = np.random.default_rng(6661)
-    im = Image.new("RGB", (64, 64), (44, 32, 50))
+    im = Image.new("RGB", (64, 64), (218, 174, 202))
     d = ImageDraw.Draw(im)
-    # Subtle forged dark-steel grain
+    # Soft forged pearl-rose shimmer grain
     for _ in range(180):
         x, y = int(rng_a.integers(0, 64)), int(rng_a.integers(0, 64))
-        c = int(rng_a.integers(28, 62))
-        d.point((x, y), fill=(c + 10, c, c + 16))
-    # Horizontal gothic armor lames / plate seams
+        c = int(rng_a.integers(198, 240))
+        d.point((x, y), fill=(min(255, c + 14), max(0, c - 26), min(255, c + 2)))
+    # Horizontal gothic armor lames / plate seams with soft mauve shadow & sakura highlight
     for y in range(0, 64, 16):
-        d.line([(0, y), (63, y)], fill=(20, 14, 24))
-        d.line([(0, y + 1), (63, y + 1)], fill=(116, 74, 104))
-    # Ornate V-chevron pastel-rose gothic filigree engravings!
+        d.line([(0, y), (63, y)], fill=(144, 92, 126))
+        d.line([(0, y + 1), (63, y + 1)], fill=(255, 228, 244))
+    # Ornate V-chevron bright rose-pink gothic filigree engravings!
     for x0 in range(0, 64, 16):
         for y0 in range(0, 64, 16):
-            d.line([(x0 + 2, y0 + 4), (x0 + 8, y0 + 12), (x0 + 14, y0 + 4)], fill=(198, 122, 164))
-            d.line([(x0 + 4, y0 + 4), (x0 + 8, y0 + 9), (x0 + 12, y0 + 4)], fill=(238, 166, 206))
+            d.line([(x0 + 2, y0 + 4), (x0 + 8, y0 + 12), (x0 + 14, y0 + 4)], fill=(246, 128, 192))
+            d.line([(x0 + 4, y0 + 4), (x0 + 8, y0 + 9), (x0 + 12, y0 + 4)], fill=(255, 214, 238))
     return im
 
 
 def make_gothic_chainmail_texture() -> Image.Image:
-    """64x64 dark rose-tinted chainmail skirt texture with tattered hem look."""
-    im = Image.new("RGB", (64, 64), (36, 26, 42))
+    """64x64 light pastel rose-silver chainmail skirt texture with bright pink trim."""
+    im = Image.new("RGB", (64, 64), (196, 148, 180))
     d = ImageDraw.Draw(im)
     for y in range(0, 64, 4):
         off = 2 if (y // 4) % 2 == 1 else 0
         for x in range(0, 64, 4):
-            d.ellipse([x + off, y, x + off + 3, y + 3], outline=(108, 76, 102))
-    # Subtle rose-steel trim near the top waistband
-    d.rectangle([0, 0, 63, 5], fill=(168, 98, 138))
+            d.ellipse([x + off, y, x + off + 3, y + 3], outline=(246, 208, 232))
+    # Bright sakura-rose trim near the top waistband
+    d.rectangle([0, 0, 63, 5], fill=(252, 150, 204))
     return im
 
 
@@ -832,10 +832,8 @@ def make_cherry_shield_texture() -> Image.Image:
 
 
 
-def make_hud_hearts_image(hp: int, max_hp: int = 12, stamina: float = 100.0, max_stamina: float = 100.0, demo_label: str = "") -> Image.Image:
-    """Borderless pastel-pink hearts + sleek Dark Souls stamina bar (or clean move label in --demo mode)."""
-    im = Image.new("RGBA", (180, 54), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
+def make_hud_hearts_image(hp: float, max_hp: float = 100.0, stamina: float = 100.0, max_stamina: float = 100.0, demo_label: str = "", hp_trail: float = None) -> Image.Image:
+    """Sleek Dark Souls continuous HP bar (with trailing yellow damage chunk) + emerald stamina bar (or move label in --demo mode)."""
     if demo_label:
         im_b = Image.new("RGBA", (760, 96), (0, 0, 0, 0))
         db = ImageDraw.Draw(im_b)
@@ -851,32 +849,36 @@ def make_hud_hearts_image(hp: int, max_hp: int = 12, stamina: float = 100.0, max
         db.text((tx + 2, ty + 2), demo_label, font=f_big, fill=(10, 4, 16, 230))
         db.text((tx, ty), demo_label, font=f_big, fill=(255, 244, 252, 255))
         return im_b
-    num_hearts = max_hp // 2
-    for h_i in range(num_hearts):
-        cx = 18 + h_i * 28
-        cy = 17
-        h_val = max(0, min(2, hp - h_i * 2))
-        pts = [
-            (cx, cy + 10), (cx - 11, cy - 1), (cx - 11, cy - 7),
-            (cx - 5, cy - 11), (cx, cy - 6),
-            (cx + 5, cy - 11), (cx + 11, cy - 7), (cx + 11, cy - 1),
-        ]
-        d.polygon(pts, fill=(48, 26, 44, 175), outline=(235, 165, 205, 235))
-        if h_val == 2:
-            d.polygon(pts, fill=(250, 82, 150, 255), outline=(255, 218, 236, 255))
-            d.point([(cx - 5, cy - 6), (cx - 4, cy - 6), (cx - 5, cy - 5)], fill=(255, 244, 250, 255))
-        elif h_val == 1:
-            left_pts = [(cx, cy + 10), (cx - 11, cy - 1), (cx - 11, cy - 7), (cx - 5, cy - 11), (cx, cy - 6)]
-            d.polygon(left_pts, fill=(250, 82, 150, 255))
-            d.polygon(pts, outline=(255, 218, 236, 255))
-    # Dark Souls Stamina Bar underneath the hearts!
-    bx0, by0, bx1, by1 = 8, 35, 170, 47
-    d.rectangle([bx0, by0, bx1, by1], fill=(32, 20, 36, 215), outline=(140, 108, 138, 235), width=1)
-    frac = max(0.0, min(1.0, stamina / max(1.0, max_stamina)))
-    fill_w = int((bx1 - bx0 - 4) * frac)
+
+    im = Image.new("RGBA", (260, 56), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+
+    # 1. Continuous Dark Souls HP Bar (crimson-rose fill + amber damage-drain trail!)
+    hx0, hy0, hx1, hy1 = 8, 8, 252, 26
+    d.rectangle([hx0 - 1, hy0 - 1, hx1 + 1, hy1 + 1], fill=(16, 10, 22, 230), outline=(218, 166, 200, 245), width=1)
+    d.rectangle([hx0 + 1, hy0 + 1, hx1 - 1, hy1 - 1], fill=(42, 18, 34, 225))
+    inner_w = (hx1 - hx0) - 4
+    hp_frac = max(0.0, min(1.0, float(hp) / max(1.0, float(max_hp))))
+    tr_val = float(hp) if hp_trail is None else max(float(hp), float(hp_trail))
+    tr_frac = max(0.0, min(1.0, tr_val / max(1.0, float(max_hp))))
+    tr_w = int(round(inner_w * tr_frac))
+    hp_w = int(round(inner_w * hp_frac))
+    if tr_w > hp_w:
+        d.rectangle([hx0 + 2, hy0 + 2, hx0 + 2 + tr_w, hy1 - 2], fill=(246, 202, 86, 245))
+    if hp_w > 0:
+        d.rectangle([hx0 + 2, hy0 + 2, hx0 + 2 + hp_w, hy1 - 2], fill=(238, 64, 128, 252))
+        d.rectangle([hx0 + 2, hy0 + 2, hx0 + 2 + hp_w, hy0 + 5], fill=(255, 164, 206, 255))
+        d.line([(hx0 + 2, hy1 - 3), (hx0 + 2 + hp_w, hy1 - 3)], fill=(156, 28, 76, 255))
+
+    # 2. Dark Souls Stamina Bar underneath the HP bar!
+    bx0, by0, bx1, by1 = 8, 33, 214, 46
+    d.rectangle([bx0 - 1, by0 - 1, bx1 + 1, by1 + 1], fill=(16, 10, 22, 225), outline=(168, 134, 164, 235), width=1)
+    d.rectangle([bx0 + 1, by0 + 1, bx1 - 1, by1 - 1], fill=(28, 22, 34, 220))
+    frac = max(0.0, min(1.0, float(stamina) / max(1.0, float(max_stamina))))
+    fill_w = int(round((bx1 - bx0 - 4) * frac))
     if fill_w > 0:
-        d.rectangle([bx0 + 2, by0 + 2, bx0 + 2 + fill_w, by1 - 2], fill=(108, 214, 148, 248))
-        d.line([(bx0 + 2, by0 + 3), (bx0 + 2 + fill_w, by0 + 3)], fill=(182, 246, 204, 255))
+        d.rectangle([bx0 + 2, by0 + 2, bx0 + 2 + fill_w, by1 - 2], fill=(104, 216, 148, 248))
+        d.line([(bx0 + 2, by0 + 3), (bx0 + 2 + fill_w, by0 + 3)], fill=(186, 250, 208, 255))
     return im
 
 
@@ -1278,47 +1280,47 @@ def main():
 
     lower_skirt = upload_mesh(make_lathe([
         (0.22, 0.00), (0.19, 0.22), (0.125, 0.44),
-    ], segs=10, color=(0.88, 0.74, 0.86), rx_scale=1.14, rz_scale=0.88, uv_u_repeat=3.0))
+    ], segs=10, color=(1.00, 0.88, 0.95), rx_scale=1.14, rz_scale=0.88, uv_u_repeat=3.0))
     upper_torso = upload_mesh(make_lathe([
         (0.125, 0.43), (0.23, 0.66), (0.185, 0.79), (0.09, 0.84),
-    ], segs=10, color=(0.94, 0.76, 0.88), rx_scale=1.18, rz_scale=0.88, uv_u_repeat=2.0))
-    dark_belt = upload_mesh(make_lathe([(0.145, 0.40), (0.145, 0.48)], segs=10, color=(0.24, 0.16, 0.28), rx_scale=1.16, rz_scale=0.92))
-    gold_buckle = upload_mesh(make_box(0.095, 0.07, 0.055, (0.96, 0.58, 0.78)))
-    # Black Knight Gothic Armor architectural pieces (spiked collar, layered pauldrons, V-breastplate, flared hip tassets!)
-    bk_collar_wing = upload_mesh(make_lathe([(0.072, 0.0), (0.048, 0.16), (0.01, 0.30)], segs=4, color=(0.30, 0.20, 0.34)))
-    bk_pauldron_top = upload_mesh(make_lathe([(0.14, -0.05), (0.13, 0.05), (0.075, 0.11), (0.01, 0.13)], segs=6, color=(0.46, 0.30, 0.48)))
-    bk_pauldron_mid = upload_mesh(make_lathe([(0.12, -0.11), (0.11, -0.02)], segs=6, color=(0.86, 0.52, 0.72)))
-    bk_tasset = upload_mesh(make_box(0.12, 0.34, 0.18, (0.42, 0.26, 0.44)))
-    bk_chevron = upload_mesh(make_lathe([(0.12, 0.0), (0.065, -0.16), (0.01, -0.25)], segs=4, color=(0.88, 0.54, 0.74)))
-    lantern_frame = upload_mesh(make_box(0.09, 0.15, 0.09, (0.18, 0.12, 0.20)))
-    lantern_core = upload_mesh(make_octa_puff(0.050, (1.0, 0.82, 0.42)))
-    chest_strap = upload_mesh(make_box(0.07, 0.48, 0.30, (0.20, 0.13, 0.24)))
+    ], segs=10, color=(1.00, 0.90, 0.96), rx_scale=1.18, rz_scale=0.88, uv_u_repeat=2.0))
+    dark_belt = upload_mesh(make_lathe([(0.145, 0.40), (0.145, 0.48)], segs=10, color=(0.76, 0.44, 0.64), rx_scale=1.16, rz_scale=0.92))
+    gold_buckle = upload_mesh(make_box(0.095, 0.07, 0.055, (1.00, 0.76, 0.90)))
+    # Luminous Pastel-Sakura Gothic Knight Armor pieces (spiked collar, layered pauldrons, V-breastplate, flared hip tassets!)
+    bk_collar_wing = upload_mesh(make_lathe([(0.072, 0.0), (0.048, 0.16), (0.01, 0.30)], segs=4, color=(0.94, 0.68, 0.84)))
+    bk_pauldron_top = upload_mesh(make_lathe([(0.14, -0.05), (0.13, 0.05), (0.075, 0.11), (0.01, 0.13)], segs=6, color=(0.98, 0.76, 0.90)))
+    bk_pauldron_mid = upload_mesh(make_lathe([(0.12, -0.11), (0.11, -0.02)], segs=6, color=(1.00, 0.64, 0.84)))
+    bk_tasset = upload_mesh(make_box(0.12, 0.34, 0.18, (0.94, 0.70, 0.85)))
+    bk_chevron = upload_mesh(make_lathe([(0.12, 0.0), (0.065, -0.16), (0.01, -0.25)], segs=4, color=(1.00, 0.66, 0.86)))
+    lantern_frame = upload_mesh(make_box(0.09, 0.15, 0.09, (0.64, 0.40, 0.56)))
+    lantern_core = upload_mesh(make_octa_puff(0.050, (1.0, 0.84, 0.48)))
+    chest_strap = upload_mesh(make_box(0.07, 0.48, 0.30, (0.72, 0.42, 0.60)))
 
     skin_head = upload_mesh(make_octa_puff(0.155, (0.98, 0.84, 0.78)))
-    hair_back = upload_mesh(make_box(0.25, 0.23, 0.12, (0.20, 0.13, 0.16)))
+    hair_back = upload_mesh(make_box(0.25, 0.23, 0.12, (0.24, 0.16, 0.20)))
     link_cap = upload_mesh(make_lathe([
         (0.26, -0.025), (0.195, 0.025), (0.185, 0.13), (0.145, 0.205), (0.01, 0.24)
     ], segs=10, color=(1.0, 0.96, 0.98), uv_u_repeat=4.0))
 
-    # Articulated 2-bone Armored Arms (Long heroic Dark Souls proportions: 0.27 + 0.28 = 0.55!)
-    upper_arm_mesh = upload_mesh(make_lathe([(0.064, 0.0), (0.052, -0.27)], segs=7, color=(0.36, 0.24, 0.38)))
-    elbow_joint = upload_mesh(make_octa_puff(0.056, (0.86, 0.52, 0.72)))
-    forearm_mesh = upload_mesh(make_lathe([(0.060, 0.0), (0.050, -0.28)], segs=7, color=(0.26, 0.18, 0.30)))
-    # Articulated 2-bone Armored Legs (Tall athletic Dark Souls proportions: 0.43 + 0.45 = 0.88!)
-    thigh_mesh = upload_mesh(make_lathe([(0.080, 0.0), (0.064, -0.43)], segs=7, color=(0.34, 0.23, 0.37)))
-    knee_joint = upload_mesh(make_octa_puff(0.074, (0.88, 0.54, 0.74)))
-    shin_boot_mesh = upload_mesh(make_lathe([(0.078, 0.0), (0.068, -0.45)], segs=7, color=(0.24, 0.16, 0.28)))
+    # Articulated 2-bone Light Sakura-Pink Armored Arms (Long heroic Dark Souls proportions: 0.27 + 0.28 = 0.55!)
+    upper_arm_mesh = upload_mesh(make_lathe([(0.064, 0.0), (0.052, -0.27)], segs=7, color=(0.96, 0.74, 0.88)))
+    elbow_joint = upload_mesh(make_octa_puff(0.056, (1.00, 0.64, 0.84)))
+    forearm_mesh = upload_mesh(make_lathe([(0.060, 0.0), (0.050, -0.28)], segs=7, color=(0.90, 0.64, 0.80)))
+    # Articulated 2-bone Light Sakura-Pink Armored Legs (Tall athletic Dark Souls proportions: 0.43 + 0.45 = 0.88!)
+    thigh_mesh = upload_mesh(make_lathe([(0.080, 0.0), (0.064, -0.43)], segs=7, color=(0.94, 0.72, 0.86)))
+    knee_joint = upload_mesh(make_octa_puff(0.074, (1.00, 0.64, 0.84)))
+    shin_boot_mesh = upload_mesh(make_lathe([(0.078, 0.0), (0.068, -0.45)], segs=7, color=(0.88, 0.62, 0.78)))
 
     shield_body = upload_mesh(make_box(0.44, 0.52, 0.07, (1.0, 0.96, 0.98)))
     hat_cherry = upload_mesh(make_octa_puff(0.055, (0.94, 0.22, 0.42)))
     hat_stem = upload_mesh(make_box(0.02, 0.10, 0.02, (0.42, 0.78, 0.46)))
-    scabbard_mesh = upload_mesh(make_box(0.08, 0.68, 0.06, (0.15, 0.12, 0.20)))
-    sword_hilt = upload_mesh(make_box(0.18, 0.12, 0.07, (0.85, 0.75, 0.45)))
+    scabbard_mesh = upload_mesh(make_box(0.08, 0.68, 0.06, (0.58, 0.36, 0.52)))
+    sword_hilt = upload_mesh(make_box(0.18, 0.12, 0.07, (0.94, 0.78, 0.58)))
 
     gs_blade = upload_mesh(make_black_knight_greatsword())
-    gs_guard = upload_mesh(make_box(0.40, 0.08, 0.10, (0.38, 0.28, 0.42)))
-    gs_grip = upload_mesh(make_box(0.06, 0.36, 0.06, (0.28, 0.20, 0.32)))
-    gs_pommel = upload_mesh(make_octa_puff(0.065, (0.52, 0.40, 0.56)))
+    gs_guard = upload_mesh(make_box(0.40, 0.08, 0.10, (0.76, 0.52, 0.68)))
+    gs_grip = upload_mesh(make_box(0.06, 0.36, 0.06, (0.64, 0.42, 0.58)))
+    gs_pommel = upload_mesh(make_octa_puff(0.065, (0.92, 0.64, 0.82)))
 
     blood_puff = upload_mesh(make_octa_puff(0.080, (0.68, 0.07, 0.16)))
     roll_dust = upload_mesh(make_octa_puff(0.16, (0.88, 0.74, 0.86)))
@@ -1351,17 +1353,17 @@ def main():
              0.78, 0.96, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
             -0.78, 0.96, 0.0,  0, 0, 1,  0, 0,  1, 1, 1,
         ], dtype=np.float32))
-        tex_hud = ctx.texture((760, 96), 4, make_hud_hearts_image(12, 12, 100.0, 100.0, demo_label="2H SHOULDER REST").tobytes())
+        tex_hud = ctx.texture((760, 96), 4, make_hud_hearts_image(100.0, 100.0, 100.0, 100.0, demo_label="2H SHOULDER REST").tobytes())
     else:
         hud_quad = upload_mesh(np.array([
             -0.96, 0.79, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
-            -0.56, 0.79, 0.0,  0, 0, 1,  1, 1,  1, 1, 1,
-            -0.56, 0.95, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
+            -0.42, 0.79, 0.0,  0, 0, 1,  1, 1,  1, 1, 1,
+            -0.42, 0.95, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
             -0.96, 0.79, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
-            -0.56, 0.95, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
+            -0.42, 0.95, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
             -0.96, 0.95, 0.0,  0, 0, 1,  0, 0,  1, 1, 1,
         ], dtype=np.float32))
-        tex_hud = ctx.texture((180, 54), 4, make_hud_hearts_image(12, 12, 100.0, 100.0).tobytes())
+        tex_hud = ctx.texture((260, 56), 4, make_hud_hearts_image(100.0, 100.0, 100.0, 100.0).tobytes())
     tex_hud.filter = (moderngl.LINEAR, moderngl.LINEAR)
 
     # Zombie Crumbin Meshes (rotting corpse-lavender-gray blob, bruised slate-teal belly, sickly zombie eyes & faded mane!)
@@ -1474,9 +1476,11 @@ def main():
     soul_bursts = []
     heart_drops = []
     registered_heart_cells = set()
-    player_hp = 12
-    max_hp = 12
-    last_hud_hp = 12
+    player_hp = 100.0
+    max_hp = 100.0
+    player_hp_trail = 100.0
+    last_hud_hp = 100
+    last_hud_trail = 100
     player_stamina = 100.0
     max_stamina = 100.0
     stamina_delay = 0.0
@@ -1722,7 +1726,8 @@ def main():
     prev_blade_base = None
     prev_blade_tip = None
     if DEMO_FIGHT:
-        player_hp = 24
+        player_hp = 100.0
+        player_hp_trail = 100.0
         generic_enemies.append(spawn_actor(HAM_BEAR_SPEC, 0.0, -23.0, 0.0, terrain_h, ham_bear_meshes))
     elif not MOVESET_DEMO:
         populate_forest_camps(ai_px, ai_pz)
@@ -5356,7 +5361,7 @@ def main():
                     ai_hit_done = True
                 if _ev["player_hit"]:
                     _is_hvy_e = _ev["player_hit_heavy"]
-                    player_hp = max(2, player_hp - (4 if _is_hvy_e else 2))
+                    player_hp = max(4.0, player_hp - _ev["player_dmg"])
                     invuln_timer = 0.50
                     player_hit_flash = 0.45
                     ai_state = "FLINCH"
@@ -5455,15 +5460,22 @@ def main():
         draw(glow_quad, n_mat @ bb_rot @ mat4_scale(pulse_h, pulse_h, 1.0), alpha=0.58, is_glow=1)
         ctx.depth_mask = True
 
-        # Top-Left Health Hearts HUD (only shown once combat starts or always!)
+        # Top-Left Continuous Dark Souls HP + Stamina Bar HUD
+        if player_hp_trail > player_hp:
+            player_hp_trail = max(player_hp, player_hp_trail - 26.0 * dt_p)
+        else:
+            player_hp_trail = player_hp
+        cur_hp_i = int(round(player_hp))
+        cur_tr_i = int(round(player_hp_trail))
         cur_stam_i = int(round(player_stamina))
         if MOVESET_DEMO:
             if demo_label != last_demo_label:
                 tex_hud.write(make_hud_hearts_image(player_hp, max_hp, player_stamina, max_stamina, demo_label=demo_label).tobytes())
                 last_demo_label = demo_label
-        elif player_hp != last_hud_hp or cur_stam_i != last_hud_stam:
-            tex_hud.write(make_hud_hearts_image(player_hp, max_hp, player_stamina, max_stamina).tobytes())
-            last_hud_hp = player_hp
+        elif cur_hp_i != last_hud_hp or cur_tr_i != last_hud_trail or cur_stam_i != last_hud_stam:
+            tex_hud.write(make_hud_hearts_image(player_hp, max_hp, player_stamina, max_stamina, hp_trail=player_hp_trail).tobytes())
+            last_hud_hp = cur_hp_i
+            last_hud_trail = cur_tr_i
             last_hud_stam = cur_stam_i
         ctx.disable(moderngl.DEPTH_TEST)
         draw(hud_quad, mat4_identity(), tex=tex_hud, is_hud=1)
