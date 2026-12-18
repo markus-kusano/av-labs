@@ -148,7 +148,7 @@ FPS = 30
 if DEMO_FIGHT:
     DURATION = 16.0
 elif DEMO_WHIP:
-    DURATION = 12.0
+    DURATION = 22.5
 elif DEMO_SACK:
     DURATION = 16.5
 elif DEMO_MINION:
@@ -5053,16 +5053,26 @@ def main():
             ct_d = i / FPS
             show_player = False
             cw_x, cw_z, cw_yaw, cw_wph = 0.0, -22.2, np.pi, 0.0
-            candle_demo_actor["force_frenzy"] = (ct_d >= 5.4) if DEMO_WHIP else (ct_d >= 6.5)
+            candle_demo_actor["force_frenzy"] = (ct_d >= 7.2) if DEMO_WHIP else (ct_d >= 6.5)
             if DEMO_WHIP:
-                if ct_d < 2.4:
+                if ct_d < 2.0:
                     cw_st, cw_u, demo_label, cw_ang, cw_wph = "CREEP_WALK", (ct_d % 1.0), "CANDLE-WRAITH: FLAIL, WREATH & DEER", -0.45 + ct_d * 0.42, ct_d * 4.6
-                elif ct_d < 5.4:
-                    cw_st, cw_u, demo_label, cw_ang = "FLAIL_HELI_SWEEP", min(1.0, (ct_d - 2.4) / 2.15), "SPIKED ORNAMENT: HELI-SPIN SWEEP", -1.12
-                elif ct_d < 8.6:
-                    cw_st, cw_u, demo_label, cw_ang = "WREATH_BOOMERANG", min(1.0, (ct_d - 5.4) / 2.05), "FRENZIED: PEWTER WREATH BOOMERANG", -1.18
+                elif ct_d < 4.6:
+                    cw_st, cw_u, demo_label, cw_ang = "FLAIL_HELI_SWEEP", min(1.0, (ct_d - 2.0) / 2.20), "TILTED HELI-SPIN & PSYCHIC SWEEP", -1.12
+                elif ct_d < 7.2:
+                    cw_st, cw_u, demo_label, cw_ang = "FLAIL_WRECKING_SLAM", min(1.0, (ct_d - 4.6) / 2.30), "WINDMILL WRECKING-BALL SLAM", -1.24
+                elif ct_d < 9.6:
+                    cw_st, cw_u, demo_label, cw_ang = "WREATH_BOOMERANG", min(1.0, (ct_d - 7.2) / 2.05), "FRENZIED: WREATH BOOMERANG", -1.18
+                elif ct_d < 12.6:
+                    cw_st, cw_u, demo_label, cw_ang = "DISCO_SHOWER", min(1.0, (ct_d - 9.6) / 2.65), "SURREAL: DISCO CRYSTAL SHOWER", -1.16
+                elif ct_d < 15.2:
+                    cw_st, cw_u, demo_label, cw_ang = "ANCHOR_YANK", min(1.0, (ct_d - 12.6) / 2.30), "SURREAL: REVERSE-ANCHOR YANK", -1.22
+                elif ct_d < 17.6:
+                    cw_st, cw_u, demo_label, cw_ang = "NEWTON_CRADLE", min(1.0, (ct_d - 15.2) / 2.25), "SURREAL: PHANTOM NEWTON CRADLE", -1.18
+                elif ct_d < 20.2:
+                    cw_st, cw_u, demo_label, cw_ang = "CLOCK_PENDULUM", min(1.0, (ct_d - 17.6) / 2.55), "SURREAL: GRANDFATHER PENDULUM", -1.10
                 else:
-                    cw_st, cw_u, demo_label, cw_ang = "FLAIL_WRECKING_SLAM", min(1.0, (ct_d - 8.6) / 2.20), "FRENZIED: WRECKING-BALL SLAM", -1.24
+                    cw_st, cw_u, demo_label, cw_ang = "DEER_ORBIT", min(1.0, (ct_d - 20.2) / 2.25), "SURREAL: REINDEER TETHER ORBIT", -1.14
                 cw_pose, cw_py_off, cw_step, cw_hit = eval_candle_whip_pose(cw_st, cw_u, cw_wph, ct_d)
             else:
                 if ct_d < 2.0:
