@@ -437,10 +437,38 @@ def make_box(w=1.0, h=1.0, d=1.0, color=(1, 1, 1), uv_scale=(1.0, 1.0)):
     return np.array(verts, dtype=np.float32)
 
 
-def make_lathe(profile, segs=10, color=(1, 1, 1), rx_scale=1.0, rz_scale=1.0, uv_u_repeat=1.0):
+def make_lathe(profile, segs=10, color=(1, 1, 1), rx_scale=1.0, rz_scale=1.0, uv_u_repeat=1.0, smooth=None):
+    if smooth is None:
+        smooth = (segs >= 6)
     verts = []
     angs = np.linspace(0, 2 * np.pi, segs + 1)
     n_prof = len(profile)
+    # Precompute smooth outward analytical normals per profile ring (handles both +Y and -Y profiles!)
+    y_dir = 1.0 if (profile[-1][1] >= profile[0][1]) else -1.0
+    ring_n_rad = []
+    ring_n_y = []
+    for i in range(n_prof):
+        i0 = max(0, i - 1)
+        i1 = min(n_prof - 1, i + 1)
+        dr = (profile[i1][0] - profile[i0][0]) * y_dir
+        dy = (profile[i1][1] - profile[i0][1]) * y_dir
+        if abs(dy) < 1e-6 and abs(dr) < 1e-6:
+            dy = 1.0
+        ring_n_rad.append(max(0.0, dy) if abs(dy) > 1e-6 else 0.0)
+        ring_n_y.append(-dr)
+
+    def _smooth_norm(i_ring, ang):
+        hx = np.cos(ang) / max(1e-4, rx_scale)
+        hz = np.sin(ang) / max(1e-4, rz_scale)
+        hl = np.hypot(hx, hz) + 1e-6
+        nx = (hx / hl) * ring_n_rad[i_ring]
+        ny = ring_n_y[i_ring]
+        nz = (hz / hl) * ring_n_rad[i_ring]
+        nl = np.sqrt(nx * nx + ny * ny + nz * nz)
+        if nl > 1e-6:
+            return (nx / nl, ny / nl, nz / nl)
+        return (hx / hl, 0.0, hz / hl)
+
     for i in range(n_prof - 1):
         r0, y0 = profile[i]
         r1, y1 = profile[i + 1]
@@ -454,14 +482,28 @@ def make_lathe(profile, segs=10, color=(1, 1, 1), rx_scale=1.0, rz_scale=1.0, uv
             p10 = (np.cos(a1) * r0 * rx_scale, y0, np.sin(a1) * r0 * rz_scale)
             p11 = (np.cos(a1) * r1 * rx_scale, y1, np.sin(a1) * r1 * rz_scale)
             p01 = (np.cos(a0) * r1 * rx_scale, y1, np.sin(a0) * r1 * rz_scale)
-            for tri, uvs in [((p00, p10, p11), (u0, v0, u1, v0, u1, v1)), ((p00, p11, p01), (u0, v0, u1, v1, u0, v1))]:
-                e1 = np.subtract(tri[1], tri[0])
-                e2 = np.subtract(tri[2], tri[0])
-                n = np.cross(e2, e1)
-                nl = np.linalg.norm(n)
-                n = n / nl if nl > 1e-6 else np.array([0, 1, 0])
-                for k, pt in enumerate(tri):
-                    verts.extend([pt[0], pt[1], pt[2], n[0], n[1], n[2], uvs[k * 2], uvs[k * 2 + 1], color[0], color[1], color[2]])
+            if smooth:
+                n00 = _smooth_norm(i, a0)
+                n10 = _smooth_norm(i, a1)
+                n11 = _smooth_norm(i + 1, a1)
+                n01 = _smooth_norm(i + 1, a0)
+                tri_list = [
+                    ((p00, p10, p11), (n00, n10, n11), (u0, v0, u1, v0, u1, v1)),
+                    ((p00, p11, p01), (n00, n11, n01), (u0, v0, u1, v1, u0, v1)),
+                ]
+                for tri, norms, uvs in tri_list:
+                    for k, pt in enumerate(tri):
+                        nk = norms[k]
+                        verts.extend([pt[0], pt[1], pt[2], nk[0], nk[1], nk[2], uvs[k * 2], uvs[k * 2 + 1], color[0], color[1], color[2]])
+            else:
+                for tri, uvs in [((p00, p10, p11), (u0, v0, u1, v0, u1, v1)), ((p00, p11, p01), (u0, v0, u1, v1, u0, v1))]:
+                    e1 = np.subtract(tri[1], tri[0])
+                    e2 = np.subtract(tri[2], tri[0])
+                    n = np.cross(e2, e1) * y_dir
+                    nl = np.linalg.norm(n)
+                    n = n / nl if nl > 1e-6 else np.array([0, 1, 0])
+                    for k, pt in enumerate(tri):
+                        verts.extend([pt[0], pt[1], pt[2], n[0], n[1], n[2], uvs[k * 2], uvs[k * 2 + 1], color[0], color[1], color[2]])
     return np.array(verts, dtype=np.float32)
 
 
@@ -1097,9 +1139,18 @@ void main() {
     }
 
     vec3 N = normalize(v_norm);
+    vec3 V = normalize(u_cam_pos - v_world_pos);
     vec3 dir_light = normalize(vec3(0.3, 0.9, 0.4));
     float diff = max(dot(N, dir_light), 0.0) * 0.46;
-    vec3 lit = base * (vec3(0.32, 0.25, 0.38) + vec3(0.75, 0.68, 0.85) * diff);
+    float wrap = clamp(dot(N, dir_light) * 0.5 + 0.5, 0.0, 1.0);
+    // Melee/Dark Souls metallic Blinn-Phong sheen + twilight aurora Fresnel rim-light!
+    vec3 H = normalize(dir_light + V);
+    float spec = pow(max(dot(N, H), 0.0), 22.0) * 0.22;
+    float rim = pow(1.0 - max(dot(N, V), 0.0), 2.8) * smoothstep(-0.15, 0.60, N.y) * 0.32;
+    vec3 rim_col = vec3(0.96, 0.60, 0.94);
+    vec3 lit = base * (vec3(0.30, 0.23, 0.36) + vec3(0.75, 0.68, 0.85) * (diff * 0.82 + wrap * 0.14))
+             + (base * 0.55 + vec3(0.45)) * spec
+             + rim_col * rim;
 
     for (int i = 0; i < 8; i++) {
         vec3 to_l = u_lights[i] - v_world_pos;
@@ -1381,14 +1432,32 @@ def main():
         (0.26, -0.025), (0.195, 0.025), (0.185, 0.13), (0.145, 0.205), (0.01, 0.24)
     ], segs=10, color=(1.0, 0.96, 0.98), uv_u_repeat=4.0))
 
-    # Articulated 2-bone Light Sakura-Pink Armored Arms (Long heroic Dark Souls proportions: 0.27 + 0.28 = 0.55!)
-    upper_arm_mesh = upload_mesh(make_lathe([(0.064, 0.0), (0.052, -0.27)], segs=7, color=(0.96, 0.74, 0.88)))
-    elbow_joint = upload_mesh(make_octa_puff(0.056, (1.00, 0.64, 0.84)))
-    forearm_mesh = upload_mesh(make_lathe([(0.060, 0.0), (0.050, -0.28)], segs=7, color=(0.90, 0.64, 0.80)))
-    # Articulated 2-bone Light Sakura-Pink Armored Legs (Tall athletic Dark Souls proportions: 0.43 + 0.45 = 0.88!)
-    thigh_mesh = upload_mesh(make_lathe([(0.080, 0.0), (0.064, -0.43)], segs=7, color=(0.94, 0.72, 0.86)))
-    knee_joint = upload_mesh(make_octa_puff(0.074, (1.00, 0.64, 0.84)))
-    shin_boot_mesh = upload_mesh(make_lathe([(0.078, 0.0), (0.068, -0.45)], segs=7, color=(0.88, 0.62, 0.78)))
+    # Sculpted 2-bone Gothic Sakura-Pink Armored Arms (Melee/Dark Souls tapered bicep + flared vambrace + gauntlets!)
+    upper_arm_mesh = upload_mesh(make_lathe([
+        (0.074, 0.00), (0.070, -0.07), (0.058, -0.18), (0.062, -0.27),
+    ], segs=8, color=(0.96, 0.74, 0.88), rx_scale=1.04, rz_scale=0.96))
+    elbow_joint = upload_mesh(make_lathe([
+        (0.012, 0.068), (0.062, 0.025), (0.066, -0.015), (0.012, -0.062),
+    ], segs=8, color=(1.00, 0.64, 0.84), rx_scale=0.92, rz_scale=1.18))
+    forearm_mesh = upload_mesh(make_lathe([
+        (0.068, 0.00), (0.074, -0.05), (0.058, -0.17), (0.048, -0.24), (0.062, -0.28),
+    ], segs=8, color=(0.90, 0.64, 0.80), rx_scale=1.05, rz_scale=0.98))
+    gauntlet_hand = upload_mesh(make_lathe([
+        (0.052, 0.03), (0.068, -0.02), (0.064, -0.075), (0.038, -0.115),
+    ], segs=8, color=(0.96, 0.66, 0.84), rx_scale=1.08, rz_scale=1.28))
+    # Sculpted 2-bone Gothic Armored Legs (Athletic quad swell + knee poleyn + calf greave + sabaton boots!)
+    thigh_mesh = upload_mesh(make_lathe([
+        (0.094, 0.00), (0.098, -0.12), (0.084, -0.28), (0.068, -0.43),
+    ], segs=8, color=(0.94, 0.72, 0.86), rx_scale=0.96, rz_scale=1.10))
+    knee_joint = upload_mesh(make_lathe([
+        (0.015, 0.088), (0.076, 0.030), (0.082, -0.015), (0.015, -0.078),
+    ], segs=8, color=(1.00, 0.64, 0.84), rx_scale=0.95, rz_scale=1.22))
+    shin_boot_mesh = upload_mesh(make_lathe([
+        (0.070, 0.00), (0.086, -0.12), (0.078, -0.24), (0.058, -0.37), (0.070, -0.45),
+    ], segs=8, color=(0.88, 0.62, 0.78), rx_scale=0.96, rz_scale=1.08))
+    sabaton_boot = upload_mesh(make_lathe([
+        (0.055, -0.06), (0.076, 0.02), (0.072, 0.14), (0.052, 0.22), (0.012, 0.26),
+    ], segs=8, color=(0.84, 0.56, 0.74), rx_scale=1.05, rz_scale=0.72))
 
     shield_body = upload_mesh(make_box(0.44, 0.52, 0.07, (1.0, 0.96, 0.98)))
     hat_cherry = upload_mesh(make_octa_puff(0.055, (0.94, 0.22, 0.42)))
@@ -5528,45 +5597,47 @@ def main():
         u_torso_mat = tj["torso"]
         h_root = tj["head"]
         if show_player:
-            t_em = 0.75 if player_hit_flash > 0.0 else 0.0
-            draw(lower_skirt, p_root, tex=tex_chain, emissive=t_em)
-            draw(upper_torso, u_torso_mat, tex=tex_armor, emissive=t_em)
-            draw(dark_belt, p_root)
-            draw(gold_buckle, p_root @ mat4_translate(0, 0.44, 0.145), emissive=0.12)
+            t_em = (0.95 * (min(1.0, player_hit_flash / 0.28) ** 1.6)) if player_hit_flash > 0.0 else 0.0
+            p_glint = min(1.35, parry_flash_timer * 5.2) if parry_flash_timer > 0.0 else 0.0
+            body_em = max(t_em, p_glint * 0.22)
+            draw(lower_skirt, p_root, tex=tex_chain, emissive=body_em)
+            draw(upper_torso, u_torso_mat, tex=tex_armor, emissive=body_em)
+            draw(dark_belt, p_root, emissive=body_em)
+            draw(gold_buckle, p_root @ mat4_translate(0, 0.44, 0.145), emissive=0.12 + body_em)
             # Black Knight V-Chevron Breastplate (front & back!)
-            draw(bk_chevron, u_torso_mat @ mat4_translate(0.0, 0.73, 0.155) @ mat4_scale(1.0, 1.0, 0.45), emissive=0.06 + t_em)
-            draw(bk_chevron, u_torso_mat @ mat4_translate(0.0, 0.73, -0.155) @ mat4_scale(1.0, 1.0, 0.45), emissive=0.06 + t_em)
+            draw(bk_chevron, u_torso_mat @ mat4_translate(0.0, 0.73, 0.155) @ mat4_scale(1.0, 1.0, 0.45), emissive=0.06 + body_em)
+            draw(bk_chevron, u_torso_mat @ mat4_translate(0.0, 0.73, -0.155) @ mat4_scale(1.0, 1.0, 0.45), emissive=0.06 + body_em)
             # High Spiked Black Knight Gothic Collar wings framing her neck & cherry hat!
             for s_col in (-1.0, 1.0):
-                draw(bk_collar_wing, u_torso_mat @ mat4_translate(s_col * 0.13, 0.79, -0.05) @ mat4_rot_z(-s_col * 0.36) @ mat4_rot_x(-0.22), tex=tex_armor, emissive=0.08 + t_em)
+                draw(bk_collar_wing, u_torso_mat @ mat4_translate(s_col * 0.13, 0.79, -0.05) @ mat4_rot_z(-s_col * 0.36) @ mat4_rot_x(-0.22), tex=tex_armor, emissive=0.08 + body_em)
                 # Broad Layered Gothic Pauldrons articulating with each clavicle/shoulder!
                 sh_y = sh_l_y if s_col < 0 else sh_r_y
                 sh_z = sh_l_z if s_col < 0 else sh_r_z
-                draw(bk_pauldron_top, u_torso_mat @ mat4_translate(s_col * 0.24, 0.74 + sh_y, sh_z) @ mat4_rot_y(-s_col * sh_z * 2.4) @ mat4_rot_z(-s_col * (0.42 - sh_y * 2.5)), tex=tex_armor, emissive=0.08 + t_em)
-                draw(bk_pauldron_mid, u_torso_mat @ mat4_translate(s_col * 0.26, 0.71 + sh_y, sh_z) @ mat4_rot_y(-s_col * sh_z * 2.4) @ mat4_rot_z(-s_col * (0.48 - sh_y * 2.5)), emissive=0.10 + t_em)
+                draw(bk_pauldron_top, u_torso_mat @ mat4_translate(s_col * 0.24, 0.74 + sh_y, sh_z) @ mat4_rot_y(-s_col * sh_z * 2.4) @ mat4_rot_z(-s_col * (0.42 - sh_y * 2.5)), tex=tex_armor, emissive=0.08 + body_em)
+                draw(bk_pauldron_mid, u_torso_mat @ mat4_translate(s_col * 0.26, 0.71 + sh_y, sh_z) @ mat4_rot_y(-s_col * sh_z * 2.4) @ mat4_rot_z(-s_col * (0.48 - sh_y * 2.5)), emissive=0.10 + body_em)
                 # Flared Black Knight Side Hip Tassets flanking her chainmail skirt!
-                draw(bk_tasset, p_root @ mat4_translate(s_col * 0.18, 0.26, 0.0) @ mat4_rot_z(s_col * 0.28), tex=tex_armor, emissive=0.06 + t_em)
+                draw(bk_tasset, p_root @ mat4_translate(s_col * 0.18, 0.26, 0.0) @ mat4_rot_z(s_col * 0.28), tex=tex_armor, emissive=0.06 + body_em)
 
-            draw(skin_head, h_root)
-            draw(hair_back, h_root @ mat4_translate(0, 0.015, -0.11))
-            draw(link_cap, h_root @ mat4_translate(0, 0.065, -0.01) @ mat4_rot_x(-0.10), tex_hat)
-            draw(hat_stem, h_root @ mat4_translate(-0.032, 0.195, -0.20) @ mat4_rot_z(0.28))
-            draw(hat_stem, h_root @ mat4_translate(0.032, 0.195, -0.20) @ mat4_rot_z(-0.28))
-            draw(hat_cherry, h_root @ mat4_translate(-0.048, 0.145, -0.21), emissive=0.20)
-            draw(hat_cherry, h_root @ mat4_translate(0.048, 0.145, -0.21), emissive=0.20)
+            draw(skin_head, h_root, emissive=body_em)
+            draw(hair_back, h_root @ mat4_translate(0, 0.015, -0.11), emissive=body_em)
+            draw(link_cap, h_root @ mat4_translate(0, 0.065, -0.01) @ mat4_rot_x(-0.10), tex_hat, emissive=body_em)
+            draw(hat_stem, h_root @ mat4_translate(-0.032, 0.195, -0.20) @ mat4_rot_z(0.28), emissive=body_em)
+            draw(hat_stem, h_root @ mat4_translate(0.032, 0.195, -0.20) @ mat4_rot_z(-0.28), emissive=body_em)
+            draw(hat_cherry, h_root @ mat4_translate(-0.048, 0.145, -0.21), emissive=0.20 + body_em)
+            draw(hat_cherry, h_root @ mat4_translate(0.048, 0.145, -0.21), emissive=0.20 + body_em)
 
             # Back sheath removed cleanly per user request
             if sword_on_back:
                 bs_mat = u_torso_mat @ mat4_translate(0.16, 0.96, -0.22) @ mat4_rot_z(np.pi - 0.52)
-                draw(gs_pommel, bs_mat @ mat4_translate(0, -0.18, 0))
-                draw(gs_grip, bs_mat)
-                draw(gs_guard, bs_mat @ mat4_translate(0, 0.19, 0))
-                draw(gs_blade, bs_mat @ mat4_translate(0, 0.22, 0))
+                draw(gs_pommel, bs_mat @ mat4_translate(0, -0.18, 0), emissive=body_em)
+                draw(gs_grip, bs_mat, emissive=body_em)
+                draw(gs_guard, bs_mat @ mat4_translate(0, 0.19, 0), emissive=body_em)
+                draw(gs_blade, bs_mat @ mat4_translate(0, 0.22, 0), emissive=body_em)
             # Glowing belt lantern on her left hip (shield removed for a lighter outfit!)
             l_sway = np.sin(t * 7.0) * 0.14 if walk_phase > 0 else np.sin(t * 2.5) * 0.04
             lan_mat = p_root @ mat4_translate(-0.165, 0.36, 0.07) @ mat4_rot_x(l_sway)
-            draw(lantern_frame, lan_mat @ mat4_translate(0, 0.08, 0) @ mat4_scale(1.0, 0.22, 1.0))
-            draw(lantern_frame, lan_mat @ mat4_translate(0, -0.08, 0) @ mat4_scale(1.0, 0.22, 1.0))
+            draw(lantern_frame, lan_mat @ mat4_translate(0, 0.08, 0) @ mat4_scale(1.0, 0.22, 1.0), emissive=body_em)
+            draw(lantern_frame, lan_mat @ mat4_translate(0, -0.08, 0) @ mat4_scale(1.0, 0.22, 1.0), emissive=body_em)
             draw(lantern_core, lan_mat, emissive=1.35)
             bb_rot_l = np.eye(4, dtype=np.float32)
             bb_rot_l[:3, :3] = view[:3, :3].T
@@ -5575,17 +5646,22 @@ def main():
             draw(glow_quad, mat4_translate(lan_w[0], lan_w[1], lan_w[2]) @ bb_rot_l @ mat4_scale(0.62, 0.62, 1.0), alpha=0.45, is_glow=1, glow_col=(1.0, 0.72, 0.28))
             ctx.depth_mask = True
 
-            # Articulated 2-bone Arms & Legs via rig.draw_limbs() + Greatsword on weapon_r socket!
+            # Articulated 2-bone Arms & Legs via rig.draw_limbs() + Sculpted Gauntlets & Sabaton Boots + Greatsword!
             draw_limbs(draw, tj, {
                 "upper_arm": upper_arm_mesh, "elbow": elbow_joint, "forearm": forearm_mesh,
                 "thigh": thigh_mesh, "knee": knee_joint, "shin": shin_boot_mesh,
-            })
+            }, emissive=body_em)
+            for _hk in ("l", "r"):
+                draw(gauntlet_hand, tj[f"hand_{_hk}"] @ mat4_translate(0.0, 0.02, 0.02), emissive=body_em)
+            for _fk in ("l", "r"):
+                draw(sabaton_boot, tj[f"foot_{_fk}"] @ mat4_translate(0.0, 0.035, 0.02) @ mat4_rot_x(np.pi * 0.5), emissive=body_em)
             if sword_in_hand:
                 sw_mat = tj["weapon_r"]
-                draw(gs_pommel, sw_mat @ mat4_translate(0, -0.18, 0))
-                draw(gs_grip, sw_mat)
-                draw(gs_guard, sw_mat @ mat4_translate(0, 0.19, 0))
-                draw(gs_blade, sw_mat @ mat4_translate(0, 0.22, 0))
+                sw_em = max(body_em * 0.6, p_glint)
+                draw(gs_pommel, sw_mat @ mat4_translate(0, -0.18, 0), emissive=sw_em * 0.7)
+                draw(gs_grip, sw_mat, emissive=sw_em * 0.5)
+                draw(gs_guard, sw_mat @ mat4_translate(0, 0.19, 0), emissive=sw_em)
+                draw(gs_blade, sw_mat @ mat4_translate(0, 0.22, 0), emissive=sw_em)
 
             if show_slash:
                 if not prev_slash_sfx:

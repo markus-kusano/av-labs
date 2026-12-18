@@ -434,7 +434,8 @@ def eval_skeleton(
                     _sh_ik = _sh_ik @ mat4_scale(_rs, 1.0, _rs)
                 th_m = _th_ik
                 sh_m = _sh_ik
-                ft_m = mat4_translate(float(_tgt_w[0]), float(_tgt_w[1]), float(_tgt_w[2]))
+                _fy = float(np.arctan2(_fwd_pole[0], _fwd_pole[2]))
+                ft_m = mat4_translate(float(_tgt_w[0]), float(_tgt_w[1]), float(_tgt_w[2])) @ mat4_rot_y(_fy)
                 if _rs != 1.0:
                     ft_m = ft_m @ mat4_scale(_rs, _rs, _rs)
         joints[f"thigh_{key}"] = th_m
