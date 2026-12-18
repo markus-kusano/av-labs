@@ -454,3 +454,60 @@ def draw_limbs(draw_fn, joints: dict, meshes: dict, emissive: float = 0.0) -> No
         if "knee" in meshes:
             draw_fn(meshes["knee"], joints[f"knee_{key}"], emissive=emissive)
         draw_fn(meshes["shin"], joints[f"shin_{key}"], emissive=emissive)
+
+
+def dist_seg_seg_3d(p1: np.ndarray, q1: np.ndarray, p2: np.ndarray, q2: np.ndarray):
+    """Exact 3D distance + closest points between segments (p1->q1) and (p2->q2) for 3D capsule hitboxes."""
+    d1 = q1 - p1
+    d2 = q2 - p2
+    r = p1 - p2
+    a = float(np.dot(d1, d1))
+    e = float(np.dot(d2, d2))
+    f = float(np.dot(d2, r))
+    EPS = 1e-8
+    if a <= EPS and e <= EPS:
+        c1, c2 = p1, p2
+    elif a <= EPS:
+        s = 0.0
+        t = float(np.clip(f / e, 0.0, 1.0))
+        c1, c2 = p1, p2 + d2 * t
+    else:
+        c = float(np.dot(d1, r))
+        if e <= EPS:
+            t = 0.0
+            s = float(np.clip(-c / a, 0.0, 1.0))
+        else:
+            b = float(np.dot(d1, d2))
+            denom = a * e - b * b
+            s = float(np.clip((b * f - c * e) / denom, 0.0, 1.0)) if denom > EPS else 0.0
+            t = (b * s + f) / e
+            if t < 0.0:
+                t = 0.0
+                s = float(np.clip(-c / a, 0.0, 1.0))
+            elif t > 1.0:
+                t = 1.0
+                s = float(np.clip((b - c) / a, 0.0, 1.0))
+        c1, c2 = p1 + d1 * s, p2 + d2 * t
+    return float(np.linalg.norm(c1 - c2)), c1, c2
+
+
+def swept_capsule_hit(
+    a0: np.ndarray, a1: np.ndarray,
+    b0: np.ndarray, b1: np.ndarray,
+    radius_sum: float,
+    prev_a0: Optional[np.ndarray] = None,
+    prev_a1: Optional[np.ndarray] = None,
+):
+    """Tests 3D weapon capsule (a0->a1) vs body hurtbox capsule (b0->b1), with midpoint anti-tunneling sweep."""
+    best_d, c1, c2 = dist_seg_seg_3d(a0, a1, b0, b1)
+    best_pt = 0.5 * (c1 + c2)
+    if best_d <= radius_sum:
+        return True, best_pt
+    if prev_a0 is not None and prev_a1 is not None:
+        m0 = 0.5 * (prev_a0 + a0)
+        m1 = 0.5 * (prev_a1 + a1)
+        md, mc1, mc2 = dist_seg_seg_3d(m0, m1, b0, b1)
+        if md <= radius_sum:
+            return True, 0.5 * (mc1 + mc2)
+    return False, best_pt
+

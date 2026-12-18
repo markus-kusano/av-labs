@@ -22,6 +22,7 @@ from rig import (
     eval_skeleton,
     heval,
     socket_world_pos,
+    swept_capsule_hit,
 )
 from ham_bear import (
     HAM_BEAR_RIG,
@@ -1707,6 +1708,8 @@ def main():
 
     ham_bears = []
     teehee_hitstop = 0.0
+    prev_blade_base = None
+    prev_blade_tip = None
     if DEMO_FIGHT:
         player_hp = 24
         ham_bears.append({
@@ -1724,6 +1727,9 @@ def main():
             "emissive": 0.0,
             "strafe_dir": 1.0,
             "pose": None, "py_off": 0.47, "hit_bone": None, "u": 0.0,
+            # Generic 4-field Combat Intent contract (so Teehee's AI needs zero per-enemy move names!)
+            "phase": "NEUTRAL", "threat_range": 0.0, "time_to_hit": 9.9, "is_heavy": False,
+            "prev_limb_a": None, "prev_limb_b": None,
         })
     elif not MOVESET_DEMO:
         populate_forest_camps(ai_px, ai_pz)
@@ -2699,34 +2705,27 @@ def main():
                     hb["z"] = hb["start_z"] + float(np.cos(hb["yaw"])) * b_step_f
                 hb["y"] = terrain_h(hb["x"], hb["z"]) + b_py_f * HAM_BEAR_RIG.height_scale
 
-                # Active hitbox check against Mr. Teehee (with REAL HITSTOP!)
-                if b_hit_f is not None and not hb["hit_done"] and hb["hitstop"] <= 0.0:
-                    bj_chk = eval_skeleton(b_pose_f, HAM_BEAR_RIG, hb["x"], hb["y"], hb["z"], hb["yaw"], terrain_h_fn=terrain_h)
-                    h_pos = socket_world_pos(bj_chk, b_hit_f)
-                    th_pos = np.array([ai_px, terrain_h(ai_px, ai_pz) + 0.85, ai_pz], dtype=np.float32)
-                    hit_rad = 1.55 if hb["state"] in ("TURKEY_HOOK", "TURKEY_HOOK_3", "TURKEY_JAB") else 1.40
-                    if float(np.linalg.norm(h_pos - th_pos)) < hit_rad:
-                        if invuln_timer <= 0.0 and ai_state not in ("DODGE_LEFT", "DODGE_RIGHT", "DODGE_BACK", "ROLL", "FLINCH"):
-                            hb["hit_done"] = True
-                            is_heavy_hb = hb["state"] in ("CRAB_KICK", "TURKEY_HOOK", "TURKEY_HOOK_3", "TURKEY_JAB")
-                            player_hp = max(2, player_hp - (4 if is_heavy_hb else 2))
-                            invuln_timer = 0.50
-                            player_hit_flash = 0.45
-                            cam_shake = max(cam_shake, 0.30 if is_heavy_hb else 0.16)
-                            # TRIGGER HITSTOP on both attacker & victim!
-                            hb["hitstop"] = 0.14 if is_heavy_hb else 0.09
-                            teehee_hitstop = 0.16 if is_heavy_hb else 0.10
-                            ai_state = "FLINCH"
-                            ai_timer = 0.0
-                            ai_dur = 0.46 if is_heavy_hb else 0.34
-                            ai_start_pos = np.array([ai_px, ai_pz], dtype=np.float32)
-                            ai_move_dir = np.array([dx_h / dist_h, dz_h / dist_h], dtype=np.float32)
-                            for _ in range(9 if is_heavy_hb else 5):
-                                blood_puffs.append({
-                                    "pos": th_pos.copy() + np.array([float(rng.uniform(-0.22, 0.22)), float(rng.uniform(-0.15, 0.25)), float(rng.uniform(-0.22, 0.22))], dtype=np.float32),
-                                    "vel": np.array([float(rng.uniform(-2.2, 2.2)), float(rng.uniform(0.9, 2.5)), float(rng.uniform(-2.2, 2.2))], dtype=np.float32),
-                                    "age": 0.0, "life": 0.48,
-                                })
+                # Publish generic 4-field Combat Intent so Teehee's FSM needs ZERO Ham-Bear-specific move names!
+                _hb_u = hb["u"]
+                _hb_st = hb["state"]
+                if _hb_st == "HAM_WALK":
+                    hb["phase"], hb["threat_range"], hb["time_to_hit"], hb["is_heavy"] = "NEUTRAL", 0.0, 9.9, False
+                elif _hb_st in ("FLINCH", "BELLY_PAT"):
+                    hb["phase"], hb["threat_range"], hb["time_to_hit"], hb["is_heavy"] = "RECOVER", 0.0, 9.9, False
+                else:
+                    _hb_active_start = 0.24 if _hb_st == "TURKEY_HOOK_2" else (0.35 if _hb_st == "CRAB_KICK" else 0.40)
+                    _hb_active_end = 0.40 if _hb_st == "TURKEY_HOOK_2" else (0.47 if _hb_st == "CRAB_KICK" else 0.56)
+                    hb["threat_range"] = 4.35 if _hb_st == "TURKEY_JAB" else 3.45
+                    hb["is_heavy"] = (_hb_st != "TURKEY_HOOK_2")
+                    if _hb_u < _hb_active_start:
+                        hb["phase"] = "WINDUP"
+                        hb["time_to_hit"] = max(0.0, (_hb_active_start - _hb_u) * hb["dur"])
+                    elif _hb_u <= _hb_active_end:
+                        hb["phase"] = "ACTIVE"
+                        hb["time_to_hit"] = 0.0
+                    else:
+                        hb["phase"] = "RECOVER"
+                        hb["time_to_hit"] = 9.9
 
                 # Cancelable 3-hit Turkey Combo handoffs at u >= 0.56 (zero pop!)
                 if hb["state"] == "TURKEY_HOOK" and hb["u"] >= 0.56 and hb["hitstop"] <= 0.0:
@@ -2976,12 +2975,12 @@ def main():
                         db_t = float(np.hypot(bp["x"] - ai_px, bp["z"] - ai_pz))
                         if bp["state"] == "PUNCH" and bp["timer"] > 0.16 and db_t < 2.65:
                             urgent_threats.append(bp)
-                    for hb in ham_bears:
-                        dh_t = float(np.hypot(hb["x"] - ai_px, hb["z"] - ai_pz))
-                        if hb["state"] in ("CRAB_KICK", "TURKEY_HOOK", "TURKEY_HOOK_2", "TURKEY_HOOK_3", "TURKEY_JAB"):
-                            _h_rng = 4.35 if hb["state"] == "TURKEY_JAB" else 3.45
-                            if 0.24 <= hb["u"] <= 0.52 and dh_t < _h_rng:
-                                urgent_threats.append(hb)
+                    # Generic Combat Intent threat check (works for Ham-Bear & ANY future character automatically!)
+                    for ge in combat_pool:
+                        if "phase" in ge:
+                            dg_t = float(np.hypot(ge["x"] - ai_px, ge["z"] - ai_pz))
+                            if ge["phase"] in ("ACTIVE", "WINDUP") and ge.get("time_to_hit", 9.9) <= 0.30 and dg_t < ge.get("threat_range", 3.4):
+                                urgent_threats.append(ge)
                     for cp in cream_puffs:
                         dcp = float(np.hypot(cp["x"] - ai_px, cp["z"] - ai_pz))
                         if dcp < 2.50 and cp["y"] < terrain_h(ai_px, ai_pz) + 2.4:
@@ -3088,7 +3087,7 @@ def main():
                         ai_px += (mvx / mvl) * 4.3 * dt_p
                         ai_pz += (mvz / mvl) * 4.3 * dt_p
                         walk_phase = t * 8.4
-                    elif not recovering_stamina and safe_commit and (target_e["state"] in ("FLINCH", "RECOVER", "BELLY_PAT") or (target_e in ham_bears and target_e["u"] > 0.56)) and 1.85 <= dist_e <= 3.60 and not any_imminent and atk_cd <= 0.0 and player_stamina >= (30.0 if mob_pressure else 38.0):
+                    elif not recovering_stamina and safe_commit and (target_e.get("phase") == "RECOVER" or target_e["state"] in ("FLINCH", "RECOVER")) and 1.85 <= dist_e <= 3.60 and not any_imminent and atk_cd <= 0.0 and player_stamina >= (30.0 if mob_pressure else 38.0):
                         # Punish open enemy! Primary R1 combo in a mob, Heavy Slam or 360 Uppercut when isolated!
                         just_dodged_side = False
                         just_dodged_back = False
@@ -3096,17 +3095,17 @@ def main():
                             start_ai_move("LIGHT_HORIZONTAL")
                         else:
                             start_ai_move(str(rng.choice(["LIGHT_HORIZONTAL", "HEAVY_SLAM_1", "HEAVY_VERTICAL"])))
-                    elif not recovering_stamina and safe_commit and target_e["state"] in ("RECOVER", "FLINCH", "SLINKY", "ZOMBIE_SHAMBLE", "SCUTTLE_BACK", "HAM_WALK", "BELLY_PAT") and 4.15 <= dist_e <= 5.85 and not any_imminent and atk_cd <= 0.0 and player_stamina >= 38.0:
+                    elif not recovering_stamina and safe_commit and (target_e.get("phase") in ("NEUTRAL", "RECOVER") or target_e["state"] in ("RECOVER", "FLINCH", "SLINKY", "ZOMBIE_SHAMBLE", "SCUTTLE_BACK")) and 4.15 <= dist_e <= 5.85 and not any_imminent and atk_cd <= 0.0 and player_stamina >= 38.0:
                         # Authentic DS1 Running Attack to sprint in and cleave open/mid-range enemies!
                         just_dodged_side = False
                         just_dodged_back = False
                         start_ai_move("RUNNING_ATTACK")
-                    elif not recovering_stamina and safe_commit and (target_e["state"] in ("RECOVER", "FLINCH", "HAM_WALK") or (target_e in ham_bears and target_e["u"] > 0.56)) and 3.40 <= dist_e <= 4.55 and not any_imminent and atk_cd <= 0.0 and player_stamina >= 40.0:
+                    elif not recovering_stamina and safe_commit and (target_e.get("phase") in ("NEUTRAL", "RECOVER") or target_e["state"] in ("RECOVER", "FLINCH")) and 3.40 <= dist_e <= 4.55 and not any_imminent and atk_cd <= 0.0 and player_stamina >= 40.0:
                         # Authentic DS1 Rolling Thrust Poke to gap-close and pierce recovering enemies!
                         just_dodged_side = False
                         just_dodged_back = False
                         start_ai_move("ROLL_TO_SLASH")
-                    elif not mob_pressure and not recovering_stamina and safe_commit and 1.90 <= dist_e <= 3.45 and ((target_e["state"] in ("CHASE", "SLINKY", "STUMBLE", "ZOMBIE_SHAMBLE", "SCUTTLE_BACK", "HELI_WINDUP") and target_e["timer"] < 0.45) or target_e["state"] == "HAM_WALK") and not any_imminent and atk_cd <= 0.0 and player_stamina >= 32.0:
+                    elif not mob_pressure and not recovering_stamina and safe_commit and 1.90 <= dist_e <= 3.45 and (target_e.get("phase") == "NEUTRAL" or (target_e["state"] in ("CHASE", "SLINKY", "STUMBLE", "ZOMBIE_SHAMBLE", "SCUTTLE_BACK", "HELI_WINDUP") and target_e["timer"] < 0.45)) and not any_imminent and atk_cd <= 0.0 and player_stamina >= 32.0:
                         # ONLY play proactively when the coast is clear (1v1 duel, no mob pressure)!
                         just_dodged_side = False
                         just_dodged_back = False
@@ -4321,36 +4320,7 @@ def main():
                         ai_px = float(ai_start_pos[0] + ai_move_dir[0] * step_d)
                         ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * step_d)
 
-                # Hit detection during active slash (Weapon Damage + Poise + Real Hitstop!)
-                if show_slash and not ai_hit_done:
-                    is_hvy_atk = ai_state in HEAVY_ATTACK_STATES
-                    atk_dmg = equipped_weapon["heavy_dmg"] if is_hvy_atk else equipped_weapon["light_dmg"]
-                    atk_poise = equipped_weapon["heavy_poise_dmg"] if is_hvy_atk else equipped_weapon["light_poise_dmg"]
-                    atk_reach = equipped_weapon["poke_reach"] if ai_state == "ROLL_TO_SLASH" else (equipped_weapon["reach"] + (0.25 if ai_state in ("HEAVY_VERTICAL", "HEAVY_HORIZONTAL", "RUNNING_ATTACK") else 0.0))
-                    for hb in ham_bears:
-                        if np.hypot(hb["x"] - ai_px, hb["z"] - ai_pz) < (atk_reach + 0.45):
-                            hb["hp"] = max(20, hb["hp"] - atk_dmg)
-                            hb["poise"] -= atk_poise
-                            hb["emissive"] = 0.95
-                            ai_hit_done = True
-                            cam_shake = max(cam_shake, 0.24 if is_hvy_atk else 0.14)
-                            # TRIGGER HITSTOP on both Teehee & Ham-Bear!
-                            teehee_hitstop = 0.14 if is_hvy_atk else 0.09
-                            hb["hitstop"] = 0.16 if is_hvy_atk else 0.10
-                            for _ in range(9 if is_hvy_atk else 6):
-                                blood_puffs.append({
-                                    "pos": np.array([hb["x"] + float(rng.uniform(-0.30, 0.30)), hb["y"] + 0.75, hb["z"] + float(rng.uniform(-0.30, 0.30))], dtype=np.float32),
-                                    "vel": np.array([float(rng.uniform(-2.0, 2.0)), float(rng.uniform(0.8, 2.4)), float(rng.uniform(-2.0, 2.0))], dtype=np.float32),
-                                    "age": 0.0, "life": 0.50,
-                                })
-                            if hb["poise"] <= 0.0:
-                                hb["state"] = "FLINCH"
-                                hb["timer"] = 0.0
-                                hb["dur"] = 0.58
-                                hb["start_x"], hb["start_z"] = hb["x"], hb["z"]
-                                hb["yaw"] = float(np.arctan2(ai_px - hb["x"], ai_pz - hb["z"]))
-                                hb["poise"] = hb["max_poise"]
-                            break
+                # Hit detection during active slash (legacy forest mobs; Ham-Bear uses exact 3D swept blade capsule below!)
                 if show_slash and not ai_hit_done:
                     is_hvy_atk = ai_state in HEAVY_ATTACK_STATES
                     atk_dmg = equipped_weapon["heavy_dmg"] if is_hvy_atk else equipped_weapon["light_dmg"]
@@ -5437,6 +5407,10 @@ def main():
                         "age": 0.0, "life": 0.50,
                     })
 
+        if not show_slash:
+            prev_blade_base = None
+            prev_blade_tip = None
+
         for hb in ham_bears:
             if hb["pose"] is not None:
                 # High-frequency micro-jitter during hitstop when victim!
@@ -5444,6 +5418,78 @@ def main():
                 _jz = float(np.cos(i * 2.9) * 0.035) if (hb["hitstop"] > 0.0 and hb["emissive"] > 0.1) else 0.0
                 draw(shadow_mesh, mat4_translate(hb["x"], terrain_h(hb["x"], hb["z"]) + 0.03, hb["z"]) @ mat4_scale(1.45, 1.0, 1.45))
                 hb_j = eval_skeleton(hb["pose"], HAM_BEAR_RIG, hb["x"] + _jx, hb["y"], hb["z"] + _jz, hb["yaw"], terrain_h_fn=terrain_h)
+
+                # --- EXACT 3D SWEPT CAPSULE HIT DETECTION (zero early phantom hits!) ---
+                # 1. Mr. Teehee's Black Knight Greatsword blade capsule (r=0.14m) vs Ham-Bear pelvis->head capsule (r=0.38m)
+                if show_player and show_slash and not ai_hit_done and teehee_hitstop <= 0.0:
+                    _b_base = socket_world_pos(tj, "weapon_r_raw", (0.0, 0.28, 0.0))
+                    _b_tip  = socket_world_pos(tj, "weapon_r_raw", (0.0, 1.96, 0.0))
+                    _hb_p0  = socket_world_pos(hb_j, "pelvis")
+                    _hb_p1  = socket_world_pos(hb_j, "head")
+                    _hit_ok, _hit_pt = swept_capsule_hit(_b_base, _b_tip, _hb_p0, _hb_p1, 0.52, prev_blade_base, prev_blade_tip)
+                    if _hit_ok:
+                        is_hvy_atk = ai_state in HEAVY_ATTACK_STATES
+                        atk_dmg = equipped_weapon["heavy_dmg"] if is_hvy_atk else equipped_weapon["light_dmg"]
+                        atk_poise = equipped_weapon["heavy_poise_dmg"] if is_hvy_atk else equipped_weapon["light_poise_dmg"]
+                        hb["hp"] = max(20, hb["hp"] - atk_dmg)
+                        hb["poise"] -= atk_poise
+                        hb["emissive"] = 0.95
+                        ai_hit_done = True
+                        cam_shake = max(cam_shake, 0.24 if is_hvy_atk else 0.14)
+                        teehee_hitstop = 0.14 if is_hvy_atk else 0.09
+                        hb["hitstop"] = 0.16 if is_hvy_atk else 0.10
+                        for _ in range(9 if is_hvy_atk else 6):
+                            blood_puffs.append({
+                                "pos": _hit_pt.copy() + np.array([float(rng.uniform(-0.18, 0.18)), float(rng.uniform(-0.15, 0.15)), float(rng.uniform(-0.18, 0.18))], dtype=np.float32),
+                                "vel": np.array([float(rng.uniform(-2.2, 2.2)), float(rng.uniform(0.8, 2.4)), float(rng.uniform(-2.2, 2.2))], dtype=np.float32),
+                                "age": 0.0, "life": 0.50,
+                            })
+                        if hb["poise"] <= 0.0:
+                            hb["state"] = "FLINCH"
+                            hb["timer"] = 0.0
+                            hb["dur"] = 0.58
+                            hb["start_x"], hb["start_z"] = hb["x"], hb["z"]
+                            hb["yaw"] = float(np.arctan2(ai_px - hb["x"], ai_pz - hb["z"]))
+                            hb["poise"] = hb["max_poise"]
+
+                # 2. Ham-Bear's active 3D limb/turkey capsule vs Mr. Teehee pelvis->head capsule (r=0.28m)
+                _hb_bone = hb["hit_bone"]
+                if show_player and _hb_bone is not None and not hb["hit_done"] and hb["hitstop"] <= 0.0:
+                    if _hb_bone == "foot_l":
+                        _la, _lb, _lr = socket_world_pos(hb_j, "knee_l"), socket_world_pos(hb_j, "foot_l"), 0.22
+                    elif _hb_bone == "hand_l":
+                        _la, _lb, _lr = socket_world_pos(hb_j, "elbow_l"), socket_world_pos(hb_j, "hand_l"), 0.28  # Raw turkey maul!
+                    else:
+                        _la, _lb, _lr = socket_world_pos(hb_j, "elbow_r"), socket_world_pos(hb_j, "hand_r"), 0.18
+                    _th_p0 = socket_world_pos(tj, "pelvis")
+                    _th_p1 = socket_world_pos(tj, "head")
+                    _hb_ok, _hb_pt = swept_capsule_hit(_la, _lb, _th_p0, _th_p1, _lr + 0.28, hb["prev_limb_a"], hb["prev_limb_b"])
+                    hb["prev_limb_a"], hb["prev_limb_b"] = _la.copy(), _lb.copy()
+                    if _hb_ok and invuln_timer <= 0.0 and ai_state not in ("DODGE_LEFT", "DODGE_RIGHT", "DODGE_BACK", "ROLL", "FLINCH"):
+                        hb["hit_done"] = True
+                        is_heavy_hb = hb["is_heavy"]
+                        player_hp = max(2, player_hp - (4 if is_heavy_hb else 2))
+                        invuln_timer = 0.50
+                        player_hit_flash = 0.45
+                        cam_shake = max(cam_shake, 0.30 if is_heavy_hb else 0.16)
+                        hb["hitstop"] = 0.14 if is_heavy_hb else 0.09
+                        teehee_hitstop = 0.16 if is_heavy_hb else 0.10
+                        ai_state = "FLINCH"
+                        ai_timer = 0.0
+                        ai_dur = 0.46 if is_heavy_hb else 0.34
+                        ai_start_pos = np.array([ai_px, ai_pz], dtype=np.float32)
+                        _kdx, _kdz = ai_px - hb["x"], ai_pz - hb["z"]
+                        _kd = float(np.hypot(_kdx, _kdz)) + 1e-6
+                        ai_move_dir = np.array([_kdx / _kd, _kdz / _kd], dtype=np.float32)
+                        for _ in range(9 if is_heavy_hb else 5):
+                            blood_puffs.append({
+                                "pos": _hb_pt.copy() + np.array([float(rng.uniform(-0.18, 0.18)), float(rng.uniform(-0.15, 0.15)), float(rng.uniform(-0.18, 0.18))], dtype=np.float32),
+                                "vel": np.array([float(rng.uniform(-2.2, 2.2)), float(rng.uniform(0.9, 2.5)), float(rng.uniform(-2.2, 2.2))], dtype=np.float32),
+                                "age": 0.0, "life": 0.48,
+                            })
+                else:
+                    hb["prev_limb_a"], hb["prev_limb_b"] = None, None
+
                 draw_ham_bear(draw, hb_j, ham_bear_meshes, hb["pose"], emissive=hb["emissive"], t=t)
                 _hu = hb["u"]
                 if hb["state"] == "CRAB_KICK" and ((0.23 < _hu < 0.30) or (0.55 < _hu < 0.64)):
@@ -5473,6 +5519,10 @@ def main():
                             "vel": np.array([float(rng.uniform(-1.2, 1.2)), float(rng.uniform(0.4, 1.1)), float(rng.uniform(-1.2, 1.2))], dtype=np.float32),
                             "age": 0.0, "life": 0.48,
                         })
+
+        if show_player and show_slash:
+            prev_blade_base = socket_world_pos(tj, "weapon_r_raw", (0.0, 0.28, 0.0))
+            prev_blade_tip  = socket_world_pos(tj, "weapon_r_raw", (0.0, 1.96, 0.0))
 
         # OoT Motion-Blur Black & Pink Action Trail Ribbon
         trail_life = 0.28
