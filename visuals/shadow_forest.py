@@ -2660,28 +2660,28 @@ def main():
                     hb["wph"] += hb_dt * 6.8
                     fx_h, fz_h = dx_h / dist_h, dz_h / dist_h
                     rx_h, rz_h = -fz_h, fx_h
-                    if dist_h > 2.65:
-                        spd_h = 1.85
-                        hb["x"] += (fx_h * spd_h + rx_h * 0.45 * hb["strafe_dir"]) * hb_dt
-                        hb["z"] += (fz_h * spd_h + rz_h * 0.45 * hb["strafe_dir"]) * hb_dt
-                    elif dist_h < 1.85:
-                        hb["x"] -= fx_h * 0.9 * hb_dt
-                        hb["z"] -= fz_h * 0.9 * hb_dt
+                    if dist_h > 1.75:
+                        spd_h = 2.75 if dist_h > 2.6 else 2.25
+                        hb["x"] += (fx_h * spd_h + rx_h * 0.35 * hb["strafe_dir"]) * hb_dt
+                        hb["z"] += (fz_h * spd_h + rz_h * 0.35 * hb["strafe_dir"]) * hb_dt
+                    elif dist_h < 1.25:
+                        hb["x"] -= fx_h * 0.85 * hb_dt
+                        hb["z"] -= fz_h * 0.85 * hb_dt
                     else:
                         hb["x"] += rx_h * 1.15 * hb["strafe_dir"] * hb_dt
                         hb["z"] += rz_h * 1.15 * hb["strafe_dir"] * hb_dt
                     hb["start_x"], hb["start_z"] = hb["x"], hb["z"]
                     hb["u"] = (hb["timer"] % 1.0)
 
-                    # Pick next boss attack autonomously based on spacing!
-                    if hb["atk_cd"] <= 0.0 and dist_h < 5.2:
+                    # Pick next boss attack autonomously matched to TRUE 3D capsule reach!
+                    if hb["atk_cd"] <= 0.0 and dist_h < 3.25:
                         r_pick = float(rng.random())
-                        if dist_h < 2.75:
-                            nxt = "CRAB_KICK" if r_pick < 0.46 else "TURKEY_HOOK"
-                        elif dist_h < 4.75:
-                            nxt = "TURKEY_JAB" if r_pick < 0.56 else "TURKEY_HOOK"
+                        if dist_h < 1.85:
+                            nxt = "CRAB_KICK" if r_pick < 0.48 else "TURKEY_HOOK"
+                        elif dist_h < 2.35:
+                            nxt = "TURKEY_HOOK" if r_pick < 0.68 else "TURKEY_JAB"
                         else:
-                            nxt = "TURKEY_JAB" if r_pick < 0.80 else "BELLY_PAT"
+                            nxt = "TURKEY_JAB" if r_pick < 0.85 else "BELLY_PAT"
                         hb["state"] = nxt
                         hb["timer"] = 0.0
                         hb["dur"] = HB_DURS[nxt]
@@ -2692,9 +2692,9 @@ def main():
                 else:
                     hb["u"] = float(np.clip(hb["timer"] / max(0.01, hb["dur"]), 0.0, 1.0))
                     # Gentle tracking during early windup of attacks
-                    if hb["state"] in ("TURKEY_HOOK", "TURKEY_JAB", "CRAB_KICK", "TURKEY_HOOK_3") and hb["u"] < 0.28:
+                    if hb["state"] in ("TURKEY_HOOK", "TURKEY_JAB", "CRAB_KICK", "TURKEY_HOOK_3") and hb["u"] < 0.30:
                         dy_h = (des_yaw_h - hb["yaw"] + np.pi) % (2.0 * np.pi) - np.pi
-                        hb["yaw"] += float(np.clip(dy_h, -3.2 * hb_dt, 3.2 * hb_dt))
+                        hb["yaw"] += float(np.clip(dy_h, -3.6 * hb_dt, 3.6 * hb_dt))
 
                 b_pose_f, b_py_f, b_step_f, b_hit_f = eval_ham_bear_pose(hb["state"], hb["u"], hb["wph"], t)
                 hb["pose"] = b_pose_f
@@ -2715,7 +2715,7 @@ def main():
                 else:
                     _hb_active_start = 0.24 if _hb_st == "TURKEY_HOOK_2" else (0.35 if _hb_st == "CRAB_KICK" else 0.40)
                     _hb_active_end = 0.40 if _hb_st == "TURKEY_HOOK_2" else (0.47 if _hb_st == "CRAB_KICK" else 0.56)
-                    hb["threat_range"] = 4.35 if _hb_st == "TURKEY_JAB" else 3.45
+                    hb["threat_range"] = 3.35 if _hb_st == "TURKEY_JAB" else (2.15 if _hb_st == "CRAB_KICK" else 2.65)
                     hb["is_heavy"] = (_hb_st != "TURKEY_HOOK_2")
                     if _hb_u < _hb_active_start:
                         hb["phase"] = "WINDUP"
@@ -2729,14 +2729,14 @@ def main():
 
                 # Cancelable 3-hit Turkey Combo handoffs at u >= 0.56 (zero pop!)
                 if hb["state"] == "TURKEY_HOOK" and hb["u"] >= 0.56 and hb["hitstop"] <= 0.0:
-                    if dist_h < 3.65 and rng.random() < 0.72:
+                    if dist_h < 2.65 and rng.random() < 0.72:
                         hb["state"] = "TURKEY_HOOK_2"
                         hb["timer"] = 0.0
                         hb["dur"] = HB_DURS["TURKEY_HOOK_2"]
                         hb["start_x"], hb["start_z"] = hb["x"], hb["z"]
                         hb["hit_done"] = False
                 elif hb["state"] == "TURKEY_HOOK_2" and hb["u"] >= 0.56 and hb["hitstop"] <= 0.0:
-                    if dist_h < 3.55 and rng.random() < 0.72:
+                    if dist_h < 2.55 and rng.random() < 0.72:
                         hb["state"] = "TURKEY_HOOK_3"
                         hb["timer"] = 0.0
                         hb["dur"] = HB_DURS["TURKEY_HOOK_3"]
@@ -3178,14 +3178,26 @@ def main():
                         ai_px += np.sin(ai_yaw) * 3.85 * dt_p
                         ai_pz += np.cos(ai_yaw) * 3.85 * dt_p
                     walk_phase = t * 7.8
-                py_off = 0.62
-                # Dark Souls 1 Two-Handed Right-Shoulder Rest Stance (heavy blade resting back on right pauldron!)
-                w_bob_s = np.sin(walk_phase) * 0.045 if walk_phase > 0 else np.sin(t * 2.2) * 0.02
+                # Living Dark Souls / Sakurai 2H Combat Stance (lower athletic crouch, breathing blade bob, pauldron dip & strafe banking!)
+                _in_combat = (target_e is not None) and (not MOVESET_DEMO)
+                _walk_s = float(np.sin(walk_phase)) if walk_phase > 0 else 0.0
+                _walk_c = float(np.cos(walk_phase)) if walk_phase > 0 else 0.0
+                _breath = float(np.sin(t * 2.8))
+                py_off = (0.565 + abs(_walk_s) * 0.032) if _in_combat else (0.60 + abs(_walk_s) * 0.025)
+                w_bob_s = (_walk_s * 0.075 + float(np.sin(walk_phase * 2.0)) * 0.028) if walk_phase > 0 else (_breath * 0.035)
                 sword_swing_ang = -1.68 + w_bob_s
-                sword_yaw_ang = -0.18
-                sword_roll_ang = 0.16
-                elbow_r_ang = 0.78
-                torso_twist = -0.14
+                sword_yaw_ang = -0.18 + _walk_c * 0.045
+                sword_roll_ang = 0.16 + _walk_s * 0.035
+                elbow_r_ang = 0.78 - w_bob_s * 0.25
+                torso_lean = (0.16 + float(np.sin(walk_phase * 2.0)) * 0.045) if _in_combat else (0.06 + _breath * 0.02)
+                pelvis_pitch = -0.10 if _in_combat else -0.03
+                torso_twist = -0.18 + (_walk_c * 0.12 if walk_phase > 0 else _breath * 0.04)
+                rag_roll = ((strafe_sign * 0.10 if walk_phase > 0 else 0.0) + _walk_s * 0.055) if _in_combat else (_walk_s * 0.03)
+                sh_r_y = -0.025 - w_bob_s * 0.35   # Pauldron visibly compresses under the heavy steel blade!
+                sh_l_y = 0.01 + w_bob_s * 0.15
+                head_pitch = -0.11 if _in_combat else 0.0
+                if _in_combat and walk_phase == 0.0:
+                    knee_l_ang, knee_r_ang = 0.38, 0.38
             else:
                 u_m = min(1.0, ai_timer / max(0.01, ai_dur))
                 py_off = 0.62
@@ -3373,15 +3385,16 @@ def main():
                     SW_SLAM = 0.74
                     if u_m < w_end:
                         cu = (u_m / w_end) ** 1.65
+                        _chg_v = float(np.clip((u_m / w_end - 0.55) / 0.45, 0.0, 1.0)) * float(np.sin(t * 72.0)) * 0.035
                         lunge_d = -0.22 * cu
-                        sword_swing_ang = REST_SWING + (-0.32 - REST_SWING) * cu
-                        sword_yaw_ang = REST_YAW + (0.22 - REST_YAW) * cu   # cocks high on left side before diagonal cleave!
+                        sword_swing_ang = REST_SWING + (-0.32 - REST_SWING) * cu + _chg_v
+                        sword_yaw_ang = REST_YAW + (0.22 - REST_YAW) * cu
                         sword_roll_ang = REST_ROLL + (-0.16 - REST_ROLL) * cu
-                        pelvis_pitch = 0.28 * cu                # hips push forward under overhead heave (reverse-C!)
+                        pelvis_pitch = 0.28 * cu
                         pelvis_roll = -0.14 * cu
                         waist_z_off = -0.05 * cu
-                        torso_lean = -0.44 * cu
-                        torso_twist = REST_TWIST + (-0.35 - REST_TWIST) * cu  # coils right-forward before left-forward whip!
+                        torso_lean = -0.44 * cu + _chg_v * 0.5
+                        torso_twist = REST_TWIST + (-0.35 - REST_TWIST) * cu + _chg_v
                         rag_roll = -0.16 * cu
                         sh_l_z, sh_r_z = -0.10 * cu, 0.10 * cu
                         sh_l_y, sh_r_y = 0.08 * cu, 0.06 * cu
@@ -3392,42 +3405,47 @@ def main():
                         py_off = 0.62 - 0.14 * cu
                     elif u_m < s_end:
                         sw_u = (u_m - w_end) / (s_end - w_end)
-                        accel = sw_u ** 2.55
+                        # Sakurai kinetic-chain whip lag: hips/torso fire FIRST (sw_u**1.85), heavy blade lags behind (sw_u**2.75)!
+                        hips_acc = sw_u ** 1.85
+                        accel = sw_u ** 2.75
                         lunge_d = -0.22 + (1.0 - (1.0 - sw_u) ** 2.7) * 1.12
-                        sword_swing_ang = -0.32 + (SW_SLAM - (-0.32)) * accel  # slams diagonally down onto dirt (+0.74)!
-                        sword_yaw_ang = 0.22 + (-0.22 - 0.22) * accel          # sweeps diagonally from left -> right across body!
+                        sword_swing_ang = -0.32 + (SW_SLAM - (-0.32)) * accel
+                        sword_yaw_ang = 0.22 + (-0.22 - 0.22) * accel
                         sword_roll_ang = -0.16 + (0.18 - (-0.16)) * accel
                         sword_thrust_z = 0.12 * accel
-                        pelvis_pitch = 0.28 - 0.76 * accel      # -0.48 deep hip hinge back
-                        pelvis_roll = -0.14 + 0.32 * accel      # +0.18 hip tilts into diagonal cleave
-                        waist_z_off = -0.05 + 0.14 * accel      # +0.09 torso rounded far forward over hips
-                        torso_lean = -0.44 + accel * 1.52       # +1.08 deeply bent & rounded forward lunge
-                        torso_twist = -0.35 + accel * 1.09      # +0.74 EXAGGERATED LEFT-FORWARD / RIGHT-BACK TWIST (hips + shoulders!)
-                        rag_roll = -0.16 + accel * 0.32         # +0.16
-                        sh_l_z = -0.10 + 0.26 * accel           # +0.16 LEFT shoulder surges FAR FORWARD!
-                        sh_r_z = 0.10 - 0.24 * accel            # -0.14 RIGHT shoulder pulls FAR BACK!
-                        sh_l_y = 0.08 - 0.12 * accel            # -0.04
-                        sh_r_y = 0.06 - 0.14 * accel            # -0.08
-                        wrist_pitch = -0.22 + 0.32 * accel      # +0.10 tip kisses dirt cleanly in front!
+                        pelvis_pitch = 0.28 - 0.76 * hips_acc
+                        pelvis_roll = -0.14 + 0.32 * hips_acc
+                        waist_z_off = -0.05 + 0.14 * hips_acc
+                        torso_lean = -0.44 + hips_acc * 1.52
+                        torso_twist = -0.35 + hips_acc * 1.09
+                        rag_roll = -0.16 + hips_acc * 0.32
+                        sh_l_z = -0.10 + 0.26 * hips_acc
+                        sh_r_z = 0.10 - 0.24 * hips_acc
+                        sh_l_y = 0.08 - 0.12 * hips_acc
+                        sh_r_y = 0.06 - 0.14 * hips_acc
+                        wrist_pitch = -0.22 + 0.32 * accel
                         leg_l_ang, leg_r_ang = 0.38 + sw_u * 0.68, -0.44 - sw_u * 0.80
                         knee_l_ang, knee_r_ang = 0.74 - sw_u * 0.30, 0.90 + sw_u * 0.54
-                        elbow_r_ang = 0.52 - accel * 0.44       # 0.08 fully extended slam!
-                        py_off = 0.48 - accel * 0.14            # drops deep to 0.34!
+                        elbow_r_ang = 0.52 - accel * 0.44
+                        py_off = 0.48 - hips_acc * 0.14
                         show_slash = True
                         if sw_u > 0.60:
                             ground_slam_dust = True
                             cam_shake = max(cam_shake, 0.22)
                     elif u_m < h_end:
                         du_h = (u_m - s_end) / (h_end - s_end)
-                        quiv = np.exp(-du_h * 7.5) * np.sin(du_h * 26.0) * 0.045
+                        quiv = np.exp(-du_h * 6.5) * np.sin(du_h * 32.0) * 0.065
                         lunge_d = 0.90 + (1.0 - np.exp(-du_h * 6.0)) * 0.06
                         sword_swing_ang = SW_SLAM + quiv
                         sword_yaw_ang, sword_roll_ang = -0.22, 0.18
                         sword_thrust_z = 0.12
-                        pelvis_pitch, pelvis_roll = -0.48 + quiv * 0.3, 0.18
+                        pelvis_pitch, pelvis_roll = -0.48 + quiv * 0.35, 0.18
                         waist_z_off = 0.09
-                        torso_lean = 1.08 + quiv * 0.5          # deep bent & rounded forward lunge!
-                        torso_twist, rag_roll = 0.74, 0.16      # strong Left-Forward / Right-Back hold!
+                        torso_lean = 1.08 + quiv * 0.65
+                        torso_twist, rag_roll = 0.74, 0.16
+                        # Captain Falcon-style damped knee & back-leg recoil shockwave on ground impact!
+                        leg_l_ang, leg_r_ang = 1.06 + quiv * 1.4, -1.24 - quiv * 0.8
+                        knee_l_ang, knee_r_ang = 0.44 + abs(quiv) * 1.8, 1.44 + quiv * 1.2
                         sh_l_z, sh_r_z = 0.16, -0.14
                         sh_l_y, sh_r_y = -0.04, -0.08
                         wrist_pitch = 0.10 + quiv * 0.6
@@ -3594,8 +3612,10 @@ def main():
                             step_d = 0.0
                     else:
                         ru = (u_m - h_end) / (1.0 - h_end)
-                        hs = ru * ru * (3.0 - 2.0 * ru)
-                        settle = np.sin(max(0.0, (ru - 0.75) / 0.25) * np.pi) * 0.08 if ru > 0.75 else 0.0
+                        # Snappy two-beat heavy greatsword shoulder hoist: yanks up by ru=0.74 -> heavy pauldron-dip settle!
+                        _hoist_u = min(1.0, ru / 0.74)
+                        hs = _hoist_u * _hoist_u * (3.0 - 2.0 * _hoist_u)
+                        settle = float(np.sin(max(0.0, (ru - 0.72) / 0.28) * np.pi)) * 0.11 if ru > 0.72 else 0.0
                         step_d = 0.77 * (1.0 - hs * 0.18)
                         sword_yaw_ang = yaw_end * (1.0 - hs) + REST_YAW * hs
                         sword_swing_ang = 0.96 * (1.0 - hs) + (REST_SWING - settle) * hs
@@ -3603,10 +3623,10 @@ def main():
                         pelvis_pitch, pelvis_roll = -0.46 * (1.0 - hs), 0.44 * (1.0 - hs)
                         waist_z_off, waist_x_off = 0.07 * (1.0 - hs), -0.06 * (1.0 - hs)
                         torso_twist = 1.36 * (1.0 - hs) + REST_TWIST * hs
-                        torso_lean = 0.80 * (1.0 - hs)
+                        torso_lean = 0.80 * (1.0 - hs) + settle * 0.35
                         rag_roll = -0.48 * (1.0 - hs)
                         sh_l_z, sh_r_z = -0.14 * (1.0 - hs), 0.14 * (1.0 - hs)
-                        sh_l_y, sh_r_y = -0.04 * (1.0 - hs), -0.06 * (1.0 - hs)
+                        sh_l_y, sh_r_y = -0.04 * (1.0 - hs), -0.06 * (1.0 - hs) - settle * 0.45
                         wrist_pitch, wrist_roll = 0.12 * (1.0 - hs), -0.18 * (1.0 - hs)
                         leg_l_ang, leg_r_ang = 0.96 * (1.0 - hs), -1.10 * (1.0 - hs)
                         knee_l_ang, knee_r_ang = 0.42 * (1.0 - hs) + 0.22 * hs, 1.36 * (1.0 - hs) + 0.22 * hs
@@ -4297,17 +4317,20 @@ def main():
                         sh_r_z       = _heval(hu, [(0.00, 0.04, 0.0), (0.35, 0.08, 0.0), (0.52, 0.10, 0.0), (1.00, 0.00, 0.0)])
                         sh_l_y       = _heval(hu, [(0.00, 0.00, 0.0), (0.35, 0.02, 0.0), (0.52, 0.02, 0.0), (1.00, 0.00, 0.0)])
                         sh_r_y       = _heval(hu, [(0.00,-0.02, 0.0), (0.35,-0.04, 0.0), (0.52, 0.04, 0.0), (1.00, 0.00, 0.0)])
+                        # Sakurai charge tremor at max right-side coil + Captain Falcon back-leg recoil jiggle on thrust lock-out!
+                        _p_chg = float(np.clip((hu - 0.20) / 0.14, 0.0, 1.0)) * float(np.clip((0.36 - hu) / 0.03, 0.0, 1.0)) * float(np.sin(t * 76.0))
+                        _p_jig = (float(np.exp(-12.0 * (hu - 0.52))) * float(np.sin((hu - 0.52) * 85.0)) * float(np.clip((0.74 - hu) / 0.06, 0.0, 1.0))) if hu > 0.52 else 0.0
                         # Deep bent knees, BOTH feet planted flat on ground continuously from roll exit -> coil -> poke!
-                        leg_l_ang    = _heval(hu, [(0.00,-0.88, 0.8), (0.35,-0.68, 0.0), (0.52,-0.25, 0.0), (0.68,-0.22, 0.0), (1.00, 0.00, 0.0)])
-                        leg_r_ang    = _heval(hu, [(0.00,-0.74, 0.8), (0.35,-0.46, 0.0), (0.52,-0.65, 0.0), (0.68,-0.58, 0.0), (1.00, 0.00, 0.0)])
+                        leg_l_ang    = _heval(hu, [(0.00,-0.88, 0.8), (0.35,-0.68, 0.0), (0.52,-0.25, 0.0), (0.68,-0.22, 0.0), (1.00, 0.00, 0.0)]) + 0.14 * _p_jig
+                        leg_r_ang    = _heval(hu, [(0.00,-0.74, 0.8), (0.35,-0.46, 0.0), (0.52,-0.65, 0.0), (0.68,-0.58, 0.0), (1.00, 0.00, 0.0)]) - 0.06 * _p_jig
                         leg_l_roll   = _heval(hu, [(0.00,-0.18,-0.5), (0.35,-0.34, 0.0), (0.52,-0.36, 0.0), (0.68,-0.34, 0.0), (1.00, 0.00, 0.0)])
                         leg_r_roll   = _heval(hu, [(0.00, 0.20, 0.5), (0.35, 0.36, 0.0), (0.52, 0.34, 0.0), (0.68, 0.32, 0.0), (1.00, 0.00, 0.0)])
-                        knee_l_ang   = _heval(hu, [(0.00, 1.48,-0.7), (0.35, 1.24, 0.0), (0.52, 0.48, 0.0), (0.68, 0.45, 0.0), (1.00, 0.22, 0.0)])
-                        knee_r_ang   = _heval(hu, [(0.00, 1.24,-1.0), (0.35, 0.78, 0.0), (0.52, 1.10, 0.0), (0.68, 1.02, 0.0), (1.00, 0.22, 0.0)])
+                        knee_l_ang   = _heval(hu, [(0.00, 1.48,-0.7), (0.35, 1.24, 0.0), (0.52, 0.48, 0.0), (0.68, 0.45, 0.0), (1.00, 0.22, 0.0)]) + 0.18 * abs(_p_jig)
+                        knee_r_ang   = _heval(hu, [(0.00, 1.24,-1.0), (0.35, 0.78, 0.0), (0.52, 1.10, 0.0), (0.68, 1.02, 0.0), (1.00, 0.22, 0.0)]) + 0.10 * _p_jig
                         # Max arm+sword pullback beside rear hip (-0.72 yaw, -2.55 wrist_roll -> aimed 100% straight +Z),
                         # then explosive railgun thrust forward + slightly up!
-                        sword_swing_ang = _heval(hu, [(0.00, 0.52, 0.0), (0.35, 0.25, 0.0), (0.52,-0.12, 0.0), (0.68,-0.08, 0.0), (1.00, REST_SWING, 0.0)])
-                        sword_yaw_ang   = _heval(hu, [(0.00, 0.00,-1.2), (0.35,-0.72, 0.0), (0.52, 0.46, 0.0), (0.68, 0.42, 0.0), (1.00, REST_YAW, 0.0)])
+                        sword_swing_ang = _heval(hu, [(0.00, 0.52, 0.0), (0.35, 0.25, 0.0), (0.52,-0.12, 0.0), (0.68,-0.08, 0.0), (1.00, REST_SWING, 0.0)]) + 0.04 * _p_chg + 0.04 * _p_jig
+                        sword_yaw_ang   = _heval(hu, [(0.00, 0.00,-1.2), (0.35,-0.72, 0.0), (0.52, 0.46, 0.0), (0.68, 0.42, 0.0), (1.00, REST_YAW, 0.0)]) + 0.04 * _p_chg
                         sword_roll_ang  = _heval(hu, [(0.00, 0.20, 0.0), (0.35, 0.15, 0.0), (0.52, 0.15, 0.0), (0.68, 0.15, 0.0), (1.00, REST_ROLL, 0.0)])
                         sword_thrust_z  = 0.0
                         elbow_r_ang     = _heval(hu, [(0.00, 0.65, 0.8), (0.35, 1.15, 0.0), (0.52, 0.05, 0.0), (0.68, 0.06, 0.0), (1.00, REST_ELBOW, 0.0)])
