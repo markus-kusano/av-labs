@@ -4433,10 +4433,11 @@ def main():
             bt = i / FPS
             if DEMO_BEAR_MOVE is not None:
                 b_state = DEMO_BEAR_MOVE
-                b_u = float(np.clip((bt - 0.3) / 2.8, 0.0, 1.0))
+                _dur = 2.2 if DEMO_BEAR_MOVE == "TURKEY_HOOK" else 2.8
+                b_u = float(np.clip((bt - 0.3) / _dur, 0.0, 1.0))
                 demo_label = f"HAM-BEAR: {DEMO_BEAR_MOVE.replace('_', ' ')}"
                 bear_x, bear_z, bear_yaw, b_wph = 0.0, -22.8, np.pi, 0.0
-                b_ang = -1.18 if DEMO_BEAR_MOVE == "CRAB_KICK" else 0.85
+                b_ang = -1.18 if DEMO_BEAR_MOVE == "CRAB_KICK" else (-0.62 if DEMO_BEAR_MOVE == "TURKEY_HOOK" else 0.85)
             elif bt < 4.2:
                 b_state, b_u, demo_label = "HAM_WALK", (bt / 4.2), "HAM-BEAR: WAVY WALK"
                 bear_x, bear_z, bear_yaw = 0.0, -18.0 - bt * 1.15, np.pi
