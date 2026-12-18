@@ -2631,8 +2631,13 @@ def main():
             layer_cakes = new_cakes
 
             # --- Generic Articulated Enemy / Boss FSM (Ham-Bear & all future characters!) ---
+            _player_is_attacking = ai_state in (
+                "LIGHT_HORIZONTAL", "LIGHT_COMBO_2", "LIGHT_COMBO_3",
+                "HEAVY_SLAM_1", "HEAVY_SLAM_2", "HEAVY_VERTICAL", "HEAVY_HORIZONTAL",
+                "BACKSTEP_ATTACK", "ROLL_TO_SLASH", "RUNNING_ATTACK",
+            )
             for ge in generic_enemies:
-                step_actor_fsm(ge, ai_px, ai_pz, dt_p, t, terrain_h, rng)
+                step_actor_fsm(ge, ai_px, ai_pz, dt_p, t, terrain_h, rng, target_attacking=_player_is_attacking)
 
             # TODO(generic-enemies): Remove legacy enemy pools (living, aggro_stigs, aggro_papas, aggro_cakes) once migrated.
             living = [e for e in enemies if e["state"] in ("SPAWN", "CHASE", "DODGE", "WINDUP", "COMBO_PAUSE", "LUNGE", "RECOVER", "FLINCH")]
@@ -2860,7 +2865,7 @@ def main():
                     for ge in combat_pool:
                         if "phase" in ge:
                             dg_t = float(np.hypot(ge["x"] - ai_px, ge["z"] - ai_pz))
-                            if ge["phase"] in ("ACTIVE", "WINDUP") and ge.get("time_to_hit", 9.9) <= 0.30 and dg_t < ge.get("threat_range", 3.4):
+                            if ge["phase"] in ("ACTIVE", "WINDUP") and ge.get("time_to_hit", 9.9) <= 0.26 and dg_t < ge.get("threat_range", 3.4):
                                 urgent_threats.append(ge)
                     for cp in cream_puffs:
                         dcp = float(np.hypot(cp["x"] - ai_px, cp["z"] - ai_pz))
@@ -2883,7 +2888,7 @@ def main():
                     if urgent_threats and dodge_cd <= 0.0 and player_stamina >= 24.0:
                         te = min(urgent_threats, key=lambda x: np.hypot(x["x"] - ai_px, x["z"] - ai_pz))
                         d_te = float(np.hypot(te["x"] - ai_px, te["z"] - ai_pz))
-                        dodge_cd = 0.45
+                        dodge_cd = 0.55
                         if te in stigs:
                             rvx, rvz = te.get("roll_vx", dx_e), te.get("roll_vz", dz_e)
                             r_len = float(np.hypot(rvx, rvz)) + 1e-6

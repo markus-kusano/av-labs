@@ -94,6 +94,8 @@ def spawn_actor(
         "is_heavy": False,
         "prev_limb_a": None,
         "prev_limb_b": None,
+        "prev_target_pos": None,
+        "target_ctx": {"closing_vel": 0.0, "target_attacking": False},
     }
 
 
@@ -118,6 +120,7 @@ def step_actor_fsm(
     t: float,
     terrain_h_fn: Callable[[float, float], float],
     rng,
+    target_attacking: bool = False,
 ) -> None:
     """Advances one generic articulated enemy/boss by `dt` seconds."""
     spec: ActorSpec = actor["spec"]
@@ -129,6 +132,20 @@ def step_actor_fsm(
     dist = float(np.hypot(dx, dz)) + 1e-6
     des_yaw = float(np.arctan2(dx, dz))
 
+    # Compute target's radial closing velocity (+ = approaching, - = retreating away!)
+    prev_tp = actor.get("prev_target_pos")
+    if prev_tp is not None and dt > 1e-5:
+        tvx = (target_x - prev_tp[0]) / dt
+        tvz = (target_z - prev_tp[1]) / dt
+        closing_vel = -(tvx * (dx / dist) + tvz * (dz / dist))
+    else:
+        closing_vel = 0.0
+    actor["prev_target_pos"] = (float(target_x), float(target_z))
+    actor["target_ctx"] = {
+        "closing_vel": float(closing_vel),
+        "target_attacking": bool(target_attacking),
+    }
+
     # Hitstop freeze: pause animation timer while hitstop > 0
     if actor["hitstop"] > 0.0:
         actor["hitstop"] = max(0.0, actor["hitstop"] - dt)
@@ -137,7 +154,9 @@ def step_actor_fsm(
         adt = dt
 
     actor["timer"] += adt
-    actor["atk_cd"] = max(0.0, actor["atk_cd"] - adt)
+    # Dark Souls retreat-punish: if target runs away during recovery, shorten wait so boss lunges right after them!
+    cd_rate = 1.8 if (closing_vel < -0.75 and dist > 2.2) else 1.0
+    actor["atk_cd"] = max(0.0, actor["atk_cd"] - adt * cd_rate)
 
     if actor["state"] == spec.walk_state:
         dy = (des_yaw - actor["yaw"] + np.pi) % (2.0 * np.pi) - np.pi
@@ -158,7 +177,9 @@ def step_actor_fsm(
         actor["start_x"], actor["start_z"] = actor["x"], actor["z"]
         actor["u"] = actor["timer"] % 1.0
 
-        if actor["atk_cd"] <= 0.0:
+        # Allow reactive counter-read when target swings in close range!
+        can_counter = (target_attacking and dist < 2.55 and actor["atk_cd"] <= 0.16)
+        if actor["atk_cd"] <= 0.0 or can_counter:
             nxt = spec.pick_move(actor, dist, rng)
             if nxt is not None and nxt in spec.moves:
                 _start_move(actor, nxt, des_yaw, rng)
@@ -230,10 +251,10 @@ def step_actor_fsm(
             if end_cd is not None:
                 actor["atk_cd"] = float(end_cd)
             elif was_flinch:
-                actor["atk_cd"] = 0.25
+                actor["atk_cd"] = 0.22
                 actor["poise"] = actor["max_poise"]
             else:
-                actor["atk_cd"] = float(rng.uniform(0.22, 0.50))
+                actor["atk_cd"] = float(rng.uniform(0.14, 0.34))
 
 
 def render_and_collide_actor(
@@ -293,7 +314,9 @@ def render_and_collide_actor(
         )
         if hit_ok:
             actor["hp"] = max(20, actor["hp"] - player_dmg)
-            actor["poise"] -= player_poise_dmg
+            _ha_meta = spec.moves.get(actor["state"], {})
+            _poise_mult = 0.35 if (_ha_meta.get("hyper_armor", False) and actor["u"] >= 0.22) else 1.0
+            actor["poise"] -= player_poise_dmg * _poise_mult
             actor["emissive"] = 0.95
             actor["hitstop"] = 0.16 if player_is_heavy else 0.10
             out["actor_hit"] = True

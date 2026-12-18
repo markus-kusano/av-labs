@@ -61,14 +61,14 @@ HAM_BEAR_RIG = RigSpec(
 HAM_BEAR_MOVES = {
     # Locomotion / utility / hit-react
     "HAM_DASH": {
-        "enabled": True, "dur": 0.56, "demo_dur": 0.85, "track_end": 0.76, "track_speed": 7.0,
-        "no_entry_yaw_snap": True, "end_cd": 0.15, "active": None, "threat_range": 0.00, "is_heavy": False, "dmg": 0,
+        "enabled": True, "dur": 0.44, "demo_dur": 0.85, "track_end": 0.78, "track_speed": 8.0,
+        "no_entry_yaw_snap": True, "end_cd": 0.08, "active": None, "threat_range": 0.00, "is_heavy": False, "dmg": 0,
         "category": "gap_close",
-        "chains": ({"at_u": 0.78, "max_dist": 2.85, "prob": 1.0, "next": "HAM_BITE"},),
+        "chains": ({"at_u": 0.78, "max_dist": 3.05, "prob": 1.0, "next": "HAM_BITE"},),
     },
-    "HAM_BITE":      {"enabled": True,  "dur": 1.15, "demo_dur": 1.35, "track_end": 0.28, "active": (0.31, 0.45), "threat_range": 2.65, "is_heavy": True,  "dmg": 16, "category": "dash_followup"},
+    "HAM_BITE":      {"enabled": True,  "dur": 1.05, "demo_dur": 1.35, "track_end": 0.30, "track_speed": 5.5, "active": (0.31, 0.45), "threat_range": 2.65, "is_heavy": True,  "dmg": 16, "category": "dash_followup"},
     "BELLY_PAT":     {"enabled": True,  "dur": 2.10, "demo_dur": 2.40, "track_end": 0.00, "active": None,         "threat_range": 0.00, "is_heavy": False, "dmg": 0,  "category": "taunt"},
-    "FLINCH":        {"enabled": True,  "dur": 0.58, "demo_dur": 0.65, "track_end": 0.00, "active": None,         "threat_range": 0.00, "is_heavy": False, "dmg": 0,  "category": "hitreact"},
+    "FLINCH":        {"enabled": True,  "dur": 0.55, "demo_dur": 0.65, "track_end": 0.00, "active": None,         "threat_range": 0.00, "is_heavy": False, "dmg": 0,  "category": "hitreact"},
     # Saved original Crab Kick (disabled in active combat AI without commenting out; still renderable via --demo-bear=CRAB_KICK)
     "CRAB_KICK": {
         "enabled": False, "dur": 2.45, "demo_dur": 2.80, "track_end": 0.24, "active": (0.35, 0.47),
@@ -88,8 +88,8 @@ HAM_BEAR_MOVES = {
         ),
     },
     "LIMBO_KICK": {
-        "enabled": True, "dur": 1.80, "demo_dur": 2.05, "track_end": 0.12, "active": (0.17, 0.32),
-        "threat_range": 2.25, "is_heavy": True, "dmg": 18, "category": "close_kick",
+        "enabled": True, "dur": 1.65, "demo_dur": 2.05, "track_end": 0.14, "track_speed": 6.0, "active": (0.17, 0.32),
+        "threat_range": 2.35, "is_heavy": True, "dmg": 18, "hyper_armor": True, "category": "close_kick",
         "dust_events": (
             {"u0": 0.12, "u1": 0.18, "socket": "hand_r", "count": 2},
             {"u0": 0.52, "u1": 0.60, "socket": "foot_r", "count": 2},
@@ -104,32 +104,32 @@ HAM_BEAR_MOVES = {
         ),
     },
     "SLINKY_KICK": {
-        "enabled": True, "dur": 2.20, "demo_dur": 2.45, "track_end": 0.18, "active": (0.28, 0.74),
-        "threat_range": 3.85, "is_heavy": True, "dmg": 14, "category": "mid_kick",  # 2-hit: 14 kick + 14 bite/maul = 28!
+        "enabled": True, "dur": 1.95, "demo_dur": 2.45, "track_end": 0.22, "track_speed": 5.5, "active": (0.28, 0.74),
+        "threat_range": 3.95, "is_heavy": True, "dmg": 14, "hyper_armor": True, "category": "mid_kick",  # 2-hit: 14 kick + 14 bite/maul = 28!
         "dust_events": (
             {"u0": 0.52, "u1": 0.60, "socket": "foot_l", "count": 2},
             {"u0": 0.62, "u1": 0.70, "socket": "hand_l", "count": 4, "spread": 0.28, "vx": 2.2, "vy": (0.7, 1.8), "life": 0.52, "shake": 0.24},
         ),
     },
-    # Turkey Maul punches
+    # Turkey Maul punches (with Dark Souls mid-combo roll-catch tracking + heavy hyper-armor!)
     "TURKEY_HOOK": {
-        "enabled": True, "dur": 1.85, "demo_dur": 2.20, "track_end": 0.36, "active": (0.40, 0.56),
-        "threat_range": 2.65, "is_heavy": True, "dmg": 15, "category": "close_punch",
-        "chains": ({"at_u": 0.56, "max_dist": 3.25, "prob": 0.74, "next": "TURKEY_HOOK_2"},),
+        "enabled": True, "dur": 1.70, "demo_dur": 2.20, "track_end": 0.38, "track_speed": 5.2, "active": (0.40, 0.56),
+        "threat_range": 2.75, "is_heavy": True, "dmg": 15, "category": "close_punch",
+        "chains": ({"at_u": 0.56, "max_dist": 3.45, "prob": 0.80, "next": "TURKEY_HOOK_2"},),
     },
     "TURKEY_HOOK_2": {
-        "enabled": True, "dur": 1.15, "demo_dur": 1.35, "track_end": 0.00, "active": (0.24, 0.40),
-        "threat_range": 2.65, "is_heavy": False, "dmg": 9, "category": "combo",
-        "chains": ({"at_u": 0.56, "max_dist": 3.15, "prob": 0.74, "next": "TURKEY_HOOK_3"},),
+        "enabled": True, "dur": 1.05, "demo_dur": 1.35, "track_end": 0.24, "track_speed": 6.8, "active": (0.24, 0.40),
+        "threat_range": 2.75, "is_heavy": False, "dmg": 9, "category": "combo",
+        "chains": ({"at_u": 0.56, "max_dist": 3.35, "prob": 0.80, "next": "TURKEY_HOOK_3"},),
     },
     "TURKEY_HOOK_3": {
-        "enabled": True, "dur": 1.95, "demo_dur": 2.20, "track_end": 0.38, "active": (0.40, 0.56),
-        "threat_range": 2.65, "is_heavy": True, "dmg": 24, "category": "combo",
+        "enabled": True, "dur": 1.85, "demo_dur": 2.20, "track_end": 0.42, "track_speed": 5.8, "active": (0.40, 0.56),
+        "threat_range": 2.85, "is_heavy": True, "dmg": 24, "hyper_armor": True, "category": "combo",
         "dust_events": ({"u0": 0.49, "u1": 0.59, "socket": "hand_l", "count": 4, "spread": 0.28, "vx": 2.4, "vy": (0.8, 2.0), "life": 0.58, "shake": 0.28},),
     },
     "TURKEY_JAB": {
-        "enabled": True, "dur": 2.15, "demo_dur": 2.40, "track_end": 0.40, "active": (0.40, 0.56),
-        "threat_range": 3.35, "is_heavy": True, "dmg": 26, "category": "mid_punch",
+        "enabled": True, "dur": 1.95, "demo_dur": 2.40, "track_end": 0.42, "track_speed": 5.2, "active": (0.40, 0.56),
+        "threat_range": 3.45, "is_heavy": True, "dmg": 26, "hyper_armor": True, "category": "mid_punch",
         "dust_events": ({"u0": 0.43, "u1": 0.56, "socket": "foot_l", "count": 3, "spread": 0.18, "vx": 1.2, "vy": (0.4, 1.1), "life": 0.48, "shake": 0.22},),
     },
 }
@@ -2436,23 +2436,48 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
 # ---------------------------------------------------------------------------
 
 def pick_ham_bear_move(actor: dict, dist: float, rng) -> str:
-    """Distance-aware move selector for Ham-Bear (picks strictly from enabled moves)."""
+    """Dark Souls context-aware boss AI for Ham-Bear (picks strictly from enabled moves).
+    - Walk slower, lunge faster: punishes retreats immediately with HAM_DASH / SLINKY_KICK.
+    - Reactive Matrix counter: triggers LIMBO_KICK when target swings at close range.
+    - Fast/delayed mixups + mid-combo roll-catches at close/mid range.
+    """
+    ctx = actor.get("target_ctx", {})
+    closing_vel = float(ctx.get("closing_vel", 0.0))
+    target_atk = bool(ctx.get("target_attacking", False))
     close_kicks = enabled_ham_bear_moves("close_kick")
     mid_kicks = enabled_ham_bear_moves("mid_kick")
     r_pick = float(rng.random())
-    if dist > 3.45:
-        return "HAM_DASH"
-    if dist < 2.35:
-        if close_kicks and r_pick < 0.55:
-            return close_kicks[int(rng.integers(0, len(close_kicks)))]
-        return "TURKEY_HOOK"
-    if dist < 3.10:
-        if mid_kicks and r_pick < 0.35:
+
+    # 1. Dark Souls Retreat-Punish: never whiff a stationary kick when Teehee walks away — run her down!
+    if closing_vel < -0.60 and dist > 2.15:
+        if mid_kicks and r_pick < 0.42:
             return mid_kicks[int(rng.integers(0, len(mid_kicks)))]
-        return "TURKEY_HOOK" if r_pick < 0.68 else "TURKEY_JAB"
-    if mid_kicks and r_pick < 0.32:
+        return "HAM_DASH"
+
+    # 2. Reactive Matrix Limbo Counter: duck under Mr. Teehee's greatsword swing at close range!
+    if target_atk and dist < 2.55 and close_kicks and r_pick < 0.65:
+        return close_kicks[int(rng.integers(0, len(close_kicks)))]
+
+    # 3. Far Range: relentless burst-dash or surreal Slinky catapult!
+    if dist >= 3.20:
+        if mid_kicks and r_pick < 0.28:
+            return mid_kicks[int(rng.integers(0, len(mid_kicks)))]
+        return "HAM_DASH"
+
+    # 4. Close Range: fast/heavy mixups (3-hit roll-catch Turkey Combo, fast HAM_BITE, occasional close kick)
+    if dist < 2.35:
+        if r_pick < 0.58:
+            return "TURKEY_HOOK"
+        if r_pick < 0.84:
+            return "HAM_BITE"
+        return close_kicks[int(rng.integers(0, len(close_kicks)))] if close_kicks else "TURKEY_HOOK"
+
+    # 5. Mid Range: surreal Slinky Kick, charged Falcon Turkey Jab, or Dash->Bite!
+    if mid_kicks and r_pick < 0.36:
         return mid_kicks[int(rng.integers(0, len(mid_kicks)))]
-    return "TURKEY_JAB" if r_pick < 0.66 else "HAM_DASH"
+    if r_pick < 0.70:
+        return "TURKEY_JAB"
+    return "HAM_DASH"
 
 
 from combat_actor import ActorSpec  # noqa: E402
