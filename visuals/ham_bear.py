@@ -67,6 +67,7 @@ HAM_BEAR_MOVES = {
         "chains": ({"at_u": 0.78, "max_dist": 3.05, "prob": 1.0, "next": "HAM_BITE"},),
     },
     "HAM_BITE":      {"enabled": True,  "dur": 1.05, "demo_dur": 1.35, "track_end": 0.30, "track_speed": 5.5, "active": (0.30, 0.56), "threat_range": 2.65, "is_heavy": True,  "dmg": 16, "category": "dash_followup"},
+    "HAM_GRAB":      {"enabled": True,  "dur": 2.35, "demo_dur": 2.55, "track_end": 0.20, "track_speed": 6.0, "active": (0.18, 0.34), "threat_range": 2.35, "is_heavy": True,  "dmg": 18, "is_grab": True, "category": "grab"},
     "BELLY_PAT":     {"enabled": True,  "dur": 2.10, "demo_dur": 2.40, "track_end": 0.00, "active": None,         "threat_range": 0.00, "is_heavy": False, "dmg": 0,  "category": "taunt"},
     "FLINCH":        {"enabled": True,  "dur": 0.55, "demo_dur": 0.65, "track_end": 0.00, "active": None,         "threat_range": 0.00, "is_heavy": False, "dmg": 0,  "category": "hitreact"},
     # Saved original Crab Kick (disabled in active combat AI without commenting out; still renderable via --demo-bear=CRAB_KICK)
@@ -112,7 +113,7 @@ HAM_BEAR_MOVES = {
             {"u0": 0.62, "u1": 0.70, "socket": "hand_l", "count": 4, "spread": 0.28, "vx": 2.2, "vy": (0.7, 1.8), "life": 0.52, "shake": 0.24},
         ),
     },
-    # Turkey Maul punches (with Dark Souls mid-combo roll-catch tracking + heavy hyper-armor!)
+    # Turkey Maul punches (with Dark Souls mid-combo roll-catch tracking + heavy hyper-armor + Melee launchers!)
     "TURKEY_HOOK": {
         "enabled": True, "dur": 1.70, "demo_dur": 2.20, "track_end": 0.38, "track_speed": 5.2, "active": (0.40, 0.56),
         "threat_range": 2.75, "is_heavy": True, "dmg": 15, "category": "close_punch",
@@ -125,12 +126,12 @@ HAM_BEAR_MOVES = {
     },
     "TURKEY_HOOK_3": {
         "enabled": True, "dur": 1.85, "demo_dur": 2.20, "track_end": 0.42, "track_speed": 5.8, "active": (0.40, 0.56),
-        "threat_range": 2.85, "is_heavy": True, "dmg": 24, "hyper_armor": True, "category": "combo",
+        "threat_range": 2.85, "is_heavy": True, "dmg": 24, "hyper_armor": True, "launcher": True, "category": "combo",
         "dust_events": ({"u0": 0.49, "u1": 0.59, "socket": "hand_l", "count": 4, "spread": 0.28, "vx": 2.4, "vy": (0.8, 2.0), "life": 0.58, "shake": 0.28},),
     },
     "TURKEY_JAB": {
         "enabled": True, "dur": 1.95, "demo_dur": 2.40, "track_end": 0.42, "track_speed": 5.2, "active": (0.40, 0.56),
-        "threat_range": 3.45, "is_heavy": True, "dmg": 26, "hyper_armor": True, "category": "mid_punch",
+        "threat_range": 3.45, "is_heavy": True, "dmg": 26, "hyper_armor": True, "launcher": True, "category": "mid_punch",
         "dust_events": ({"u0": 0.43, "u1": 0.56, "socket": "foot_l", "count": 3, "spread": 0.18, "vx": 1.2, "vy": (0.4, 1.1), "life": 0.48, "shake": 0.22},),
     },
 }
@@ -574,6 +575,75 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             arm_r=arm_r, arm_l=arm_l,
         )
         hit = "head" if (0.30 < u < 0.56) else None
+        return pose, py_off, step_d, hit
+
+    elif state == "HAM_GRAB":
+        # TRUE 2-SKELETON DARK SOULS GRAB (beats GUARD!):
+        # 1. 0.00-0.34: Lunges forward with wide outstretched claw to snatch Mr. Teehee (active 0.18-0.34).
+        # 2. 0.34-0.76: Hoists victim up in front of his bloody snout, shaking her violently & chomping twice!
+        # 3. 0.76-1.00: YEET THROW — whips arm & torso violently forward, hurling her into LAUNCHED + ground bounce!
+        z_env = float(np.clip((u - 0.86) / 0.12, 0.0, 1.0))
+        _shk = float(np.sin((u - 0.34) * 56.0)) if (0.34 < u < 0.74) else 0.0
+        _chp = float(np.sin((u - 0.38) * 28.0)) if (0.38 < u < 0.72) else 0.0
+        step_d = heval(u, [
+            (0.00, 0.00,  0.0),
+            (0.14, -0.14, -0.5),
+            (0.28, 0.88,  7.5),   # Snatch lunge!
+            (0.36, 0.94,  0.0),   # Planted while hoisting & shaking
+            (0.72, 0.86, -0.4),
+            (0.80, 1.08,  3.0),   # Forward yeet throw step!
+            (1.00, 0.90,  0.0),
+        ])
+        py_off = heval(u, [
+            (0.00, 0.47,  0.0),
+            (0.28, 0.42,  0.0),
+            (0.46, 0.50,  0.0),   # Rears tall while hoisting victim
+            (0.76, 0.44,  0.0),
+            (1.00, 0.47,  0.0),
+        ])
+        arm_r = ArmPose(
+            mode="fk",
+            swing=heval(u, [
+                (0.00, ARCH_SWING, 0.0),
+                (0.14,  1.25,      0.0),   # Cocked back wide
+                (0.28, -0.95,    -10.0),   # Lunging forward snatch!
+                (0.46, -1.62,      0.0),   # Hoists victim high in front of jaw!
+                (0.70, -1.55,      0.0),
+                (0.80, -0.35,     14.0),   # VIOLENT YEET THROW FORWARD!
+                (1.00, ARCH_SWING, 0.0),
+            ]) + 0.14 * _shk,
+            yaw=heval(u, [(0.00, 0.12, 0.0), (0.14, -0.75, 0.0), (0.28, 0.28, 0.0), (0.72, 0.25, 0.0), (0.80, 0.65, 0.0), (1.00, 0.12, 0.0)]) + 0.34 * _shk,
+            roll=heval(u, [(0.00, 0.52, 0.0), (0.14, 1.05, 0.0), (0.46, 0.22, 0.0), (0.80, 0.45, 0.0), (1.00, 0.52, 0.0)]) + 0.25 * _shk,
+            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.28, 0.25, 0.0), (0.46, 0.72, 0.0), (0.70, 0.68, 0.0), (0.80, 0.12, 0.0), (1.00, ARCH_ELB, 0.0)]),
+            thrust_z=heval(u, [(0.00, 0.0, 0.0), (0.28, 0.12, 0.0), (0.80, 0.12, 0.0), (1.00, 0.0, 0.0)]),
+        )
+        arm_l = ArmPose(
+            mode="fk",
+            swing=heval(u, [(0.00, ARCH_SWING, 0.0), (0.28, -0.65, 0.0), (0.46, 0.65, 0.0), (0.80, 1.35, 0.0), (1.00, ARCH_SWING, 0.0)]),
+            yaw=heval(u, [(0.00, -0.12, 0.0), (0.28, -0.35, 0.0), (0.80, 0.35, 0.0), (1.00, -0.12, 0.0)]),
+            roll=heval(u, [(0.00, -0.52, 0.0), (0.28, -0.85, 0.0), (1.00, -0.52, 0.0)]),
+            elbow=heval(u, [(0.00, ARCH_ELB, 0.0), (0.46, 0.75, 0.0), (1.00, ARCH_ELB, 0.0)]),
+        )
+        pose = Pose(
+            py_off=py_off,
+            torso_lean=heval(u, [(0.00, ARCH_LEAN, 0.0), (0.28, 0.68, 0.0), (0.46, 0.15, 0.0), (0.70, 0.25, 0.0), (0.80, 0.92, 0.0), (1.00, ARCH_LEAN, 0.0)]),
+            torso_twist=heval(u, [(0.00, 0.0, 0.0), (0.14, -0.45, 0.0), (0.28, 0.25, 0.0), (0.72, -0.35, 0.0), (0.80, 0.68, 0.0), (1.00, 0.0, 0.0)]) + 0.26 * _shk,
+            pelvis_pitch=heval(u, [(0.00, ARCH_PELVIS, 0.0), (0.28, 0.12, 0.0), (0.46, 0.32, 0.0), (0.80, 0.05, 0.0), (1.00, ARCH_PELVIS, 0.0)]),
+            rag_roll=0.18 * _shk,
+            waist_z_off=heval(u, [(0.00, ARCH_WZ, 0.0), (0.28, 0.08, 0.0), (0.80, 0.12, 0.0), (1.00, ARCH_WZ, 0.0)]),
+            head_pitch=heval(u, [(0.00, ARCH_HP, 0.0), (0.28, -0.25, 0.0), (0.46, -0.55, 0.0), (0.80, -0.35, 0.0), (1.00, ARCH_HP, 0.0)]) + 0.42 * _chp + 0.18 * h_snap_p * z_env,
+            head_yaw=0.45 * _shk + 0.22 * h_snap_y * z_env,
+            head_roll=0.40 * _shk + 0.24 * h_snap_r * z_env,
+            sh_r_y=ARCH_SH_Y, sh_l_y=ARCH_SH_Y, sh_r_z=ARCH_SH_Z, sh_l_z=ARCH_SH_Z,
+            foot_lunge=True,
+            leg_l_ang=heval(u, [(0.00, -0.46, 0.0), (0.28, -0.78, 0.0), (0.80, -0.82, 0.0), (1.00, -0.46, 0.0)]),
+            leg_r_ang=heval(u, [(0.00, -0.46, 0.0), (0.28,  0.42, 0.0), (0.80,  0.52, 0.0), (1.00, -0.46, 0.0)]),
+            leg_l_roll=-0.18, leg_r_roll=0.18,
+            knee_l_ang=heval(u, [(0.00, 0.76, 0.0), (0.28, 1.15, 0.0), (0.80, 1.18, 0.0), (1.00, 0.76, 0.0)]),
+            knee_r_ang=heval(u, [(0.00, 0.76, 0.0), (0.28, 0.55, 0.0), (0.80, 0.48, 0.0), (1.00, 0.76, 0.0)]),
+            arm_r=arm_r, arm_l=arm_l,
+        )
+        hit = "hand_r" if (0.18 < u < 0.34) else None
         return pose, py_off, step_d, hit
 
     elif state == "BELLY_PAT":
@@ -2448,10 +2518,12 @@ def pick_ham_bear_move(actor: dict, dist: float, rng) -> str:
     mid_kicks = enabled_ham_bear_moves("mid_kick")
     r_pick = float(rng.random())
 
-    # 1. Close Range (< 2.50m): bread-and-butter 3-hit Turkey Hook combo + fast Ham Bite mixup!
+    # 1. Close Range (< 2.50m): 3-hit Turkey Hook combo, anti-guard HAM_GRAB, and fast HAM_BITE!
     if dist < 2.50:
-        if r_pick < 0.68:
+        if r_pick < 0.52:
             return "TURKEY_HOOK"
+        if r_pick < 0.76:
+            return "HAM_GRAB"
         return "HAM_BITE"
 
     # 2. Retreat-Punish (target running away at > 2.40m): mix Dash->Bite, Falcon Turkey Jab, and Slinky Kick!

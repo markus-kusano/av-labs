@@ -1494,6 +1494,15 @@ def main():
     player_hit_flash = 0.0
     just_dodged_side = False
     just_dodged_back = False
+    ai_vel_x, ai_vel_z = 0.0, 0.0
+    ai_carry_vx, ai_carry_vz = 0.0, 0.0
+    ai_prev_px, ai_prev_pz = 0.0, -18.0
+    ai_launch_vel = None
+    ai_launch_y = 0.0
+    ai_launch_bounces = 0
+    ai_grab_pos = None
+    parry_flash_timer = 0.0
+    guard_recoil = 0.0
     rng = np.random.default_rng(777)
 
     cam_eye_s = np.array([0.0, 2.0, 1.2], dtype=np.float32)
@@ -2661,15 +2670,22 @@ def main():
             HEAVY_ATTACK_STATES = ("HEAVY_VERTICAL", "HEAVY_HORIZONTAL", "HEAVY_SLAM_1", "HEAVY_SLAM_2", "ROLL_TO_SLASH")
 
             def start_ai_move(m_name):
-                nonlocal ai_state, ai_timer, ai_dur, ai_start_pos, ai_move_dir, ai_yaw, ai_hit_done, combo_next, player_stamina, stamina_delay
+                nonlocal ai_state, ai_timer, ai_dur, ai_start_pos, ai_move_dir, ai_yaw, ai_hit_done, combo_next, player_stamina, stamina_delay, ai_carry_vx, ai_carry_vz, guard_recoil
                 cost = STAMINA_COSTS.get(m_name, 0.0)
                 player_stamina = max(0.0, player_stamina - cost)
                 if cost > 0.0:
                     stamina_delay = 0.45
+                # Melee-style Momentum Carryover: preserve horizontal velocity into attacks & 2H guard!
+                if m_name in ALL_ATTACK_STATES or m_name == "GUARD":
+                    ai_carry_vx = float(np.clip(ai_vel_x * 0.68, -3.4, 3.4))
+                    ai_carry_vz = float(np.clip(ai_vel_z * 0.68, -3.4, 3.4))
+                else:
+                    ai_carry_vx, ai_carry_vz = 0.0, 0.0
                 ai_state = m_name
                 ai_timer = 0.0
                 ai_hit_done = False
                 combo_next = None
+                guard_recoil = 0.0
                 ai_start_pos = np.array([ai_px, ai_pz], dtype=np.float32)
                 if target_e is not None:
                     ai_yaw = float(np.arctan2(target_e["x"] - ai_px, target_e["z"] - ai_pz))
@@ -2715,6 +2731,12 @@ def main():
                 elif m_name == "ROLL_TO_SLASH":
                     ai_dur = 1.62  # DS2 2H Rolling Side-Bend Lean-Back Anchor -> Explosive Dead-Horizontal Lance Poke!
                     ai_move_dir = np.array([fx, fz], dtype=np.float32)
+                elif m_name == "GUARD":
+                    ai_dur = 0.58  # Dark Souls 2H Greatsword diagonal block (first 0.16s = just-guard parry!)
+                    ai_move_dir = np.array([-fx, -fz], dtype=np.float32)
+                elif m_name == "GUARD_BREAK":
+                    ai_dur = 0.85  # Staggered wide open when stamina drains to 0 on a block!
+                    ai_move_dir = np.array([-fx, -fz], dtype=np.float32)
 
             def _heval(u, keys):
                 """C1 cubic-Hermite keyframe evaluator: keys = [(t, val, slope), ...] with monotonic t."""
@@ -2885,11 +2907,18 @@ def main():
                     safe_commit = is_safe_to_commit(target_e)
                     rep_x, rep_z = compute_repulsion(ai_px, ai_pz, radius=3.2)
 
-                    if urgent_threats and dodge_cd <= 0.0 and player_stamina >= 24.0:
+                    if urgent_threats and dodge_cd <= 0.0 and player_stamina >= 12.0:
                         te = min(urgent_threats, key=lambda x: np.hypot(x["x"] - ai_px, x["z"] - ai_pz))
                         d_te = float(np.hypot(te["x"] - ai_px, te["z"] - ai_pz))
                         dodge_cd = 0.55
-                        if te in stigs:
+                        # Mix in Dark Souls 2H Greatsword GUARD (especially when stamina is tight or ~44% of the time)!
+                        if te in generic_enemies and (player_stamina < 28.0 or rng.random() < 0.44):
+                            just_dodged_side = False
+                            just_dodged_back = False
+                            start_ai_move("GUARD")
+                        elif player_stamina < 24.0:
+                            start_ai_move("GUARD")
+                        elif te in stigs:
                             rvx, rvz = te.get("roll_vx", dx_e), te.get("roll_vz", dz_e)
                             r_len = float(np.hypot(rvx, rvz)) + 1e-6
                             perp_l = (-rvz / r_len, rvx / r_len)
@@ -4025,6 +4054,102 @@ def main():
                     sword_yaw_ang = REST_YAW + 0.22 * flinch_jolt
                     sword_roll_ang = REST_ROLL + 0.15 * flinch_jolt
                     elbow_r_ang = REST_ELBOW - 0.14 * flinch_jolt
+                elif ai_state == "GUARD":
+                    # Dark Souls 2H Greatsword Diagonal Guard: holds massive blade upright across chest & left shoulder!
+                    guard_recoil = max(0.0, guard_recoil - dt_p * 5.0)
+                    g_in = min(1.0, u_m / 0.18)
+                    g_in = g_in * g_in * (3.0 - 2.0 * g_in)
+                    rec_j = guard_recoil
+                    ai_start_pos[0] += ai_move_dir[0] * (rec_j * 1.45 * dt_p)
+                    ai_start_pos[1] += ai_move_dir[1] * (rec_j * 1.45 * dt_p)
+                    ai_px, ai_pz = float(ai_start_pos[0]), float(ai_start_pos[1])
+                    foot_lunge = True
+                    py_off = 0.62 - 0.10 * g_in - 0.04 * rec_j
+                    pelvis_pitch = 0.08 * g_in + 0.18 * rec_j
+                    torso_lean = 0.18 * g_in - 0.34 * rec_j
+                    torso_twist = REST_TWIST * (1.0 - g_in) + (-0.32 - 0.18 * rec_j) * g_in
+                    head_yaw = 0.28 * g_in
+                    head_pitch = 0.06 * g_in - 0.14 * rec_j
+                    leg_l_ang = -0.34 * g_in
+                    leg_r_ang = 0.26 * g_in
+                    knee_l_ang = 0.22 + 0.56 * g_in
+                    knee_r_ang = 0.22 + 0.44 * g_in
+                    # Diagonal greatsword wall right in front of her torso/face!
+                    sword_swing_ang = REST_SWING * (1.0 - g_in) + (-0.38 - 0.24 * rec_j) * g_in
+                    sword_yaw_ang   = REST_YAW   * (1.0 - g_in) + (-0.62 + 0.22 * rec_j) * g_in
+                    sword_roll_ang  = REST_ROLL  * (1.0 - g_in) + (0.95 + 0.15 * rec_j) * g_in
+                    elbow_r_ang     = REST_ELBOW * (1.0 - g_in) + (1.12 + 0.18 * rec_j) * g_in
+                    wrist_pitch     = -0.52 * g_in
+                    wrist_roll      = 0.35 * g_in
+                    arm_r_thrust_z  = 0.08 * g_in
+                elif ai_state == "GUARD_BREAK":
+                    # Dramatic Dark Souls Guard-Break: greatsword knocked wide right, chest thrown open & dizzy!
+                    gb_env = np.sin(min(1.0, u_m) * np.pi)
+                    ai_px = float(ai_start_pos[0] + ai_move_dir[0] * 1.15 * (1.0 - (1.0 - u_m) ** 2.0))
+                    ai_pz = float(ai_start_pos[1] + ai_move_dir[1] * 1.15 * (1.0 - (1.0 - u_m) ** 2.0))
+                    py_off = 0.62 - 0.06 * gb_env
+                    torso_lean = -0.58 * gb_env
+                    torso_twist = 0.55 * gb_env
+                    rag_roll = 0.28 * gb_env
+                    head_pitch = -0.32 * gb_env
+                    head_yaw = 0.25 * np.sin(t * 14.0) * gb_env
+                    sword_swing_ang = REST_SWING + 0.55 * gb_env
+                    sword_yaw_ang = -0.85 * gb_env
+                    sword_roll_ang = -0.65 * gb_env
+                    elbow_r_ang = 0.18
+                    left_hand_release = gb_env
+                elif ai_state == "LAUNCHED":
+                    # Melee-style 3D Ballistic Launch -> Ground Bounce -> Tech-Roll Recovery!
+                    lvx, lvy, lvz = ai_launch_vel if ai_launch_vel is not None else (0.0, 0.0, 0.0)
+                    lvy -= 14.5 * dt_p
+                    ai_px += lvx * dt_p
+                    ai_pz += lvz * dt_p
+                    ai_launch_y += lvy * dt_p
+                    g_floor = terrain_h(ai_px, ai_pz) + 0.34
+                    if ai_launch_y <= g_floor:
+                        ai_launch_y = g_floor
+                        if ai_launch_bounces == 0 and abs(lvy) > 2.2:
+                            lvy = 3.7
+                            lvx *= 0.62
+                            lvz *= 0.62
+                            ai_launch_bounces = 1
+                            cam_shake = max(cam_shake, 0.24)
+                            for _ in range(6):
+                                dust_puffs.append({
+                                    "pos": np.array([ai_px + float(rng.uniform(-0.25, 0.25)), g_floor + 0.05, ai_pz + float(rng.uniform(-0.25, 0.25))], dtype=np.float32),
+                                    "vel": np.array([float(rng.uniform(-2.4, 2.4)), float(rng.uniform(0.6, 1.8)), float(rng.uniform(-2.4, 2.4))], dtype=np.float32),
+                                    "age": 0.0, "life": 0.52,
+                                })
+                        else:
+                            # Second landing -> snappy Melee tech-roll onto feet!
+                            ai_launch_vel = None
+                            ai_launch_bounces = 0
+                            start_ai_move("ROLL")
+                            invuln_timer = 0.55
+                    if ai_state == "LAUNCHED":
+                        ai_launch_vel = (lvx, lvy, lvz)
+                        ai_start_pos = np.array([ai_px, ai_pz], dtype=np.float32)
+                        py_off = max(0.28, (ai_launch_y - terrain_h(ai_px, ai_pz)))
+                        rag_pitch = float(-0.75 - ai_timer * 3.8)
+                        rag_roll = float(0.45 * np.sin(ai_timer * 7.0))
+                        rag_flail = 1.0
+                        left_hand_release = 1.0
+                elif ai_state == "GRABBED":
+                    # Synchronized 2-Skeleton Grab: parented directly to Ham-Bear's hand/jaw socket with frantic flailing!
+                    if ai_grab_pos is not None:
+                        ai_px = float(ai_grab_pos[0])
+                        ai_pz = float(ai_grab_pos[2])
+                        py_off = max(0.35, float(ai_grab_pos[1]) - terrain_h(ai_px, ai_pz) - 0.35)
+                    ai_start_pos = np.array([ai_px, ai_pz], dtype=np.float32)
+                    rag_pitch = 0.42 + 0.25 * float(np.sin(t * 28.0))
+                    rag_roll = 0.38 * float(np.cos(t * 24.0))
+                    rag_flail = 1.0
+                    left_hand_release = 1.0
+                    foot_lunge = True
+                    leg_l_ang = 0.45 * float(np.sin(t * 32.0))
+                    leg_r_ang = -0.45 * float(np.sin(t * 32.0))
+                    knee_l_ang = 0.95
+                    knee_r_ang = 0.95
                 elif ai_state == "DODGE_BACK":
                     sword_swing_ang, sword_yaw_ang, sword_roll_ang = REST_SWING, REST_YAW, REST_ROLL
                     elbow_r_ang = REST_ELBOW
@@ -5339,12 +5464,40 @@ def main():
             prev_blade_base = None
             prev_blade_tip = None
 
+        # Apply Melee-style Momentum Carryover slide during attacks & 2H guard + track frame velocity!
+        if not MOVESET_DEMO and (abs(ai_carry_vx) > 0.05 or abs(ai_carry_vz) > 0.05):
+            if ai_state in ALL_ATTACK_STATES or ai_state == "GUARD":
+                ai_start_pos[0] += ai_carry_vx * dt_p
+                ai_start_pos[1] += ai_carry_vz * dt_p
+                ai_px += ai_carry_vx * dt_p
+                ai_pz += ai_carry_vz * dt_p
+                if np.hypot(ai_carry_vx, ai_carry_vz) > 1.35 and (i % 3 == 0):
+                    dust_puffs.append({
+                        "pos": np.array([ai_px + float(rng.uniform(-0.14, 0.14)), terrain_h(ai_px, ai_pz) + 0.08, ai_pz + float(rng.uniform(-0.14, 0.14))], dtype=np.float32),
+                        "vel": np.array([-ai_carry_vx * 0.35, float(rng.uniform(0.35, 0.85)), -ai_carry_vz * 0.35], dtype=np.float32),
+                        "age": 0.0, "life": 0.36,
+                    })
+                _fric = float(np.exp(-6.8 * dt_p))
+                ai_carry_vx *= _fric
+                ai_carry_vz *= _fric
+            else:
+                ai_carry_vx, ai_carry_vz = 0.0, 0.0
+        if not MOVESET_DEMO:
+            ai_vel_x = (ai_px - ai_prev_px) / max(1e-4, dt_p)
+            ai_vel_z = (ai_pz - ai_prev_pz) / max(1e-4, dt_p)
+            ai_prev_px, ai_prev_pz = ai_px, ai_pz
+        if parry_flash_timer > 0.0:
+            parry_flash_timer = max(0.0, parry_flash_timer - dt_p)
+
         # --- Generic Articulated Enemies / Bosses: Render + Exact 3D Swept Capsule Combat ---
         if generic_enemies:
             _is_hvy_p = (ai_state in HEAVY_ATTACK_STATES) if (show_player and show_slash) else False
+            _is_lnch_p = (ai_state in ("HEAVY_VERTICAL", "HEAVY_HORIZONTAL")) if (show_player and show_slash) else False
             _p_dmg = equipped_weapon["heavy_dmg"] if _is_hvy_p else equipped_weapon["light_dmg"]
             _p_poise = equipped_weapon["heavy_poise_dmg"] if _is_hvy_p else equipped_weapon["light_poise_dmg"]
-            _p_vuln = (invuln_timer <= 0.0 and ai_state not in ("DODGE_LEFT", "DODGE_RIGHT", "DODGE_BACK", "ROLL", "FLINCH"))
+            _p_guard = (ai_state == "GUARD")
+            _p_parry = (ai_state == "GUARD" and ai_timer < 0.16)
+            _p_vuln = (invuln_timer <= 0.0 and ai_state not in ("DODGE_LEFT", "DODGE_RIGHT", "DODGE_BACK", "ROLL", "FLINCH", "LAUNCHED", "GRABBED", "GUARD"))
             for ge in generic_enemies:
                 _ev = render_and_collide_actor(
                     ge, i, t, draw, shadow_mesh, terrain_h, rng,
@@ -5359,23 +5512,88 @@ def main():
                     player_pos=(ai_px, ai_pz),
                     blood_puffs=blood_puffs,
                     dust_puffs=dust_puffs,
+                    player_is_launcher=_is_lnch_p,
+                    player_guarding=_p_guard,
+                    player_parrying=_p_parry,
                 )
                 cam_shake = max(cam_shake, _ev["cam_shake"])
                 teehee_hitstop = max(teehee_hitstop, _ev["teehee_hitstop"])
                 if _ev["actor_hit"]:
                     ai_hit_done = True
-                if _ev["player_hit"]:
+                if _ev["grab_pos"] is not None:
+                    ai_grab_pos = _ev["grab_pos"]
+                if _ev["grab_tick_dmg"] > 0.0:
+                    player_hp = max(4.0, player_hp - _ev["grab_tick_dmg"])
+                    player_hit_flash = 0.30
+                if _ev["player_grabbed"]:
+                    ai_state = "GRABBED"
+                    ai_timer = 0.0
+                    ai_dur = 2.5
+                    ai_grab_pos = _ev["grab_pos"]
+                    player_hit_flash = 0.35
+                    _p_vuln = False
+                elif _ev["grab_release"] and ai_state == "GRABBED":
+                    # Yeet Mr. Teehee across the clearing into Melee LAUNCHED + ground bounce!
+                    _fx_g, _fz_g = float(np.sin(ge["yaw"])), float(np.cos(ge["yaw"]))
+                    ai_state = "LAUNCHED"
+                    ai_timer = 0.0
+                    ai_dur = 2.5
+                    ai_launch_y = max(terrain_h(ai_px, ai_pz) + 0.9, float(ai_grab_pos[1]) if ai_grab_pos is not None else 1.2)
+                    ai_launch_vel = (_fx_g * 5.2, 4.6, _fz_g * 5.2)
+                    ai_launch_bounces = 0
+                    ai_grab_pos = None
+                    invuln_timer = 0.65
+                elif _ev["player_parried"]:
+                    # Sekiro / Dark Souls Just-Guard Parry! Zero HP chip + golden spark burst!
+                    player_stamina = max(0.0, player_stamina - _ev["player_stam_dmg"])
+                    stamina_delay = 0.30
+                    parry_flash_timer = 0.24
+                    guard_recoil = 0.45
+                    _sp_pt = _ev["hit_pt"] if _ev["hit_pt"] is not None else np.array([ai_px, py + 0.9, ai_pz], dtype=np.float32)
+                    for _ in range(10):
+                        dust_puffs.append({
+                            "pos": _sp_pt.copy() + np.array([float(rng.uniform(-0.12, 0.12)), float(rng.uniform(-0.12, 0.12)), float(rng.uniform(-0.12, 0.12))], dtype=np.float32),
+                            "vel": np.array([float(rng.uniform(-3.6, 3.6)), float(rng.uniform(0.8, 3.4)), float(rng.uniform(-3.6, 3.6))], dtype=np.float32),
+                            "age": 0.0, "life": 0.36,
+                        })
+                    _p_vuln = False
+                elif _ev["player_blocked"]:
+                    # Dark Souls 2H Greatsword Block: 25% chip HP + stamina drain + clank sparks (or GUARD_BREAK at 0 stam!)
+                    player_hp = max(4.0, player_hp - _ev["player_dmg"])
+                    player_stamina = max(0.0, player_stamina - _ev["player_stam_dmg"])
+                    stamina_delay = 0.55
+                    guard_recoil = 1.0
+                    _sp_pt = _ev["hit_pt"] if _ev["hit_pt"] is not None else np.array([ai_px, py + 0.9, ai_pz], dtype=np.float32)
+                    for _ in range(6):
+                        dust_puffs.append({
+                            "pos": _sp_pt.copy() + np.array([float(rng.uniform(-0.12, 0.12)), float(rng.uniform(-0.12, 0.12)), float(rng.uniform(-0.12, 0.12))], dtype=np.float32),
+                            "vel": np.array([float(rng.uniform(-2.6, 2.6)), float(rng.uniform(0.6, 2.4)), float(rng.uniform(-2.6, 2.6))], dtype=np.float32),
+                            "age": 0.0, "life": 0.34,
+                        })
+                    if player_stamina <= 0.0:
+                        start_ai_move("GUARD_BREAK")
+                    _p_vuln = False
+                elif _ev["player_hit"]:
                     _is_hvy_e = _ev["player_hit_heavy"]
                     player_hp = max(4.0, player_hp - _ev["player_dmg"])
-                    invuln_timer = 0.50
+                    invuln_timer = 0.55
                     player_hit_flash = 0.45
-                    ai_state = "FLINCH"
-                    ai_timer = 0.0
-                    ai_dur = 0.46 if _is_hvy_e else 0.34
-                    ai_start_pos = np.array([ai_px, ai_pz], dtype=np.float32)
                     _kdx, _kdz = ai_px - ge["x"], ai_pz - ge["z"]
                     _kd = float(np.hypot(_kdx, _kdz)) + 1e-6
-                    ai_move_dir = np.array([_kdx / _kd, _kdz / _kd], dtype=np.float32)
+                    if _ev["player_launched"]:
+                        # Melee-style 3D Launch + Ground Bounce + Tech-Roll!
+                        ai_state = "LAUNCHED"
+                        ai_timer = 0.0
+                        ai_dur = 2.5
+                        ai_launch_y = terrain_h(ai_px, ai_pz) + 0.72
+                        ai_launch_vel = ((_kdx / _kd) * 4.8, 5.4, (_kdz / _kd) * 4.8)
+                        ai_launch_bounces = 0
+                    else:
+                        ai_state = "FLINCH"
+                        ai_timer = 0.0
+                        ai_dur = 0.46 if _is_hvy_e else 0.34
+                        ai_start_pos = np.array([ai_px, ai_pz], dtype=np.float32)
+                        ai_move_dir = np.array([_kdx / _kd, _kdz / _kd], dtype=np.float32)
                     _p_vuln = False
 
         if show_player and show_slash:
