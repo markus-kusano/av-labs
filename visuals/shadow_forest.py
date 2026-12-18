@@ -1526,7 +1526,20 @@ def main():
         tex_hud = ctx.texture((260, 56), 4, make_hud_hearts_image(100.0, 100.0, 100.0, 100.0).tobytes())
     tex_hud.filter = (moderngl.LINEAR, moderngl.LINEAR)
 
-    # Dedicated Combat VFX meshes: metallic parry/block spark streaks & expanding ground shockwave rings!
+    # Dedicated Combat VFX meshes: metallic parry/block spark streaks, shockwave rings, & low-profile world enemy health bars!
+    def _make_unit_quad(col):
+        pts = [(-0.5, -0.5, 0.0), (0.5, -0.5, 0.0), (0.5, 0.5, 0.0), (-0.5, 0.5, 0.0)]
+        uvs = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+        v = []
+        for idx in (0, 1, 2, 0, 2, 3):
+            p = pts[idx]
+            u = uvs[idx]
+            v.extend([p[0], p[1], p[2], 0.0, 0.0, 1.0, u[0], u[1], col[0], col[1], col[2]])
+        return np.array(v, dtype=np.float32)
+
+    hpbar_bg = upload_mesh(_make_unit_quad((0.08, 0.05, 0.11)))
+    hpbar_trail = upload_mesh(_make_unit_quad((0.96, 0.78, 0.34)))
+    hpbar_fill = upload_mesh(_make_unit_quad((0.88, 0.22, 0.38)))
     spark_mesh = upload_mesh(make_box(0.032, 0.24, 0.032, (1.0, 0.94, 0.56)))
     shockwave_mesh = upload_mesh(make_lathe([
         (0.80, 0.03), (1.00, 0.03), (0.98, 0.00), (0.78, 0.00),
@@ -1948,12 +1961,14 @@ def main():
         player_hp_trail = 100.0
         _hb0 = spawn_actor(HAM_BEAR_SPEC, 0.0, -23.0, 0.0, terrain_h, ham_bear_meshes)
         if DURATION >= 60.0:
-            _hb0["max_hp"] = 520
-            _hb0["hp"] = 520
-            boss_hp_trail = 520.0
-            last_boss_hp = 520
-            last_boss_tr = 520
-            tex_boss_hud.write(make_boss_hud_image("HAM-BEAR, THE TURKEY MAULER", 520.0, 520.0).tobytes())
+            if _hb0["spec"].is_boss:
+                _hb0["max_hp"] = 520
+                _hb0["hp"] = 520
+                _hb0["hp_trail"] = 520.0
+                boss_hp_trail = 520.0
+                last_boss_hp = 520
+                last_boss_tr = 520
+                tex_boss_hud.write(make_boss_hud_image(_hb0["spec"].display_name or "BOSS", 520.0, 520.0).tobytes())
             estus_flasks = 5
         generic_enemies.append(_hb0)
     elif not MOVESET_DEMO:
@@ -6161,10 +6176,53 @@ def main():
             last_hud_hp = cur_hp_i
             last_hud_trail = cur_tr_i
             last_hud_stam = cur_stam_i
+        # Low-profile unobtrusive world-space health bars right under all living enemies!
+        _hb_bb = np.eye(4, dtype=np.float32)
+        _hb_bb[:3, :3] = view[:3, :3].T
+
+        def _draw_enemy_hpbar(ex, ez, e_hp, e_max, e_trail=None, bw=1.10, bh=0.072, y_off=0.14):
+            if e_max <= 0 or e_hp <= 0:
+                return
+            _hf = float(np.clip(e_hp / e_max, 0.0, 1.0))
+            _tf = float(np.clip((e_hp if e_trail is None else e_trail) / e_max, _hf, 1.0))
+            _gy = terrain_h(ex, ez) + y_off
+            _cdx, _cdz = float(eye[0]) - ex, float(eye[2]) - ez
+            _cd = float(np.hypot(_cdx, _cdz)) + 1e-6
+            _bx, _bz = ex + (_cdx / _cd) * 0.68, ez + (_cdz / _cd) * 0.68
+            _base_m = mat4_translate(_bx, _gy, _bz) @ _hb_bb
+            # Subtle dark backing frame
+            draw(hpbar_bg, _base_m @ mat4_scale(bw + 0.04, bh + 0.026, 1.0), emissive=0.06, alpha=0.72)
+            # Trailing amber damage bar (left-aligned)
+            if _tf > _hf + 0.004:
+                _tw = bw * _tf
+                draw(hpbar_trail, _base_m @ mat4_translate(-0.5 * bw + 0.5 * _tw, 0.0, 0.004) @ mat4_scale(_tw, bh, 1.0), emissive=0.55, alpha=0.88)
+            # Crisp crimson-rose HP fill (left-aligned)
+            if _hf > 0.004:
+                _fw = bw * _hf
+                draw(hpbar_fill, _base_m @ mat4_translate(-0.5 * bw + 0.5 * _fw, 0.0, 0.008) @ mat4_scale(_fw, bh, 1.0), emissive=0.62, alpha=0.92)
+
+        ctx.depth_mask = False
+        for ge in generic_enemies:
+            if not ge["spec"].is_boss:
+                _draw_enemy_hpbar(ge["x"], ge["z"], ge["hp"], ge["max_hp"], ge.get("hp_trail"), bw=1.12, bh=0.070, y_off=0.15)
+        for _le in enemies:
+            if _le["state"] not in ("DYING", "DEAD"):
+                _draw_enemy_hpbar(_le["x"], _le["z"], _le["hp"], 3.0, bw=0.78, bh=0.058, y_off=0.12)
+        for _ls in stigs:
+            if _ls["state"] not in ("DYING", "DEAD"):
+                _draw_enemy_hpbar(_ls["x"], _ls["z"], _ls["hp"], 4.0, bw=0.85, bh=0.060, y_off=0.12)
+        for _lb in beard_papas:
+            if _lb["state"] not in ("DYING", "DEAD", "HIDE"):
+                _draw_enemy_hpbar(_lb["x"], _lb["z"], _lb["hp"], 4.0, bw=0.85, bh=0.060, y_off=0.12)
+        for _lc in layer_cakes:
+            if _lc["state"] not in ("DYING", "DEAD"):
+                _draw_enemy_hpbar(_lc["x"], _lc["z"], _lc["hp"], 10.0, bw=1.18, bh=0.068, y_off=0.14)
+        ctx.depth_mask = True
+
         ctx.disable(moderngl.DEPTH_TEST)
         draw(hud_quad, mat4_identity(), tex=tex_hud, is_hud=1)
-        # Bottom-Center Dark Souls Boss HP Bar (when fighting Ham-Bear or any generic boss!)
-        if DEMO_FIGHT and generic_enemies:
+        # Bottom-Center Dark Souls Boss HP Bar (only for true bosses with spec.is_boss=True!)
+        if DEMO_FIGHT and generic_enemies and generic_enemies[0]["spec"].is_boss:
             _b0 = generic_enemies[0]
             _b_hp = float(_b0["hp"])
             _b_max = float(_b0["max_hp"])
@@ -6175,7 +6233,7 @@ def main():
             _b_hpi = int(round(_b_hp))
             _b_tri = int(round(boss_hp_trail))
             if _b_hpi != last_boss_hp or _b_tri != last_boss_tr:
-                tex_boss_hud.write(make_boss_hud_image("HAM-BEAR, THE TURKEY MAULER", _b_hp, _b_max, hp_trail=boss_hp_trail).tobytes())
+                tex_boss_hud.write(make_boss_hud_image(_b0["spec"].display_name or "BOSS", _b_hp, _b_max, hp_trail=boss_hp_trail).tobytes())
                 last_boss_hp = _b_hpi
                 last_boss_tr = _b_tri
             draw(boss_hud_quad, mat4_identity(), tex=tex_boss_hud, is_hud=1)

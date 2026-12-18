@@ -2637,7 +2637,9 @@ HAM_BEAR_SPEC = ActorSpec(
     },
     body_capsule_radius=0.38,
     shadow_radius=1.45,
-    max_hp=260,
+    max_hp=160,
     max_poise=75.0,
+    is_boss=False,
+    display_name="HAM-BEAR",
 )
 

@@ -41,6 +41,8 @@ class ActorSpec:
     shadow_radius: float = 1.45
     max_hp: int = 260
     max_poise: float = 75.0
+    is_boss: bool = False
+    display_name: str = ""
     walk_speed_far: float = 3.15
     walk_speed_mid: float = 2.55
     walk_phase_rate: float = 7.6
@@ -79,6 +81,7 @@ def spawn_actor(
         "hitstop": 0.0,
         "hp": spec.max_hp,
         "max_hp": spec.max_hp,
+        "hp_trail": float(spec.max_hp),
         "poise": spec.max_poise,
         "max_poise": spec.max_poise,
         "emissive": 0.0,
@@ -133,6 +136,11 @@ def step_actor_fsm(
     sc = spec.rig.root_scale
 
     actor["emissive"] = max(0.0, actor["emissive"] - dt * 2.8)
+    _hp_f = float(actor["hp"])
+    if actor.get("hp_trail", _hp_f) > _hp_f:
+        actor["hp_trail"] = max(_hp_f, actor["hp_trail"] - 52.0 * dt)
+    else:
+        actor["hp_trail"] = _hp_f
     dx = target_x - actor["x"]
     dz = target_z - actor["z"]
     dist = float(np.hypot(dx, dz)) + 1e-6
