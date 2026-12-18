@@ -1413,8 +1413,8 @@ def main():
         (0.185, 0.20), (0.165, 0.32), (0.125, 0.44),
     ], segs=10, color=(1.00, 0.88, 0.95), rx_scale=1.14, rz_scale=0.88, uv_u_repeat=3.0))
     upper_torso = upload_mesh(make_lathe([
-        (0.125, 0.43), (0.23, 0.66), (0.185, 0.79), (0.09, 0.84),
-    ], segs=10, color=(1.00, 0.90, 0.96), rx_scale=1.18, rz_scale=0.88, uv_u_repeat=2.0))
+        (0.112, 0.43), (0.165, 0.54), (0.250, 0.68), (0.195, 0.80), (0.088, 0.85),
+    ], segs=10, color=(1.00, 0.90, 0.96), rx_scale=1.22, rz_scale=0.86, uv_u_repeat=2.0))
     dark_belt = upload_mesh(make_lathe([(0.145, 0.40), (0.145, 0.48)], segs=10, color=(0.76, 0.44, 0.64), rx_scale=1.16, rz_scale=0.92))
     gold_buckle = upload_mesh(make_box(0.095, 0.07, 0.055, (1.00, 0.76, 0.90)))
     # Luminous Pastel-Sakura Gothic Knight Armor pieces (spiked collar, layered pauldrons, V-breastplate, curved swaying tassets & faulds!)
@@ -1432,7 +1432,9 @@ def main():
     lantern_core = upload_mesh(make_octa_puff(0.050, (1.0, 0.84, 0.48)))
     chest_strap = upload_mesh(make_box(0.07, 0.48, 0.30, (0.72, 0.42, 0.60)))
 
-    skin_head = upload_mesh(make_octa_puff(0.155, (0.98, 0.84, 0.78)))
+    skin_head = upload_mesh(make_lathe([
+        (0.042, -0.145), (0.105, -0.110), (0.145, -0.020), (0.152, 0.060), (0.120, 0.130), (0.020, 0.155),
+    ], segs=10, color=(0.98, 0.84, 0.78), rx_scale=0.92, rz_scale=1.04))
     # Sculpted tapered hair lock segments driven by SpringChain secondary motion (replaces flat hair_back brick!)
     hair_seg_top = upload_mesh(make_lathe([(0.052, 0.0), (0.056, -0.06), (0.048, -0.12)], segs=7, color=(0.24, 0.15, 0.21), rx_scale=1.35, rz_scale=0.70))
     hair_seg_mid = upload_mesh(make_lathe([(0.048, 0.0), (0.044, -0.06), (0.036, -0.12)], segs=7, color=(0.22, 0.14, 0.20), rx_scale=1.30, rz_scale=0.68))
@@ -1691,6 +1693,7 @@ def main():
     ai_grab_pos = None
     parry_flash_timer = 0.0
     guard_recoil = 0.0
+    land_squash_timer = 0.0
     hair_chains = [
         SpringChain(num_nodes=4, seg_len=0.11, gravity=-12.5, drag=0.83, constraint_iters=4)
         for _ in range(3)
@@ -3346,26 +3349,62 @@ def main():
                         ai_px += np.sin(ai_yaw) * 3.85 * dt_p
                         ai_pz += np.cos(ai_yaw) * 3.85 * dt_p
                     walk_phase = t * 7.8
-                # Living Dark Souls / Sakurai 2H Combat Stance (lower athletic crouch, breathing blade bob, pauldron dip & strafe banking!)
+                # Living Dark Souls / Sakurai 2H Combat Stance (staggered athletic guard, gaze lock-on, strafe banking & landing squash!)
+                land_squash_timer = max(0.0, land_squash_timer - dt_p)
+                _sq = float(np.sin(min(1.0, land_squash_timer / 0.22) * np.pi)) if land_squash_timer > 0.0 else 0.0
                 _in_combat = (target_e is not None) and (not MOVESET_DEMO)
                 _walk_s = float(np.sin(walk_phase)) if walk_phase > 0 else 0.0
                 _walk_c = float(np.cos(walk_phase)) if walk_phase > 0 else 0.0
                 _breath = float(np.sin(t * 2.8))
-                py_off = (0.565 + abs(_walk_s) * 0.032) if _in_combat else (0.60 + abs(_walk_s) * 0.025)
-                w_bob_s = (_walk_s * 0.075 + float(np.sin(walk_phase * 2.0)) * 0.028) if walk_phase > 0 else (_breath * 0.035)
-                sword_swing_ang = -1.68 + w_bob_s
-                sword_yaw_ang = -0.18 + _walk_c * 0.045
-                sword_roll_ang = 0.16 + _walk_s * 0.035
-                elbow_r_ang = 0.78 - w_bob_s * 0.25
-                torso_lean = (0.16 + float(np.sin(walk_phase * 2.0)) * 0.045) if _in_combat else (0.06 + _breath * 0.02)
-                pelvis_pitch = -0.10 if _in_combat else -0.03
-                torso_twist = -0.18 + (_walk_c * 0.12 if walk_phase > 0 else _breath * 0.04)
-                rag_roll = ((strafe_sign * 0.10 if walk_phase > 0 else 0.0) + _walk_s * 0.055) if _in_combat else (_walk_s * 0.03)
-                sh_r_y = -0.025 - w_bob_s * 0.35   # Pauldron visibly compresses under the heavy steel blade!
-                sh_l_y = 0.01 + w_bob_s * 0.15
-                head_pitch = -0.11 if _in_combat else 0.0
-                if _in_combat and walk_phase == 0.0:
-                    knee_l_ang, knee_r_ang = 0.38, 0.38
+                if _in_combat:
+                    foot_lunge = True
+                    py_off = 0.530 + abs(_walk_s) * 0.028 - _sq * 0.085
+                    w_bob_s = (_walk_s * 0.075 + float(np.sin(walk_phase * 2.0)) * 0.028) if walk_phase > 0 else (_breath * 0.035)
+                    sword_swing_ang = -1.68 + w_bob_s - _sq * 0.12
+                    sword_yaw_ang = -0.20 + _walk_c * 0.045
+                    sword_roll_ang = 0.18 + _walk_s * 0.035
+                    elbow_r_ang = 0.78 - w_bob_s * 0.25
+                    torso_lean = 0.22 + float(np.sin(walk_phase * 2.0)) * 0.045 + _sq * 0.15
+                    pelvis_pitch = -0.13 - _sq * 0.06
+                    torso_twist = -0.28 + (_walk_c * 0.11 if walk_phase > 0 else _breath * 0.04)
+                    # Velocity-driven lateral strafe banking!
+                    _rx_b, _rz_b = float(np.cos(ai_yaw)), float(-np.sin(ai_yaw))
+                    _lat_v = float(np.clip(ai_vel_x * _rx_b + ai_vel_z * _rz_b, -3.5, 3.5))
+                    rag_roll = float(np.clip(-_lat_v * 0.045, -0.16, 0.16)) + _walk_s * 0.045
+                    sh_r_y = -0.028 - w_bob_s * 0.35 - _sq * 0.02
+                    sh_l_y = 0.012 + w_bob_s * 0.15
+                    # Active head/gaze lock-on to opponent!
+                    _des_gaze = float(np.arctan2(target_e["x"] - ai_px, target_e["z"] - ai_pz))
+                    _dy_gaze = (_des_gaze - ai_yaw + np.pi) % (2.0 * np.pi) - np.pi
+                    head_yaw = float(np.clip(-torso_twist * 0.80 + _dy_gaze * 0.65, -0.58, 0.58))
+                    head_pitch = -0.14 - _sq * 0.08
+                    # Staggered Melee/Dark Souls athletic footwork (left foot forward, right foot braced back + outward hip splay!)
+                    leg_l_roll = -0.095
+                    leg_r_roll = 0.095
+                    if walk_phase > 0:
+                        leg_l_ang = -0.22 - _walk_s * 0.44
+                        leg_r_ang = 0.24 + _walk_s * 0.44
+                        knee_l_ang = 0.36 + max(0.0, _walk_s) * 0.52 + _sq * 0.30
+                        knee_r_ang = 0.36 + max(0.0, -_walk_s) * 0.52 + _sq * 0.30
+                    else:
+                        leg_l_ang = -0.26 - _sq * 0.10
+                        leg_r_ang = 0.28 + _sq * 0.10
+                        knee_l_ang = 0.44 + _sq * 0.32
+                        knee_r_ang = 0.46 + _sq * 0.32
+                else:
+                    py_off = 0.60 + abs(_walk_s) * 0.025
+                    w_bob_s = (_walk_s * 0.075 + float(np.sin(walk_phase * 2.0)) * 0.028) if walk_phase > 0 else (_breath * 0.035)
+                    sword_swing_ang = -1.68 + w_bob_s
+                    sword_yaw_ang = -0.18 + _walk_c * 0.045
+                    sword_roll_ang = 0.16 + _walk_s * 0.035
+                    elbow_r_ang = 0.78 - w_bob_s * 0.25
+                    torso_lean = 0.06 + _breath * 0.02
+                    pelvis_pitch = -0.03
+                    torso_twist = -0.18 + (_walk_c * 0.12 if walk_phase > 0 else _breath * 0.04)
+                    rag_roll = _walk_s * 0.03
+                    sh_r_y = -0.025 - w_bob_s * 0.35
+                    sh_l_y = 0.01 + w_bob_s * 0.15
+                    head_pitch = 0.0
             else:
                 u_m = min(1.0, ai_timer / max(0.01, ai_dur))
                 py_off = 0.62
@@ -4741,6 +4780,8 @@ def main():
                 # Transition to next AI move when current move completes
                 if ai_timer >= ai_dur:
                     was_atk = ai_state in ALL_ATTACK_STATES
+                    if ai_state in ("DODGE_LEFT", "DODGE_RIGHT", "DODGE_BACK", "ROLL"):
+                        land_squash_timer = 0.22
                     if was_atk:
                         atk_cd = 0.35
                     if move_idx < len(scripted_opening):
