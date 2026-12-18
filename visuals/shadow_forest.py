@@ -147,8 +147,10 @@ W, H = 960, 720
 FPS = 30
 if DEMO_FIGHT:
     DURATION = 16.0
-elif DEMO_WHIP or DEMO_SACK:
-    DURATION = 11.5
+elif DEMO_WHIP:
+    DURATION = 12.0
+elif DEMO_SACK:
+    DURATION = 16.5
 elif DEMO_MINION:
     DURATION = 14.4 if DEMO_MINION_MOVE == "SURREAL" else (3.2 if DEMO_MINION_MOVE else 12.0)
 else:
@@ -5051,33 +5053,39 @@ def main():
             ct_d = i / FPS
             show_player = False
             cw_x, cw_z, cw_yaw, cw_wph = 0.0, -22.2, np.pi, 0.0
-            candle_demo_actor["force_frenzy"] = (ct_d >= 5.6)
+            candle_demo_actor["force_frenzy"] = (ct_d >= 5.4) if DEMO_WHIP else (ct_d >= 6.5)
             if DEMO_WHIP:
-                if ct_d < 2.6:
-                    cw_st, cw_u, demo_label, cw_ang, cw_wph = "CREEP_WALK", (ct_d % 1.0), "CANDLE-WRAITH: CREEP & REINDEER", -0.45 + ct_d * 0.42, ct_d * 4.6
-                elif ct_d < 5.6:
-                    cw_st, cw_u, demo_label, cw_ang = "WHIP_CRACK", min(1.0, (ct_d - 2.6) / 1.65), "CANDLE-WRAITH: BELMONT WHIP CRACK", -1.18
+                if ct_d < 2.4:
+                    cw_st, cw_u, demo_label, cw_ang, cw_wph = "CREEP_WALK", (ct_d % 1.0), "CANDLE-WRAITH: FLAIL, WREATH & DEER", -0.45 + ct_d * 0.42, ct_d * 4.6
+                elif ct_d < 5.4:
+                    cw_st, cw_u, demo_label, cw_ang = "FLAIL_HELI_SWEEP", min(1.0, (ct_d - 2.4) / 2.15), "SPIKED ORNAMENT: HELI-SPIN SWEEP", -1.12
                 elif ct_d < 8.6:
-                    cw_st, cw_u, demo_label, cw_ang = "IVY_SHATTER_SWEEP", min(1.0, (ct_d - 5.6) / 2.05), "FRENZIED: IVY SHATTER SWEEP", -1.10
+                    cw_st, cw_u, demo_label, cw_ang = "WREATH_BOOMERANG", min(1.0, (ct_d - 5.4) / 2.05), "FRENZIED: PEWTER WREATH BOOMERANG", -1.18
                 else:
-                    cw_st, cw_u, demo_label, cw_ang = "BELMONT_SLAM", min(1.0, (ct_d - 8.6) / 2.10), "FRENZIED: BELMONT OVERHEAD SLAM", -1.25
+                    cw_st, cw_u, demo_label, cw_ang = "FLAIL_WRECKING_SLAM", min(1.0, (ct_d - 8.6) / 2.20), "FRENZIED: WRECKING-BALL SLAM", -1.24
                 cw_pose, cw_py_off, cw_step, cw_hit = eval_candle_whip_pose(cw_st, cw_u, cw_wph, ct_d)
             else:
-                if ct_d < 2.6:
+                if ct_d < 2.0:
                     cw_st, cw_u, demo_label, cw_ang, cw_wph = "CREEP_WALK", (ct_d % 1.0), "CANDLE-SACK: PALMED STICK & BAG", -0.45 + ct_d * 0.42, ct_d * 4.4
-                elif ct_d < 5.6:
-                    cw_st, cw_u, demo_label, cw_ang = "PALM_FLICK", min(1.0, (ct_d - 2.6) / 1.05), "CANDLE-SACK: FAST PALM FLICK", -1.15
-                elif ct_d < 8.6:
-                    cw_st, cw_u, demo_label, cw_ang = "SACK_SLAM", min(1.0, (ct_d - 5.6) / 2.20), "FRENZIED: HEAVY PRESENT SLAM", -1.22
+                elif ct_d < 4.0:
+                    cw_st, cw_u, demo_label, cw_ang = "PALM_FLICK", min(1.0, (ct_d - 2.0) / 1.10), "FORWARD WAITER-BALANCE JAB", -1.18
+                elif ct_d < 6.5:
+                    cw_st, cw_u, demo_label, cw_ang = "WAITER_SPIN", min(1.0, (ct_d - 4.0) / 1.75), "SURREAL: WAITER'S SPIN-TRAY", -1.12
+                elif ct_d < 9.2:
+                    cw_st, cw_u, demo_label, cw_ang = "TEDDY_JACKBOX", min(1.0, (ct_d - 6.5) / 2.00), "FRENZIED: TEDDY JACK-IN-THE-BOX", -1.18
+                elif ct_d < 12.2:
+                    cw_st, cw_u, demo_label, cw_ang = "STILT_TOPPLE", min(1.0, (ct_d - 9.2) / 2.35), "FRENZIED: STILT-BALANCE TOPPLE", -1.24
+                elif ct_d < 14.4:
+                    cw_st, cw_u, demo_label, cw_ang = "SACK_SLAM", min(1.0, (ct_d - 12.2) / 2.00), "FRENZIED: HEAVY PRESENT SLAM", -1.20
                 else:
-                    cw_st, cw_u, demo_label, cw_ang = "SACK_SWEEP", min(1.0, (ct_d - 8.6) / 2.00), "FRENZIED: TEDDY SACK SWEEP", -1.10
+                    cw_st, cw_u, demo_label, cw_ang = "SACK_SWEEP", min(1.0, (ct_d - 14.4) / 1.90), "FRENZIED: TEDDY SACK SWEEP", -1.10
                 cw_pose, cw_py_off, cw_step, cw_hit = eval_candle_sack_pose(cw_st, cw_u, cw_wph, ct_d)
             cw_z -= cw_step * CANDLE_WRAITH_RIG.root_scale
             cw_y = terrain_h(cw_x, cw_z) + cw_py_off * CANDLE_WRAITH_RIG.height_scale
             candle_demo_actor["state"], candle_demo_actor["u"], candle_demo_actor["hit_bone"] = cw_st, cw_u, cw_hit
             px, py, pz = cw_x, cw_y, cw_z
             navi_pos = (cw_x, cw_y - 50.0, cw_z)
-            cw_dist = 6.2 if DEMO_WHIP else 5.4
+            cw_dist = 6.5 if DEMO_WHIP else 5.8
             des_eye = np.array([cw_x + np.sin(cw_ang) * cw_dist, cw_y + 1.95, cw_z - np.cos(cw_ang) * cw_dist], dtype=np.float32)
             des_tgt = np.array([cw_x, cw_y + 0.85, cw_z], dtype=np.float32)
 
