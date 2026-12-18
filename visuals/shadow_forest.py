@@ -5091,6 +5091,8 @@ def main():
                 ml_st, ml_u, demo_label, ml_ang = "BURROW_UPPERCUT", min(1.0, (mt_m - 10.4) / 2.55), "MONTY MOLE BURROW ERUPTION", -1.18
             elif mt_m < 15.8:
                 ml_st, ml_u, demo_label, ml_ang = "FLEX_SHOCKWAVE", min(1.0, (mt_m - 13.2) / 2.00), "PHASE 2: MUSCULAR FLEX & HAM-BEARS!", -0.35
+                if abs(mt_m - 13.98) < (0.55 / FPS):
+                    sfx_events.append(("mole_hmph", mt_m))
             elif mt_m < 18.6:
                 ml_st, ml_u, demo_label, ml_ang = "HAM_BITE_LASH", min(1.0, (mt_m - 15.8) / 2.15), "PHASE 2: HAM-BEAR TOP BITE LASH", -1.14
             else:

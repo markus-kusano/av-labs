@@ -415,35 +415,35 @@ def eval_mr_mole_pose(state: str, u: float, wph: float, t: float) -> tuple:
 
     if state == "STRUT_WALK":
         # Loose, bouncy, heavy-shouldered Donkey Kong (Melee) bobbing walk!
-        # Arms swing wide & loose OUT at his sides so the colossal swords bob effortlessly like weightless toys!
+        # Arms swing wide & loose OUT at his sides with blades hovering cleanly above the ground!
         s = float(np.sin(wph * 0.92))
         b = abs(float(np.sin(wph * 0.92)))
         py_off = 0.50 + b * 0.085
         pose.foot_lunge = True
-        pose.torso_lean = 0.16 + b * 0.06
+        pose.torso_lean = 0.14 + b * 0.06
         pose.torso_twist = s * 0.20
         pose.rag_roll = s * 0.12
         pose.head_yaw = -pose.torso_twist * 0.55
         pose.head_pitch = -0.10
         pose.leg_l_ang, pose.leg_r_ang = -s * 0.38, s * 0.38
         pose.knee_l_ang, pose.knee_r_ang = 0.24 + max(0.0, -s * 0.38), 0.24 + max(0.0, s * 0.38)
-        # Wide, loose outward arms (never criss-crossing in front of his chest!)
-        pose.arm_r = ArmPose(mode="fk", swing=0.78 + s * 0.32, yaw=0.28, roll=0.52, elbow=0.18, wrist_pitch=0.10 + s * 0.14)
-        pose.arm_l = ArmPose(mode="fk", swing=0.78 - s * 0.32, yaw=-0.28, roll=-0.52, elbow=0.18, wrist_pitch=0.10 - s * 0.14)
+        # Wide, loose outward arms (yaw +R / -L = OUTWARD!) angled slightly forward so blades never touch the dirt!
+        pose.arm_r = ArmPose(mode="fk", swing=0.26 + s * 0.24, yaw=0.28, roll=0.48, elbow=0.44)
+        pose.arm_l = ArmPose(mode="fk", swing=0.26 - s * 0.24, yaw=-0.28, roll=-0.48, elbow=0.44)
         return pose, py_off, step_d, hit_bone
 
     if state == "SCISSOR_CLAP":
-        # Radahn dual-greatsword shear clap: flings BOTH colossal blades wide at chest height -> 3-frame Sakurai SNAP shut dead-level!
+        # Radahn dual-greatsword shear clap: flings BOTH colossal blades wide outward -> 3-frame Sakurai SNAP shut dead-level!
         pose.foot_lunge = True
         step_d = heval(u, [(0.00, 0.0, 0.0), (0.30, -0.32, 0.0), (0.42, 1.35, 6.5), (0.58, 1.52, 0.0), (1.00, 1.18, 0.0)])
         py_off = heval(u, [(0.00, 0.56, 0.0), (0.30, 0.50, 0.0), (0.42, 0.44, 0.0), (1.00, 0.56, 0.0)])
         pose.torso_lean = heval(u, [(0.00, 0.04, 0.0), (0.30, -0.16, 0.0), (0.42, 0.34, 0.0), (0.60, 0.28, 0.0), (1.00, 0.04, 0.0)])
         pose.leg_l_ang, pose.leg_r_ang = -0.34, 0.36
         pose.knee_l_ang, pose.knee_r_ang = 0.44, 0.34
-        # Both arms sweep wide horizontally at chest height (swing -0.35) -> snap shut dead-center!
-        yw = heval(u, [(0.00, -0.22, 0.0), (0.30, -1.48, 0.0), (0.40, 0.42, 12.0), (0.58, 0.36, 0.0), (1.00, -0.22, 0.0)])
-        sw = heval(u, [(0.00, 0.78, 0.0), (0.30, -0.28, 0.0), (0.40, -0.22, 0.0), (1.00, 0.78, 0.0)])
-        el = heval(u, [(0.00, 0.18, 0.0), (0.30, 0.16, 0.0), (0.40, 0.14, 0.0), (1.00, 0.18, 0.0)])
+        # Outward (+1.35) -> snap shut inward (-0.36) dead-level at chest height!
+        yw = heval(u, [(0.00, 0.28, 0.0), (0.30, 1.38, 0.0), (0.40, -0.36, -12.0), (0.58, -0.32, 0.0), (1.00, 0.28, 0.0)])
+        sw = heval(u, [(0.00, 0.26, 0.0), (0.30, -0.38, 0.0), (0.40, -0.34, 0.0), (1.00, 0.26, 0.0)])
+        el = heval(u, [(0.00, 0.44, 0.0), (0.30, 0.16, 0.0), (0.40, 0.14, 0.0), (1.00, 0.44, 0.0)])
         pose.arm_r = ArmPose(mode="fk", swing=sw, yaw=yw, roll=0.18, elbow=el)
         pose.arm_l = ArmPose(mode="fk", swing=sw, yaw=-yw, roll=-0.18, elbow=el)
         if 0.36 <= u <= 0.58:
@@ -451,98 +451,119 @@ def eval_mr_mole_pose(state: str, u: float, wph: float, t: float) -> tuple:
         return pose, py_off, step_d, hit_bone
 
     if state == "PAIRED_FLURRY":
-        # Effortless 4-hit Marth/Radahn ballet flurry: Right slash -> Left slash -> Spinning Cross -> Double Overhead Slam!
+        # Polyrhythmic One-by-One 4-Hit Flurry (1 ... 2 .. 3 .... 4!):
+        #   Hit 1 (0.14-0.28): Wide RIGHT horizontal cleave
+        #   Hit 2 (0.32-0.46): Syncopated LEFT horizontal cleave
+        #   Hit 3 (0.50-0.62): Fast RIGHT rising slash
+        #   Hit 4 (0.68-0.86): Delayed DEAD-PARALLEL double overhead slam (skimming ground, never crossed!)
         pose.foot_lunge = True
         step_d = heval(u, [
-            (0.00, 0.00, 0.0), (0.24, 0.65, 3.0), (0.44, 1.25, 3.0),
-            (0.60, 1.75, 2.5), (0.74, 2.25, 4.0), (1.00, 1.95, 0.0),
+            (0.00, 0.00, 0.0), (0.24, 0.65, 3.0), (0.42, 1.25, 3.0),
+            (0.58, 1.75, 2.8), (0.78, 2.35, 4.5), (1.00, 2.05, 0.0),
         ])
-        pose.spin_yaw = heval(u, [(0.00, 0.0, 0.0), (0.46, 0.0, 0.0), (0.62, 6.28, 0.0), (1.00, 6.28, 0.0)])
         pose.torso_twist = heval(u, [
-            (0.00, 0.0, 0.0), (0.18, -0.82, 0.0), (0.28, 0.78, 0.0),
-            (0.42, -0.78, 0.0), (0.64, 0.0, 0.0), (1.00, 0.0, 0.0),
+            (0.00, 0.0, 0.0), (0.14, -0.75, 0.0), (0.26, 0.72, 0.0),
+            (0.34, 0.78, 0.0), (0.44, -0.74, 0.0), (0.58, 0.45, 0.0),
+            (0.70, 0.0, 0.0), (1.00, 0.0, 0.0),
         ])
-        pose.torso_lean = heval(u, [(0.00, 0.04, 0.0), (0.64, -0.22, 0.0), (0.74, 0.56, 0.0), (1.00, 0.04, 0.0)])
-        sw_r = heval(u, [(0.00, 0.45, 0.0), (0.18, -0.85, 0.0), (0.28, -0.25, 0.0), (0.62, -2.15, 0.0), (0.72, 0.25, 0.0), (1.00, 0.45, 0.0)])
-        sw_l = heval(u, [(0.00, 0.45, 0.0), (0.34, -0.95, 0.0), (0.44, -0.20, 0.0), (0.62, -2.15, 0.0), (0.72, 0.25, 0.0), (1.00, 0.45, 0.0)])
-        yw_r = heval(u, [(0.00, -0.22, 0.0), (0.18, -1.10, 0.0), (0.28, 0.85, 0.0), (0.62, -0.15, 0.0), (1.00, -0.22, 0.0)])
-        yw_l = heval(u, [(0.00, 0.22, 0.0), (0.34, 1.10, 0.0), (0.44, -0.85, 0.0), (0.62, 0.15, 0.0), (1.00, 0.22, 0.0)])
+        pose.torso_lean = heval(u, [(0.00, 0.04, 0.0), (0.68, -0.22, 0.0), (0.78, 0.36, 0.0), (1.00, 0.04, 0.0)])
+        sw_r = heval(u, [
+            (0.00, 0.26, 0.0), (0.14, -0.45, 0.0), (0.26, -0.38, 0.0),
+            (0.38, 0.25, 0.0), (0.50, 0.15, 0.0), (0.60, -1.65, 0.0),
+            (0.70, -1.95, 0.0), (0.78, -0.24, 0.0), (0.88, -0.22, 0.0), (1.00, 0.26, 0.0),
+        ])
+        sw_l = heval(u, [
+            (0.00, 0.26, 0.0), (0.22, 0.28, 0.0), (0.34, -0.45, 0.0),
+            (0.44, -0.38, 0.0), (0.58, 0.15, 0.0), (0.70, -1.95, 0.0),
+            (0.78, -0.24, 0.0), (0.88, -0.22, 0.0), (1.00, 0.26, 0.0),
+        ])
+        # Outward (+R / -L) windups -> clean horizontal cleave -> dead-parallel (+0.08 / -0.08) double slam!
+        yw_r = heval(u, [
+            (0.00, 0.28, 0.0), (0.14, 1.25, 0.0), (0.26, -0.65, 0.0),
+            (0.38, 0.65, 0.0), (0.60, 0.22, 0.0), (0.70, 0.10, 0.0),
+            (0.84, 0.10, 0.0), (1.00, 0.28, 0.0),
+        ])
+        yw_l = heval(u, [
+            (0.00, -0.28, 0.0), (0.22, -0.65, 0.0), (0.34, -1.25, 0.0),
+            (0.44, 0.65, 0.0), (0.58, -0.45, 0.0), (0.70, -0.10, 0.0),
+            (0.84, -0.10, 0.0), (1.00, -0.28, 0.0),
+        ])
         pose.arm_r = ArmPose(mode="fk", swing=sw_r, yaw=yw_r, roll=0.18, elbow=0.14)
         pose.arm_l = ArmPose(mode="fk", swing=sw_l, yaw=yw_l, roll=-0.18, elbow=0.14)
-        if 0.20 <= u <= 0.80:
+        if 0.16 <= u <= 0.84:
             hit_bone = "dual_swords"
         return pose, py_off, step_d, hit_bone
 
     if state == "SPARKLE_DRAG":
-        # Ringed Knight Paired Greatswords: drops BOTH giant blades into dirt -> charges forward -> flings skyward!
+        # Ringed Knight Paired Greatswords: holds BOTH blades wide & PARALLEL skimming the dirt -> soaring uppercut!
         pose.foot_lunge = True
         step_d = heval(u, [(0.00, 0.0, 0.0), (0.22, -0.22, 0.0), (0.54, 2.05, 5.2), (0.68, 2.35, 0.0), (1.00, 2.05, 0.0)])
-        py_off = heval(u, [(0.00, 0.56, 0.0), (0.34, 0.42, 0.0), (0.54, 0.46, 0.0), (0.64, 0.82, 0.0), (1.00, 0.56, 0.0)])
-        pose.torso_lean = heval(u, [(0.00, 0.04, 0.0), (0.34, 0.52, 0.0), (0.52, 0.45, 0.0), (0.64, -0.32, 0.0), (1.00, 0.04, 0.0)])
+        py_off = heval(u, [(0.00, 0.56, 0.0), (0.34, 0.44, 0.0), (0.54, 0.46, 0.0), (0.64, 0.82, 0.0), (1.00, 0.56, 0.0)])
+        pose.torso_lean = heval(u, [(0.00, 0.04, 0.0), (0.34, 0.36, 0.0), (0.52, 0.32, 0.0), (0.64, -0.32, 0.0), (1.00, 0.04, 0.0)])
         pose.leg_l_ang, pose.leg_r_ang = -0.36, 0.38
         pose.knee_l_ang, pose.knee_r_ang = 0.48, 0.36
-        # Blades dragged low behind/beside him (swing +0.42) -> explosive skyward uppercut (-2.15)!
-        sw = heval(u, [(0.00, 0.45, 0.0), (0.24, 0.42, 0.0), (0.50, 0.38, 0.0), (0.62, -2.18, -14.0), (0.76, -1.95, 0.0), (1.00, 0.45, 0.0)])
-        pose.arm_r = ArmPose(mode="fk", swing=sw, yaw=-0.32, roll=0.25, elbow=0.08, wrist_pitch=0.35)
-        pose.arm_l = ArmPose(mode="fk", swing=sw, yaw=0.32, roll=-0.25, elbow=0.08, wrist_pitch=0.35)
+        # Parallel outward blades (yaw +0.26 / -0.26) skimming cleanly just above ground (swing -0.06) -> skyward uppercut (-1.85)!
+        sw = heval(u, [(0.00, 0.26, 0.0), (0.24, -0.06, 0.0), (0.50, -0.06, 0.0), (0.62, -1.85, -14.0), (0.76, -1.68, 0.0), (1.00, 0.26, 0.0)])
+        pose.arm_r = ArmPose(mode="fk", swing=sw, yaw=0.26, roll=0.30, elbow=0.14)
+        pose.arm_l = ArmPose(mode="fk", swing=sw, yaw=-0.26, roll=-0.30, elbow=0.14)
         if 0.34 <= u <= 0.70:
             hit_bone = "dual_swords"
         return pose, py_off, step_d, hit_bone
 
     if state == "BURROW_UPPERCUT":
-        # Surreal Monty Mole Burrow: dives nose-first into dirt -> races underground -> erupts spinning both greatswords!
+        # Surreal Monty Mole Burrow: dives nose-first into dirt -> races underground -> erupts spinning both greatswords OUTWARD!
         pose.foot_lunge = True
         step_d = heval(u, [(0.00, 0.0, 0.0), (0.22, 0.25, 0.0), (0.54, 2.65, 6.5), (0.74, 2.85, 0.0), (1.00, 2.65, 0.0)])
-        # Sinks completely underground (py_off = -1.65) during 0.22->0.54, then rockets sky-high (+1.65)!
         py_off = heval(u, [
             (0.00, 0.56, 0.0), (0.14, 0.85, 0.0), (0.24, -1.65, -14.0),
             (0.52, -1.65, 0.0), (0.64, 1.62, 16.0), (0.78, 0.46, 0.0), (1.00, 0.56, 0.0),
         ])
         pose.pelvis_pitch = heval(u, [(0.00, 0.0, 0.0), (0.16, 1.35, 0.0), (0.26, 0.0, 0.0), (1.00, 0.0, 0.0)])
         pose.spin_yaw = heval(u, [(0.00, 0.0, 0.0), (0.52, 0.0, 0.0), (0.76, 12.56, 0.0), (1.00, 12.56, 0.0)])
-        sw = heval(u, [(0.00, 0.45, 0.0), (0.54, -1.95, 0.0), (0.76, -1.75, 0.0), (1.00, 0.45, 0.0)])
-        pose.arm_r = ArmPose(mode="fk", swing=sw, yaw=-0.65, roll=0.35, elbow=0.10)
-        pose.arm_l = ArmPose(mode="fk", swing=sw, yaw=0.65, roll=-0.35, elbow=0.10)
+        sw = heval(u, [(0.00, 0.26, 0.0), (0.54, -1.75, 0.0), (0.76, -1.55, 0.0), (1.00, 0.26, 0.0)])
+        # Outward (+0.65 / -0.65) so swords flare wide like helicopter blades, never crossing!
+        pose.arm_r = ArmPose(mode="fk", swing=sw, yaw=0.65, roll=0.38, elbow=0.14)
+        pose.arm_l = ArmPose(mode="fk", swing=sw, yaw=-0.65, roll=-0.38, elbow=0.14)
         if 0.56 <= u <= 0.80:
             hit_bone = "dual_swords"
         return pose, py_off, step_d, hit_bone
 
     if state == "FLEX_SHOCKWAVE":
-        # Smug Double-Bicep Bodybuilder Flex (^ ^) -> blinding pastel-pink sparkle shockwave!
+        # Smug Double-Bicep Bodybuilder Flex (^ ^) + sassy "Hmph!" -> blinding pastel-pink sparkle shockwave!
         pose.foot_lunge = True
         chg = float(np.sin(t * 78.0)) * (1.0 if 0.22 <= u <= 0.42 else 0.0)
         py_off = heval(u, [(0.00, 0.56, 0.0), (0.36, 0.46, 0.0), (0.46, 0.64, 0.0), (1.00, 0.56, 0.0)])
-        pose.torso_lean = heval(u, [(0.00, 0.04, 0.0), (0.36, 0.22, 0.0), (0.46, -0.26, 0.0), (0.72, -0.22, 0.0), (1.00, 0.04, 0.0)]) + 0.03 * chg
+        pose.torso_lean = heval(u, [(0.00, 0.04, 0.0), (0.36, 0.20, 0.0), (0.46, -0.26, 0.0), (0.72, -0.22, 0.0), (1.00, 0.04, 0.0)]) + 0.03 * chg
         pose.leg_l_ang, pose.leg_r_ang = -0.24, 0.24
         pose.knee_l_ang, pose.knee_r_ang = 0.28, 0.28
-        # Classic double-bicep pose: arms raised wide out to sides, elbows bent sharply up!
-        sw = heval(u, [(0.00, 0.45, 0.0), (0.36, 0.15, 0.0), (0.46, -0.88, 0.0), (0.74, -0.85, 0.0), (1.00, 0.45, 0.0)])
-        yw = heval(u, [(0.00, -0.22, 0.0), (0.46, -1.25, 0.0), (0.74, -1.25, 0.0), (1.00, -0.22, 0.0)])
-        el = heval(u, [(0.00, 0.52, 0.0), (0.46, 1.85, 0.0), (0.74, 1.85, 0.0), (1.00, 0.52, 0.0)])
-        pose.arm_r = ArmPose(mode="fk", swing=sw, yaw=yw, roll=0.35, elbow=el)
-        pose.arm_l = ArmPose(mode="fk", swing=sw, yaw=-yw, roll=-0.35, elbow=el)
+        # Classic double-bicep pose with arms flared OUTWARD (+1.28 / -1.28) so swords point proudly outward!
+        sw = heval(u, [(0.00, 0.26, 0.0), (0.36, 0.05, 0.0), (0.46, -0.82, 0.0), (0.74, -0.78, 0.0), (1.00, 0.26, 0.0)])
+        yw = heval(u, [(0.00, 0.28, 0.0), (0.46, 1.28, 0.0), (0.74, 1.28, 0.0), (1.00, 0.28, 0.0)])
+        el = heval(u, [(0.00, 0.44, 0.0), (0.46, 1.72, 0.0), (0.74, 1.72, 0.0), (1.00, 0.44, 0.0)])
+        pose.arm_r = ArmPose(mode="fk", swing=sw, yaw=yw, roll=0.38, elbow=el)
+        pose.arm_l = ArmPose(mode="fk", swing=sw, yaw=-yw, roll=-0.38, elbow=el)
         if 0.42 <= u <= 0.68:
             hit_bone = "flex"
         return pose, py_off, step_d, hit_bone
 
     if state == "HAM_BITE_LASH":
-        # Phase 2: Mr. Mole hunches proudly while his shoulder Ham-Bear TOPS shoot forward on stretchy flesh tendrils to chomp!
+        # Phase 2: Mr. Mole hunches proudly with blades flared OUTWARD while shoulder Ham-Bear TOPS rocket forward to chomp!
         pose.foot_lunge = True
         step_d = heval(u, [(0.00, 0.0, 0.0), (0.30, -0.20, 0.0), (0.44, 0.55, 2.2), (1.00, 0.35, 0.0)])
-        pose.torso_lean = heval(u, [(0.00, 0.04, 0.0), (0.30, -0.18, 0.0), (0.44, 0.42, 0.0), (0.72, 0.36, 0.0), (1.00, 0.04, 0.0)])
-        pose.arm_r = ArmPose(mode="fk", swing=0.55, yaw=-0.65, roll=0.35, elbow=0.45)
-        pose.arm_l = ArmPose(mode="fk", swing=0.55, yaw=0.65, roll=-0.35, elbow=0.45)
+        pose.torso_lean = heval(u, [(0.00, 0.04, 0.0), (0.30, -0.18, 0.0), (0.44, 0.38, 0.0), (0.72, 0.32, 0.0), (1.00, 0.04, 0.0)])
+        pose.arm_r = ArmPose(mode="fk", swing=0.20, yaw=0.72, roll=0.45, elbow=0.42)
+        pose.arm_l = ArmPose(mode="fk", swing=0.20, yaw=-0.72, roll=-0.45, elbow=0.42)
         if 0.36 <= u <= 0.68:
             hit_bone = "ham_lash"
         return pose, py_off, step_d, hit_bone
 
     if state == "HAM_KICK_VOLLEY":
-        # Phase 2: Mr. Mole strikes a smug muscular flex while his hip Ham-Bear BOTTOMS rocket forward doing Mario 64 stretch kicks!
+        # Phase 2: Mr. Mole strikes a smug muscular flex (arms OUTWARD!) while hip Ham-Bear BOTTOMS rocket forward doing stretch kicks!
         pose.foot_lunge = True
         step_d = heval(u, [(0.00, 0.0, 0.0), (0.36, 0.25, 0.0), (0.72, 0.65, 0.0), (1.00, 0.45, 0.0)])
         pose.torso_lean = heval(u, [(0.00, 0.04, 0.0), (0.38, -0.24, 0.0), (0.72, -0.20, 0.0), (1.00, 0.04, 0.0)])
-        pose.arm_r = ArmPose(mode="fk", swing=-0.85, yaw=-1.18, roll=0.35, elbow=1.75)
-        pose.arm_l = ArmPose(mode="fk", swing=-0.85, yaw=1.18, roll=-0.35, elbow=1.75)
+        pose.arm_r = ArmPose(mode="fk", swing=-0.78, yaw=1.22, roll=0.38, elbow=1.68)
+        pose.arm_l = ArmPose(mode="fk", swing=-0.78, yaw=-1.22, roll=-0.38, elbow=1.68)
         if 0.38 <= u <= 0.72:
             hit_bone = "ham_lash"
         return pose, py_off, step_d, hit_bone
@@ -667,10 +688,11 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
         glint_env = float(np.sin(((u_st - 0.54) / 0.14) * np.pi))
 
     for hi_idx, h_mat in enumerate((hr, hl)):
-        # Natural forward-raked greatsword grip (rot_x(2.58) aligns +Y blade naturally out along forearm -Y!)
-        # On SCISSOR_CLAP, roll blades flat into the horizontal shear plane so they clap like giant scissors!
-        blade_roll = (float(np.pi * 0.5) * (1.0 if hi_idx == 0 else -1.0)) if st == "SCISSOR_CLAP" else 0.0
-        sm = h_mat @ mat4_translate(0.0, -0.06, 0.04) @ mat4_rot_x(2.58) @ mat4_rot_y(blade_roll) @ mat4_scale(sw_pop, sw_pop, sw_pop)
+        # Natural forward-raked greatsword grip (rot_x(2.15) keeps blades hovering cleanly above ground while walking & slamming!)
+        # Roll blades flat into horizontal cutting plane during SCISSOR_CLAP & horizontal PAIRED_FLURRY sweeps (hits 1 & 2) so edges slice instead of slap!
+        is_horiz_slash = (st == "SCISSOR_CLAP") or (st == "PAIRED_FLURRY" and u_st < 0.48)
+        blade_roll = (float(np.pi * 0.5) * (1.0 if hi_idx == 0 else -1.0)) if is_horiz_slash else 0.0
+        sm = h_mat @ mat4_translate(0.0, -0.06, 0.04) @ mat4_rot_x(2.15) @ mat4_rot_y(blade_roll) @ mat4_scale(sw_pop, sw_pop, sw_pop)
         draw_fn(meshes["gs_hilt"], sm, emissive=emissive + 0.10)
         draw_fn(meshes["gs_guard"], sm, emissive=emissive + 0.18)
         draw_fn(meshes["gs_blade"], sm, emissive=emissive + (0.34 if is_sw_active else 0.10))

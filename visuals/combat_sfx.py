@@ -116,6 +116,27 @@ def _synth_event(kind: str, rng: np.random.Generator, sr: int = SR) -> np.ndarra
         rattle = 0.20 * np.sin(2.0 * np.pi * 520.0 * t) * (np.sin(2.0 * np.pi * 18.0 * t) > 0).astype(np.float32) * np.sin(np.pi * t / dur)
         return (creak + rattle) * 0.68
 
+    if kind == "mole_hmph":
+        # Sassy smug muscular Monty Mole "Hmph!" nasal grunt + pastel-pink sparkle chime!
+        dur = 0.48
+        t = np.linspace(0.0, dur, int(sr * dur), endpoint=False, dtype=np.float32)
+        # 1. Breathy nasal "H-" onset puff
+        breath = rng.standard_normal(len(t)).astype(np.float32)
+        kb = np.ones(14, dtype=np.float32) / 14.0
+        breath = np.convolve(breath, kb, mode="same") * np.exp(-42.0 * t) * 0.42
+        # 2. Deep smug chesty vocal pitch-drop ("-mmph!") with nasal formant resonance
+        env_v = np.where((t >= 0.025) & (t <= 0.25), np.maximum(0.0, np.sin(np.pi * np.clip((t - 0.025) / 0.225, 0.0, 1.0))) ** 0.75, 0.0).astype(np.float32)
+        f0 = 152.0 - 46.0 * np.clip((t - 0.025) / 0.225, 0.0, 1.0)
+        ph = 2.0 * np.pi * np.cumsum(f0) / sr
+        glottal = np.tanh(2.4 * (0.65 * np.sin(ph) + 0.35 * np.sin(2.0 * ph) + 0.22 * np.sin(3.0 * ph)))
+        formant = 0.55 * np.sin(2.0 * np.pi * 340.0 * t) * (0.5 + 0.5 * glottal) + 0.30 * np.sin(2.0 * np.pi * 890.0 * t) * glottal
+        grunt = (0.58 * glottal + 0.42 * formant) * env_v
+        # 3. Sparkling pastel-pink chime right on the flex pop!
+        t_ch = np.maximum(0.0, t - 0.14)
+        env_ch = np.where(t >= 0.14, np.exp(-11.0 * t_ch), 0.0).astype(np.float32)
+        chime = (0.38 * np.sin(2.0 * np.pi * 1180.0 * t_ch) + 0.28 * np.sin(2.0 * np.pi * 1760.0 * t_ch) + 0.20 * np.sin(2.0 * np.pi * 2350.0 * t_ch)) * env_ch
+        return (breath + grunt * 0.92 + chime * 0.48) * 0.95
+
     if kind == "grab":
         # Gnarly wet snatch + low monstrous growl
         dur = 0.30
