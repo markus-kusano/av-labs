@@ -1594,6 +1594,7 @@ def main():
     candle_wraith_meshes = build_candle_wraith_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
     candle_demo_actor = {"state": "CREEP_WALK", "u": 0.0, "hit_bone": None, "combat_time": 0.0, "frenzied": False}
     mr_mole_meshes = build_mr_mole_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
+    mr_mole_meshes["hb_real"] = ham_bear_meshes
     mole_demo_actor = {"state": "STRUT_WALK", "u": 0.0, "hit_bone": None, "hp": 360, "max_hp": 360, "phase2": False}
     if MOVESET_DEMO:
         hud_quad = upload_mesh(np.array([
@@ -5101,8 +5102,9 @@ def main():
             px, py, pz = ml_x, ml_y, ml_z
             navi_pos = (ml_x, ml_y - 50.0, ml_z)
             ml_dist = 7.4
-            des_eye = np.array([ml_x + np.sin(ml_ang) * ml_dist, ml_y + 2.15, ml_z - np.cos(ml_ang) * ml_dist], dtype=np.float32)
-            des_tgt = np.array([ml_x, ml_y + 1.05, ml_z], dtype=np.float32)
+            _ml_cam_y = max(ml_y, terrain_h(ml_x, ml_z) + 0.85)
+            des_eye = np.array([ml_x + np.sin(ml_ang) * ml_dist, _ml_cam_y + 2.15, ml_z - np.cos(ml_ang) * ml_dist], dtype=np.float32)
+            des_tgt = np.array([ml_x, _ml_cam_y + 1.05, ml_z], dtype=np.float32)
 
         if DEMO_WHIP or DEMO_SACK:
             ct_d = i / FPS

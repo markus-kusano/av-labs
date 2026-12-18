@@ -177,33 +177,27 @@ def build_mr_mole_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> d
     hb_blood    = (0.68, 0.06, 0.14)
     hb_flesh    = (0.58, 0.14, 0.22)
 
-    # 1. Huge Heroic V-Taper Muscular Monty Mole Body!
+    # 1. Smooth Muscular Golden Monty Mole Body (no armor/fishnet/chest plates!) + Pastel-Pink & Red Pustules!
     pelvis = upload_mesh(make_lathe([
         (0.18, -0.06), (0.24, 0.04), (0.25, 0.20), (0.21, 0.40), (0.19, 0.48),
     ], segs=12, color=mole_gold, rx_scale=1.18, rz_scale=0.92))
     torso_upper = upload_mesh(make_lathe([
         (0.19, 0.46), (0.27, 0.64), (0.36, 0.84), (0.37, 0.96), (0.26, 1.06), (0.18, 1.12),
     ], segs=12, color=mole_hi, rx_scale=1.22, rz_scale=0.88))
-    # Sculpted cream muscular belly & pecs patch!
-    cream_belly = upload_mesh(make_lathe([
-        (0.13, 0.32), (0.21, 0.50), (0.25, 0.74), (0.22, 0.92), (0.10, 1.00),
-    ], segs=10, color=mole_cream, rx_scale=1.16, rz_scale=0.45))
-    pec_mound = upload_mesh(make_lathe([
-        (0.04, -0.07), (0.125, -0.02), (0.135, 0.04), (0.095, 0.09), (0.02, 0.11),
-    ], segs=8, color=mole_cream, rx_scale=1.15, rz_scale=0.68))
 
-    # Dark Souls Pastel-Pink "Fishnet" Chainmail Lattice straps (criss-cross diamond mesh!)
-    fishnet_strap = upload_mesh(make_box(0.022, 0.66, 0.024, fishnet_c))
-    belt = upload_mesh(make_lathe([
-        (0.24, 0.40), (0.25, 0.46), (0.24, 0.50),
-    ], segs=12, color=pink_deep, rx_scale=1.18, rz_scale=0.94))
-    buckle = upload_mesh(make_box(0.13, 0.09, 0.055, pink_bright))
-    pauldron = upload_mesh(make_lathe([
-        (0.15, -0.08), (0.19, 0.00), (0.16, 0.09), (0.06, 0.14),
-    ], segs=8, color=pink_steel, rx_scale=1.15, rz_scale=1.05))
-    sash_seg = upload_mesh(make_lathe([
-        (0.065, 0.0), (0.055, -0.5), (0.042, -1.0),
-    ], segs=6, color=pink_steel, rx_scale=1.45, rz_scale=0.35))
+    # Glossy pulsing pastel-pink & crimson-red pustules covering his smooth muscular body!
+    pustule_pink = upload_mesh(make_lathe([
+        (0.015, -0.035), (0.055, -0.010), (0.062, 0.018), (0.044, 0.048), (0.012, 0.060),
+    ], segs=8, color=(0.98, 0.62, 0.80)))
+    pustule_red = upload_mesh(make_lathe([
+        (0.015, -0.035), (0.052, -0.010), (0.058, 0.018), (0.040, 0.046), (0.012, 0.056),
+    ], segs=8, color=(0.86, 0.16, 0.28)))
+    pustule_tip = upload_mesh(make_octa_puff(0.022, (1.00, 0.94, 0.72)))
+
+    # Pustule-burst puffs: crimson blood + pastel sickly-mint green + pastel butter-yellow!
+    puff_blood  = upload_mesh(make_octa_puff(0.16, (0.72, 0.06, 0.14)))
+    puff_green  = upload_mesh(make_octa_puff(0.17, (0.66, 0.96, 0.68)))
+    puff_yellow = upload_mesh(make_octa_puff(0.16, (0.98, 0.94, 0.56)))
 
     # 2. Iconic Monty Mole Head: Dome + Huge Puffy White Cheeks + Glossy Black Nose + Buck Teeth + Smug ^ ^ Eyes!
     head = upload_mesh(make_lathe([
@@ -219,7 +213,7 @@ def build_mr_mole_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> d
     squint_eye = upload_mesh(make_box(0.072, 0.016, 0.018, nose_black))
     whisker = upload_mesh(make_box(0.18, 0.008, 0.008, nose_black))
 
-    # 3. Massive Muscular Arms, Rose-Steel Gauntlets, Digging Claws, & Thick Legs!
+    # 3. Smooth Muscular Arms & Legs (warm golden Monty Mole fur, no armor!) + Digging Claws!
     upper_arm = upload_mesh(make_lathe([
         (0.115, 0.0), (0.135, -0.14), (0.125, -0.28), (0.098, -0.40),
     ], segs=10, color=mole_hi))
@@ -228,7 +222,7 @@ def build_mr_mole_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> d
     ], segs=8, color=mole_shade))
     forearm = upload_mesh(make_lathe([
         (0.100, 0.0), (0.118, -0.14), (0.108, -0.28), (0.092, -0.38),
-    ], segs=10, color=pink_steel))  # Rose-steel vambrace gauntlet!
+    ], segs=10, color=mole_hi))
     hand = upload_mesh(make_lathe([
         (0.075, 0.02), (0.105, -0.04), (0.098, -0.11), (0.052, -0.15),
     ], segs=8, color=mole_gold, rx_scale=1.18, rz_scale=0.88))
@@ -236,10 +230,10 @@ def build_mr_mole_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> d
     thigh = upload_mesh(make_lathe([
         (0.135, 0.0), (0.145, -0.16), (0.125, -0.34), (0.105, -0.44),
     ], segs=10, color=mole_gold))
-    knee = upload_mesh(make_octa_puff(0.102, pink_deep))
+    knee = upload_mesh(make_octa_puff(0.098, mole_shade))
     shin = upload_mesh(make_lathe([
         (0.108, 0.0), (0.115, -0.18), (0.102, -0.34), (0.095, -0.42),
-    ], segs=10, color=pink_steel))  # Rose-steel shin greaves!
+    ], segs=10, color=mole_gold))
     foot = upload_mesh(make_lathe([
         (0.06, -0.04), (0.135, 0.00), (0.145, 0.06), (0.09, 0.11),
     ], segs=8, color=mole_gold, rx_scale=1.12, rz_scale=1.65))
@@ -255,10 +249,13 @@ def build_mr_mole_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> d
     ], segs=6, color=pink_steel, rx_scale=1.18, rz_scale=0.22))
     gs_fuller = upload_mesh(make_box(0.044, 1.52, 0.036, pink_bright))
 
-    # 5. Sakurai Cloud Bursts + Sparkling Pastel-Pink Starlight VFX!
+    # 5. Sakurai Cloud Bursts + Captain-Falcon F-Smash 4-Point Cross Glint Shimmer!
     cloud_puff = upload_mesh(make_octa_puff(0.28, cloud_pink))
+    glint_ray = upload_mesh(make_lathe([
+        (0.003, -0.36), (0.024, 0.0), (0.003, 0.36),
+    ], segs=4, color=(1.00, 0.94, 1.00)))
     sparkle_star = upload_mesh(make_lathe([
-        (0.005, -0.16), (0.058, -0.03), (0.058, 0.03), (0.005, 0.16),
+        (0.004, -0.10), (0.034, -0.02), (0.034, 0.02), (0.004, 0.10),
     ], segs=4, color=sparkle_c))
     pink_ring_seg = upload_mesh(make_lathe([
         (0.034, 0.0), (0.040, -0.5), (0.034, -1.0),
@@ -266,40 +263,20 @@ def build_mr_mole_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> d
     burrow_mound = upload_mesh(make_lathe([
         (0.68, 0.00), (0.56, 0.16), (0.34, 0.34), (0.08, 0.44),
     ], segs=9, color=mole_shade))
-
-    # 6. Phase 2 Surreal Ham-Bear Tops & Bottoms Armor Meshes!
-    hb_top_body = upload_mesh(make_lathe([
-        (0.16, -0.22), (0.20, -0.08), (0.21, 0.08), (0.15, 0.22), (0.07, 0.28),
-    ], segs=8, color=hb_fur, rx_scale=1.08, rz_scale=0.92))
-    hb_gore_cap = upload_mesh(make_lathe([
-        (0.17, -0.24), (0.15, -0.19), (0.05, -0.17),
-    ], segs=8, color=hb_blood))
-    hb_head = upload_mesh(make_lathe([
-        (0.08, -0.06), (0.155, 0.02), (0.160, 0.12), (0.125, 0.22), (0.04, 0.26),
-    ], segs=9, color=hb_fur))
-    hb_ear = upload_mesh(make_octa_puff(0.052, hb_dark))
-    hb_snout_m = upload_mesh(make_octa_puff(0.078, hb_snout))
-    hb_eye = upload_mesh(make_octa_puff(0.032, hb_iris))
-    hb_arm_m = upload_mesh(make_lathe([(0.052, 0.0), (0.044, -0.28)], segs=6, color=hb_fur))
-    hb_bot_pelvis = upload_mesh(make_lathe([
-        (0.16, 0.08), (0.20, -0.04), (0.19, -0.16), (0.12, -0.24),
-    ], segs=8, color=hb_fur, rx_scale=1.10, rz_scale=0.92))
-    hb_leg_m = upload_mesh(make_lathe([(0.058, 0.0), (0.050, -0.34)], segs=6, color=hb_dark))
     hb_tendril = upload_mesh(make_lathe([
         (0.048, 0.0), (0.032, -0.25), (0.050, -0.50), (0.032, -0.75), (0.048, -1.0),
     ], segs=6, color=hb_flesh))
 
     return {
-        "pelvis": pelvis, "torso_upper": torso_upper, "cream_belly": cream_belly, "pec_mound": pec_mound,
-        "fishnet_strap": fishnet_strap, "belt": belt, "buckle": buckle, "pauldron": pauldron, "sash_seg": sash_seg,
+        "pelvis": pelvis, "torso_upper": torso_upper,
+        "pustule_pink": pustule_pink, "pustule_red": pustule_red, "pustule_tip": pustule_tip,
+        "puff_blood": puff_blood, "puff_green": puff_green, "puff_yellow": puff_yellow,
         "head": head, "cheek": cheek, "nose": nose, "tooth": tooth, "squint_eye": squint_eye, "whisker": whisker,
         "upper_arm": upper_arm, "elbow": elbow, "forearm": forearm, "hand": hand, "claw": claw,
         "thigh": thigh, "knee": knee, "shin": shin, "foot": foot, "foot_pad": foot_pad,
         "gs_hilt": gs_hilt, "gs_guard": gs_guard, "gs_blade": gs_blade, "gs_fuller": gs_fuller,
-        "cloud_puff": cloud_puff, "sparkle_star": sparkle_star, "pink_ring_seg": pink_ring_seg, "burrow_mound": burrow_mound,
-        "hb_top_body": hb_top_body, "hb_gore_cap": hb_gore_cap, "hb_head": hb_head,
-        "hb_ear": hb_ear, "hb_snout": hb_snout_m, "hb_eye": hb_eye, "hb_arm": hb_arm_m,
-        "hb_bot_pelvis": hb_bot_pelvis, "hb_leg": hb_leg_m, "hb_tendril": hb_tendril,
+        "cloud_puff": cloud_puff, "glint_ray": glint_ray, "sparkle_star": sparkle_star,
+        "pink_ring_seg": pink_ring_seg, "burrow_mound": burrow_mound, "hb_tendril": hb_tendril,
     }
 
 
@@ -349,27 +326,80 @@ def _draw_cloud_burst(draw_fn, meshes: dict, center: np.ndarray, prog: float, co
         draw_fn(meshes["sparkle_star"], mat4_translate(float(sp[0]), max(0.18, float(sp[1])), float(sp[2])) @ mat4_rot_y(t * 16.0 + ci), emissive=1.65, alpha=min(0.95, alpha + 0.15))
 
 
+def _draw_falcon_glint(draw_fn, meshes: dict, pos: np.ndarray, scale: float, t: float, alpha: float = 0.95) -> None:
+    """Crisp Captain-Falcon Forward-Smash 4-point cross-star anticipation glint!"""
+    if scale <= 0.05 or alpha <= 0.02:
+        return
+    gm = mat4_translate(float(pos[0]), max(0.14, float(pos[1])), float(pos[2])) @ mat4_rot_y(t * 2.5) @ mat4_scale(scale, scale, scale)
+    draw_fn(meshes["glint_ray"], gm, emissive=1.85, alpha=alpha)
+    draw_fn(meshes["glint_ray"], gm @ mat4_rot_z(float(np.pi * 0.5)), emissive=1.85, alpha=alpha)
+    draw_fn(meshes["glint_ray"], gm @ mat4_rot_x(float(np.pi * 0.5)), emissive=1.75, alpha=alpha * 0.85)
+
+
+def _draw_pustule_burst(draw_fn, meshes: dict, center: np.ndarray, prog: float, t: float) -> None:
+    """Erupting puffs of crimson blood, pastel green, and pastel yellow bursting out of Mr. Mole's pustules!"""
+    if prog <= 0.0 or prog >= 1.0:
+        return
+    ease = 1.0 - (1.0 - prog) ** 2.2
+    alpha = max(0.0, (1.0 - prog) ** 1.1 * 0.90)
+    puff_keys = ("puff_blood", "puff_green", "puff_yellow")
+    for pi in range(9):
+        ang = (pi / 9.0) * 2.0 * np.pi + 0.25 * pi
+        r = 0.14 + ease * (0.85 + 0.45 * (pi % 3))
+        dy = (0.35 - 0.55 * prog) * (0.4 + 0.3 * (pi % 2)) + 0.22 * float(np.sin(pi * 1.7))
+        pp = np.array([
+            float(center[0]) + float(np.cos(ang)) * r,
+            max(0.12, float(center[1]) + dy),
+            float(center[2]) + float(np.sin(ang)) * r,
+        ], dtype=np.float32)
+        sc = (0.65 + ease * 0.95) * (1.0 - prog * 0.30)
+        draw_fn(meshes[puff_keys[pi % 3]], mat4_translate(float(pp[0]), float(pp[1]), float(pp[2])) @ mat4_rot_y(t * 6.0 + pi) @ mat4_scale(sc, sc, sc), emissive=0.55, alpha=alpha)
+
+
 def _draw_ham_bear_top(draw_fn, meshes: dict, mat: np.ndarray, emissive: float, t: float, chomp: float = 0.0) -> None:
-    """Draws a severed Ham-Bear upper torso + roaring head/arms trophy."""
-    draw_fn(meshes["hb_top_body"], mat, emissive=emissive)
-    draw_fn(meshes["hb_gore_cap"], mat, emissive=emissive + 0.15)
-    hm = mat @ mat4_translate(0.0, 0.26, 0.02) @ mat4_rot_x(0.12 + chomp * 0.25)
-    draw_fn(meshes["hb_head"], hm, emissive=emissive)
-    draw_fn(meshes["hb_snout"], hm @ mat4_translate(0.0, 0.06, 0.14), emissive=emissive + 0.06)
+    """Draws the REAL Ham-Bear upper torso + roaring severed head & arms from ham_bear_meshes!"""
+    hb = meshes.get("hb_real")
+    if hb is None:
+        return
+    # Shift down so torso_upper (y=0.62..0.96) is centered cleanly at the attachment origin!
+    tm = mat @ mat4_scale(0.85, 0.85, 0.85) @ mat4_translate(0.0, -0.78, 0.0)
+    draw_fn(hb["torso_upper"], tm, emissive=emissive)
+    draw_fn(hb["chest_gore_rim"], tm, emissive=emissive + 0.18)
+    draw_fn(hb["rib_back"], tm, emissive=emissive + 0.08)
+    hm = tm @ mat4_translate(0.0, 0.96, 0.02) @ mat4_rot_x(0.10 + chomp * 0.26)
+    draw_fn(hb["head_cranium"], hm, emissive=emissive)
+    draw_fn(hb["snout_hole_void"], hm @ mat4_translate(0.0, 0.08, 0.14), emissive=emissive)
+    draw_fn(hb["snout_gore_rim"], hm @ mat4_translate(0.0, 0.08, 0.14), emissive=emissive + 0.18)
     for sx in (-1.0, 1.0):
-        draw_fn(meshes["hb_ear"], hm @ mat4_translate(sx * 0.12, 0.22, 0.0), emissive=emissive)
-        draw_fn(meshes["hb_eye"], hm @ mat4_translate(sx * 0.062, 0.13, 0.135), emissive=emissive + 0.95)
+        draw_fn(hb["ear_outer"], hm @ mat4_translate(sx * 0.14, 0.24, -0.02), emissive=emissive)
+        draw_fn(hb["ear_inner"], hm @ mat4_translate(sx * 0.14, 0.24, 0.01), emissive=emissive + 0.08)
+        draw_fn(hb["eye_white"], hm @ mat4_translate(sx * 0.072, 0.16, 0.145), emissive=emissive + 0.25)
+        draw_fn(hb["eye_ring"], hm @ mat4_translate(sx * 0.072, 0.16, 0.168), emissive=emissive + 0.95)
+        draw_fn(hb["eye_dot"], hm @ mat4_translate(sx * 0.072, 0.16, 0.182), emissive=emissive)
         arm_sw = -0.35 + float(np.sin(t * 14.0 + sx)) * 0.35 - chomp * 0.85
-        draw_fn(meshes["hb_arm"], mat @ mat4_translate(sx * 0.19, 0.14, 0.04) @ mat4_rot_x(arm_sw) @ mat4_rot_z(-sx * 0.35), emissive=emissive)
+        am = tm @ mat4_translate(sx * 0.24, 0.86, 0.02) @ mat4_rot_x(arm_sw) @ mat4_rot_z(-sx * 0.38)
+        draw_fn(hb["upper_arm"], am, emissive=emissive)
+        fm = am @ mat4_translate(0.0, -0.34, 0.0) @ mat4_rot_x(-0.45 - chomp * 0.45)
+        draw_fn(hb["forearm"], fm, emissive=emissive)
+        draw_fn(hb["hand"], fm @ mat4_translate(0.0, -0.32, 0.0), emissive=emissive)
 
 
 def _draw_ham_bear_bottom(draw_fn, meshes: dict, mat: np.ndarray, emissive: float, t: float, kick: float = 0.0) -> None:
-    """Draws a severed Ham-Bear pelvis + furiously kicking bear legs trophy."""
-    draw_fn(meshes["hb_bot_pelvis"], mat, emissive=emissive)
-    draw_fn(meshes["hb_gore_cap"], mat @ mat4_translate(0.0, 0.30, 0.0), emissive=emissive + 0.15)
+    """Draws the REAL Ham-Bear severed pelvis + furiously kicking bear legs & paws from ham_bear_meshes!"""
+    hb = meshes.get("hb_real")
+    if hb is None:
+        return
+    bm = mat @ mat4_scale(0.85, 0.85, 0.85) @ mat4_translate(0.0, -0.14, 0.0)
+    draw_fn(hb["torso_lower"], bm, emissive=emissive)
+    draw_fn(hb["pelvis_gore_rim"], bm, emissive=emissive + 0.18)
+    draw_fn(hb["tail_puff"], bm @ mat4_translate(0.0, 0.06, -0.19), emissive=emissive)
     for sx, ph in ((-1.0, 0.0), (1.0, 3.14)):
         k_ang = float(np.sin(t * (22.0 if kick > 0.1 else 9.0) + ph)) * (0.65 if kick > 0.1 else 0.30) - kick * 1.15
-        draw_fn(meshes["hb_leg"], mat @ mat4_translate(sx * 0.095, -0.16, 0.02) @ mat4_rot_x(k_ang), emissive=emissive)
+        lm = bm @ mat4_translate(sx * 0.12, 0.02, 0.02) @ mat4_rot_x(k_ang)
+        draw_fn(hb["thigh"], lm, emissive=emissive)
+        sm = lm @ mat4_translate(0.0, -0.36, 0.0) @ mat4_rot_x(0.25 if kick > 0.1 else 0.45)
+        draw_fn(hb["shin"], sm, emissive=emissive)
+        draw_fn(hb["foot_paw"], sm @ mat4_translate(0.0, -0.36, 0.04), emissive=emissive)
 
 
 # ---------------------------------------------------------------------------
@@ -384,19 +414,22 @@ def eval_mr_mole_pose(state: str, u: float, wph: float, t: float) -> tuple:
     hit_bone = None
 
     if state == "STRUT_WALK":
-        # Sexy muscular Falcon/Ganondorf swagger walk — colossal greatswords casually resting over his broad shoulders!
-        s = float(np.sin(wph * 0.85))
-        py_off = 0.55 + abs(s) * 0.032
+        # Loose, bouncy, heavy-shouldered Donkey Kong (Melee) bobbing walk!
+        # Arms swing wide & loose OUT at his sides so the colossal swords bob effortlessly like weightless toys!
+        s = float(np.sin(wph * 0.92))
+        b = abs(float(np.sin(wph * 0.92)))
+        py_off = 0.50 + b * 0.085
         pose.foot_lunge = True
-        pose.torso_lean = 0.04 + s * 0.03
-        pose.torso_twist = s * 0.14
-        pose.rag_roll = s * 0.07
-        pose.head_yaw = -pose.torso_twist * 0.65
-        pose.head_pitch = -0.05
-        pose.leg_l_ang, pose.leg_r_ang = -s * 0.34, s * 0.34
-        pose.knee_l_ang, pose.knee_r_ang = max(0.12, -s * 0.42), max(0.12, s * 0.42)
-        pose.arm_r = ArmPose(mode="fk", swing=0.58 + s * 0.10, yaw=-0.42, roll=0.35, elbow=0.42, wrist_pitch=-0.20)
-        pose.arm_l = ArmPose(mode="fk", swing=0.58 - s * 0.10, yaw=0.42, roll=-0.35, elbow=0.42, wrist_pitch=-0.20)
+        pose.torso_lean = 0.16 + b * 0.06
+        pose.torso_twist = s * 0.20
+        pose.rag_roll = s * 0.12
+        pose.head_yaw = -pose.torso_twist * 0.55
+        pose.head_pitch = -0.10
+        pose.leg_l_ang, pose.leg_r_ang = -s * 0.38, s * 0.38
+        pose.knee_l_ang, pose.knee_r_ang = 0.24 + max(0.0, -s * 0.38), 0.24 + max(0.0, s * 0.38)
+        # Wide, loose outward arms (never criss-crossing in front of his chest!)
+        pose.arm_r = ArmPose(mode="fk", swing=0.78 + s * 0.32, yaw=0.28, roll=0.52, elbow=0.18, wrist_pitch=0.10 + s * 0.14)
+        pose.arm_l = ArmPose(mode="fk", swing=0.78 - s * 0.32, yaw=-0.28, roll=-0.52, elbow=0.18, wrist_pitch=0.10 - s * 0.14)
         return pose, py_off, step_d, hit_bone
 
     if state == "SCISSOR_CLAP":
@@ -570,22 +603,28 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
             bp = gnd_ctr + np.array([float(np.cos(ba)) * 0.65, 0.22 + 0.20 * abs(float(np.sin(t * 22.0 + bi))), float(np.sin(ba)) * 0.65], dtype=np.float32)
             draw_fn(meshes["sparkle_star"], mat4_translate(float(bp[0]), float(bp[1]), float(bp[2])) @ mat4_rot_y(t * 18.0), emissive=1.55, alpha=0.88)
 
-    # 1. Muscular Monty Mole Torso + Sculpted Cream Pecs/Abs + Dark Souls Pastel-Pink "Fishnet" Lattice!
+    # 1. Smooth Muscular Monty Mole Body Covered in Pulsing Pastel-Pink & Crimson-Red Pustules!
     draw_fn(meshes["pelvis"], p_root, emissive=emissive)
     draw_fn(meshes["torso_upper"], u_torso, emissive=emissive)
-    draw_fn(meshes["cream_belly"], u_torso @ mat4_translate(0.0, 0.0, 0.18), emissive=emissive + 0.04)
-    for sx in (-0.135, 0.135):
-        draw_fn(meshes["pec_mound"], u_torso @ mat4_translate(sx, 0.84, 0.24), emissive=emissive + 0.06)
 
-    # Open-weave criss-cross Dark Souls pastel-pink chainmail "fishnet" straps across his chest!
-    for fz_off in (0.285, -0.235):
-        for fx_off in (-0.16, -0.055, 0.055, 0.16):
-            for ang_f in (0.58, -0.58):
-                draw_fn(meshes["fishnet_strap"], u_torso @ mat4_translate(fx_off, 0.72, fz_off) @ mat4_rot_z(ang_f), emissive=emissive + 0.14)
-    draw_fn(meshes["belt"], p_root, emissive=emissive + 0.10)
-    draw_fn(meshes["buckle"], p_root @ mat4_translate(0.0, 0.45, 0.24), emissive=emissive + 0.22)
-    # Asymmetrical ornate rose-steel pauldron on left shoulder!
-    draw_fn(meshes["pauldron"], u_torso @ mat4_translate(-0.36, 0.98, 0.0) @ mat4_rot_z(0.28), emissive=emissive + 0.16)
+    # Organic cluster of pulsing pastel-pink & red pustules across chest, shoulders, back, and hips!
+    _pustule_spots = (
+        (u_torso, (0.22, 0.90, 0.20), 1.15, 0), (u_torso, (-0.24, 0.88, 0.18), 1.25, 1),
+        (u_torso, (0.04, 0.82, 0.27), 0.95, 1), (u_torso, (-0.12, 0.70, 0.25), 1.10, 0),
+        (u_torso, (0.16, 0.66, 0.24), 0.90, 1), (u_torso, (0.34, 0.94, 0.04), 1.30, 0),
+        (u_torso, (-0.34, 0.94, 0.02), 1.28, 1), (u_torso, (0.18, 0.88, -0.22), 1.15, 0),
+        (u_torso, (-0.16, 0.80, -0.23), 1.20, 1), (u_torso, (0.02, 0.68, -0.22), 1.00, 0),
+        (p_root,  (0.24, 0.34, 0.16), 1.15, 1), (p_root,  (-0.24, 0.32, 0.14), 1.10, 0),
+        (p_root,  (0.25, 0.36, -0.15), 1.22, 0), (p_root,  (-0.25, 0.36, -0.15), 1.25, 1),
+    )
+    for pi, (j_m, (px_p, py_p, pz_p), p_sc, p_kind) in enumerate(_pustule_spots):
+        throb = p_sc * (1.0 + 0.14 * float(np.sin(t * 7.5 + pi * 1.3)))
+        # Orient pustule slightly outward from the torso center
+        out_ang_y = float(np.arctan2(px_p, pz_p))
+        pm = j_m @ mat4_translate(px_p, py_p, pz_p) @ mat4_rot_y(out_ang_y) @ mat4_rot_x(1.35) @ mat4_scale(throb, throb, throb)
+        draw_fn(meshes["pustule_pink" if p_kind == 0 else "pustule_red"], pm, emissive=emissive + 0.18)
+        if pi % 3 == 0:
+            draw_fn(meshes["pustule_tip"], pm @ mat4_translate(0.0, 0.052, 0.0), emissive=emissive + 0.45)
 
     # Limbs + digging claws + thick mole feet
     draw_limbs(draw_fn, joints, meshes, emissive=emissive)
@@ -602,36 +641,44 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
     for sx in (-1.0, 1.0):
         draw_fn(meshes["cheek"], h_root @ mat4_translate(sx * 0.115, 0.12, 0.195), emissive=emissive + 0.05)
         draw_fn(meshes["tooth"], h_root @ mat4_translate(sx * 0.026, 0.035, 0.225), emissive=emissive + 0.10)
-        # Smug closed ^ ^ Monty Mole squint eyes!
         draw_fn(meshes["squint_eye"], h_root @ mat4_translate(sx * 0.085, 0.265, 0.215) @ mat4_rot_z(sx * 0.34), emissive=emissive)
-        # 2 crisp black whiskers per cheek
         for wy, wa in ((0.145, 0.14), (0.105, -0.10)):
             draw_fn(meshes["whisker"], h_root @ mat4_translate(sx * 0.22, wy, 0.17) @ mat4_rot_z(sx * wa), emissive=emissive)
 
-    # 3. Fluttering SpringChain Pastel-Pink Waist Sash!
     springs = _ensure_mole_springs(actor, p_root, u_torso)
-    if "sash" in springs:
-        sash_root = (p_root @ np.array([0.0, 0.42, -0.24, 1.0], dtype=np.float32))[:3]
-        s_pts = springs["sash"].step(sash_root, dt=1.0 / 30.0, wind_vec=-fwd_w * 2.2)
-        for si in range(len(s_pts) - 1):
-            draw_fn(meshes["sash_seg"], make_limb_mat(s_pts[si], s_pts[si + 1], 1.0), emissive=emissive + 0.16)
 
-    # 4. DUAL COLOSSAL ROSE-STEEL GREATSWORDS (swung like lightweight weapons w/ sparkling pink aura!)
+    # 4. DUAL COLOSSAL ROSE-STEEL GREATSWORDS + Captain Falcon F-Smash Anticipation Glint Shimmer!
     is_sw_active = st in ("SCISSOR_CLAP", "PAIRED_FLURRY", "SPARKLE_DRAG", "BURROW_UPPERCUT")
-    sw_pop = 1.18 if is_sw_active else 1.0
-    for h_mat in (hr, hl):
-        # Grip sword cleanly extending forward from each hand (+Y blade)
+    sw_pop = 1.16 if is_sw_active else 1.0
+    # Brief crisp Captain-Falcon-style anticipation glint right before impact!
+    glint_env = 0.0
+    if st == "SCISSOR_CLAP" and 0.24 <= u_st <= 0.42:
+        glint_env = float(np.sin(((u_st - 0.24) / 0.18) * np.pi))
+    elif st == "PAIRED_FLURRY" and ((0.14 <= u_st <= 0.26) or (0.58 <= u_st <= 0.72)):
+        gu = (u_st - 0.14) / 0.12 if u_st < 0.30 else (u_st - 0.58) / 0.14
+        glint_env = float(np.sin(max(0.0, min(1.0, gu)) * np.pi))
+    elif st == "SPARKLE_DRAG" and 0.46 <= u_st <= 0.62:
+        glint_env = float(np.sin(((u_st - 0.46) / 0.16) * np.pi))
+    elif st == "BURROW_UPPERCUT" and 0.54 <= u_st <= 0.68:
+        glint_env = float(np.sin(((u_st - 0.54) / 0.14) * np.pi))
+
+    for hi_idx, h_mat in enumerate((hr, hl)):
         sm = h_mat @ mat4_translate(0.0, -0.06, 0.06) @ mat4_rot_x(1.48) @ mat4_scale(sw_pop, sw_pop, sw_pop)
         draw_fn(meshes["gs_hilt"], sm, emissive=emissive + 0.10)
         draw_fn(meshes["gs_guard"], sm, emissive=emissive + 0.18)
-        draw_fn(meshes["gs_blade"], sm, emissive=emissive + (0.38 if is_sw_active else 0.12))
-        draw_fn(meshes["gs_fuller"], sm @ mat4_translate(0.0, 0.84, 0.0), emissive=emissive + (1.35 if is_sw_active else 0.55))
-        # Sparkling Melee-Peach starlight motes trailing off both colossal blades during attacks!
-        if is_sw_active:
-            for ki in range(3):
-                tip_p = (sm @ np.array([0.0, 0.65 + ki * 0.52, 0.0, 1.0], dtype=np.float32))[:3]
-                sp_p = tip_p + right_w * (float(np.sin(t * 28.0 + ki * 2.1)) * 0.24) + up_w * (float(np.cos(t * 24.0 + ki * 1.7)) * 0.24)
-                draw_fn(meshes["sparkle_star"], mat4_translate(float(sp_p[0]), max(0.14, float(sp_p[1])), float(sp_p[2])) @ mat4_rot_y(t * 18.0 + ki), emissive=1.65, alpha=0.88)
+        draw_fn(meshes["gs_blade"], sm, emissive=emissive + (0.34 if is_sw_active else 0.10))
+        draw_fn(meshes["gs_fuller"], sm @ mat4_translate(0.0, 0.84, 0.0), emissive=emissive + (1.25 if glint_env > 0.1 else (0.75 if is_sw_active else 0.42)))
+        # Crisp Captain Falcon anticipation glint right near the blade tip!
+        if glint_env > 0.08:
+            g_pos = (sm @ np.array([0.0, 1.55, 0.0, 1.0], dtype=np.float32))[:3]
+            _draw_falcon_glint(draw_fn, meshes, g_pos, 1.25 * glint_env, t, alpha=0.95 * glint_env)
+        # Occasional tiny fleeting shimmer along the blade (no rotating orbs!)
+        sh_wave = float(np.sin(t * 9.0 + hi_idx * 2.7))
+        if sh_wave > 0.86:
+            sh_env = (sh_wave - 0.86) / 0.14
+            sh_y = 0.55 + ((int(t * 3.0 + hi_idx) * 37) % 100) * 0.011
+            sh_pos = (sm @ np.array([0.0, sh_y, 0.04, 1.0], dtype=np.float32))[:3]
+            _draw_falcon_glint(draw_fn, meshes, sh_pos, 0.52 * sh_env, t, alpha=0.85 * sh_env)
 
     # 5. Sakurai Impact Cloud Bursts & Sparkling Pink Shockwave Rings!
     if st == "SCISSOR_CLAP" and 0.36 <= u_st <= 0.82:
@@ -664,12 +711,23 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
         _draw_pink_ring(draw_fn, meshes, gnd_ctr + up_w * 1.10, 0.45 + fxp * 2.95, emissive=1.70, alpha=0.90 * (1.0 - fxp))
         _draw_pink_ring(draw_fn, meshes, gnd_ctr + up_w * 1.10, 0.25 + fxp * 2.15, emissive=1.55, alpha=0.72 * (1.0 - fxp), rot_x=float(np.pi * 0.5))
 
-    # 6. PHASE 2 SURREAL HAM-BEAR ARMOR: Dangling SpringChain Ham-Bear TOPS (shoulders) & BOTTOMS (hips)!
+    # 6. PHASE 2 SURREAL HAM-BEAR ARMOR: REAL Ham-Bear TOPS & BOTTOMS erupting from pustules in blood + pastel green & yellow puffs!
     if phase2:
-        # Shoulder Ham-Bear TOPS (bobbing/dragging with SpringChain, or rocketing forward on stretchy flesh tendrils during HAM_BITE_LASH!)
+        # Track pustule eruption timer so blood/green/yellow puffs burst out right when Phase 2 activates!
+        if actor is not None:
+            p2_t = float(actor.get("_p2_burst_t", 0.0)) + (1.0 / 30.0)
+            actor["_p2_burst_t"] = p2_t
+            if p2_t < 0.85:
+                for sx_b in (-0.34, 0.34):
+                    _draw_pustule_burst(draw_fn, meshes, (u_torso @ np.array([sx_b, 0.94, 0.0, 1.0], dtype=np.float32))[:3], p2_t / 0.85, t)
+                    _draw_pustule_burst(draw_fn, meshes, (p_root @ np.array([sx_b * 0.8, 0.36, 0.0, 1.0], dtype=np.float32))[:3], p2_t / 0.85, t)
+
+        # Shoulder REAL Ham-Bear TOPS (bobbing/dragging with SpringChain, or rocketing out of pustules during HAM_BITE_LASH!)
         for side_s, key_k, sx in (("r", "hb_top_r", 0.34), ("l", "hb_top_l", -0.34)):
             anch = (u_torso @ np.array([sx, 0.96, -0.14, 1.0], dtype=np.float32))[:3]
             if st == "HAM_BITE_LASH" and 0.26 <= u_st <= 0.84:
+                if u_st <= 0.54:
+                    _draw_pustule_burst(draw_fn, meshes, anch, (u_st - 0.26) / 0.28, t)
                 ext = heval(u_st, [(0.26, 0.0, 0.0), (0.42, 3.15, 11.0), (0.64, 3.25, 0.0), (0.84, 0.0, 0.0)])
                 wob = float(np.sin(t * 32.0 + sx * 4.0)) * 0.16 * min(1.0, ext / 2.0)
                 tip = anch + fwd_w * ext + right_w * (sx * 0.55 + wob) + up_w * (0.25 * float(np.sin(min(1.0, ext / 3.2) * np.pi)) - 0.22)
@@ -678,7 +736,7 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
                 tm = np.eye(4, dtype=np.float32)
                 tm[:3, :3] = p_root[:3, :3]
                 tm[:3, 3] = tip
-                _draw_ham_bear_top(draw_fn, meshes, tm @ mat4_scale(1.22, 1.22, 1.22), emissive + 0.28, t, chomp=1.0 if 0.36 <= u_st <= 0.68 else 0.2)
+                _draw_ham_bear_top(draw_fn, meshes, tm @ mat4_scale(1.18, 1.18, 1.18), emissive + 0.24, t, chomp=1.0 if 0.36 <= u_st <= 0.68 else 0.2)
                 if 0.40 <= u_st <= 0.64:
                     _draw_pink_ring(draw_fn, meshes, tip + fwd_w * 0.25, 0.32 + 0.18 * abs(float(np.sin(t * 24.0))), emissive=1.55, alpha=0.70, rot_x=float(np.pi * 0.5))
             elif key_k in springs:
@@ -689,10 +747,12 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
                 tm[:3, 3] = pts[-1]
                 _draw_ham_bear_top(draw_fn, meshes, tm @ mat4_rot_z(-sx * 0.55), emissive + 0.10, t)
 
-        # Hip Ham-Bear BOTTOMS (bobbing/dragging with SpringChain, or firing Mario 64 stretch kicks during HAM_KICK_VOLLEY!)
+        # Hip REAL Ham-Bear BOTTOMS (bobbing/dragging with SpringChain, or firing Mario 64 stretch kicks out of pustules during HAM_KICK_VOLLEY!)
         for side_s, key_k, sx in (("r", "hb_bot_r", 0.28), ("l", "hb_bot_l", -0.28)):
             anch = (p_root @ np.array([sx, 0.36, -0.14, 1.0], dtype=np.float32))[:3]
             if st == "HAM_KICK_VOLLEY" and 0.28 <= u_st <= 0.86:
+                if u_st <= 0.56:
+                    _draw_pustule_burst(draw_fn, meshes, anch, (u_st - 0.28) / 0.28, t)
                 ext = heval(u_st, [(0.28, 0.0, 0.0), (0.44, 3.25, 11.0), (0.68, 3.35, 0.0), (0.86, 0.0, 0.0)])
                 tip = anch + fwd_w * ext + right_w * (sx * 0.85) + up_w * (0.32 * float(np.sin(min(1.0, ext / 3.2) * np.pi)))
                 if ext > 0.15:
@@ -700,7 +760,7 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
                 bm = np.eye(4, dtype=np.float32)
                 bm[:3, :3] = p_root[:3, :3]
                 bm[:3, 3] = tip
-                _draw_ham_bear_bottom(draw_fn, meshes, bm @ mat4_scale(1.25, 1.25, 1.25), emissive + 0.28, t, kick=1.0 if 0.38 <= u_st <= 0.72 else 0.2)
+                _draw_ham_bear_bottom(draw_fn, meshes, bm @ mat4_scale(1.20, 1.20, 1.20), emissive + 0.24, t, kick=1.0 if 0.38 <= u_st <= 0.72 else 0.2)
                 if 0.42 <= u_st <= 0.68:
                     _draw_cloud_burst(draw_fn, meshes, np.array([float(tip[0]), 0.15, float(tip[2])], dtype=np.float32), (u_st - 0.42) / 0.26, 4, 1.35, t)
             elif key_k in springs:
