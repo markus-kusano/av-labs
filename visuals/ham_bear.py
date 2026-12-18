@@ -67,7 +67,7 @@ HAM_BEAR_MOVES = {
         "chains": ({"at_u": 0.78, "max_dist": 3.05, "prob": 1.0, "next": "HAM_BITE"},),
     },
     "HAM_BITE":      {"enabled": True,  "dur": 1.05, "demo_dur": 1.35, "track_end": 0.30, "track_speed": 5.5, "active": (0.30, 0.56), "threat_range": 2.65, "is_heavy": True,  "dmg": 16, "category": "dash_followup"},
-    "HAM_GRAB":      {"enabled": True,  "dur": 2.35, "demo_dur": 2.55, "track_end": 0.20, "track_speed": 6.0, "active": (0.18, 0.34), "threat_range": 2.35, "is_heavy": True,  "dmg": 18, "is_grab": True, "category": "grab"},
+    "HAM_GRAB":      {"enabled": True,  "dur": 2.35, "demo_dur": 2.55, "track_end": 0.26, "track_speed": 6.5, "active": (0.18, 0.36), "threat_range": 2.45, "is_heavy": True,  "dmg": 18, "is_grab": True, "grab_whiff_u": 0.38, "grab_recov_u": 0.84, "category": "grab"},
     "BELLY_PAT":     {"enabled": True,  "dur": 2.10, "demo_dur": 2.40, "track_end": 0.00, "active": None,         "threat_range": 0.00, "is_heavy": False, "dmg": 0,  "category": "taunt"},
     "FLINCH":        {"enabled": True,  "dur": 0.55, "demo_dur": 0.65, "track_end": 0.00, "active": None,         "threat_range": 0.00, "is_heavy": False, "dmg": 0,  "category": "hitreact"},
     # Saved original Crab Kick (disabled in active combat AI without commenting out; still renderable via --demo-bear=CRAB_KICK)
@@ -643,7 +643,7 @@ def eval_ham_bear_pose(state: str, u: float, walk_phase: float, t: float) -> tup
             knee_r_ang=heval(u, [(0.00, 0.76, 0.0), (0.28, 0.55, 0.0), (0.80, 0.48, 0.0), (1.00, 0.76, 0.0)]),
             arm_r=arm_r, arm_l=arm_l,
         )
-        hit = "hand_r" if (0.18 < u < 0.34) else None
+        hit = "grab_r" if (0.18 < u < 0.36) else None
         return pose, py_off, step_d, hit
 
     elif state == "BELLY_PAT":
@@ -2566,6 +2566,7 @@ HAM_BEAR_SPEC = ActorSpec(
         "foot_l": ("knee_l",  "foot_l", 0.24),  # High kicks & Slinky Kick!
         "hand_l": ("elbow_l", "hand_l", 0.28),  # Giant raw turkey maul!
         "hand_r": ("elbow_r", "hand_r", 0.18),  # Boxer right fist!
+        "grab_r": ("torso",   "hand_r", 0.36),  # Wide anti-guard snatch reach!
     },
     body_capsule_radius=0.38,
     shadow_radius=1.45,

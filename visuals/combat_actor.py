@@ -190,6 +190,13 @@ def step_actor_fsm(
     else:
         actor["u"] = float(np.clip(actor["timer"] / max(0.01, actor["dur"]), 0.0, 1.0))
         meta = spec.moves.get(actor["state"], {})
+        # Grab whiff-recovery cancel: if snatch window passes empty-handed, skip hoist/chomp straight to recovery!
+        if meta.get("is_grab", False) and not actor["grab_active"]:
+            whiff_u = float(meta.get("grab_whiff_u", 0.38))
+            recov_u = float(meta.get("grab_recov_u", 0.84))
+            if whiff_u <= actor["u"] < recov_u:
+                actor["timer"] = recov_u * actor["dur"]
+                actor["u"] = recov_u
         trk_wins = meta.get("track_windows")
         if trk_wins is not None:
             can_trk = any(w0 <= actor["u"] < w1 for w0, w1 in trk_wins)
