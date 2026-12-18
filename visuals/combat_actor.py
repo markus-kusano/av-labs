@@ -449,9 +449,15 @@ def render_and_collide_actor(
     # 3. Actor active limb/weapon 3D swept capsule vs player body capsule
     h_bone = actor["hit_bone"]
     if show_player and tj is not None and h_bone is not None and not actor["hit_done"] and actor["hitstop"] <= 0.0 and not actor["grab_active"]:
-        ba, bb, rad = spec.hit_capsules.get(h_bone, ("elbow_r", "hand_r", 0.18))
-        la = socket_world_pos(aj, ba)
-        lb = socket_world_pos(aj, bb)
+        _cap = spec.hit_capsules.get(h_bone, ("elbow_r", "hand_r", 0.18))
+        if len(_cap) == 5:
+            ba, off_a, bb, off_b, rad = _cap
+            la = socket_world_pos(aj, ba, off_a)
+            lb = socket_world_pos(aj, bb, off_b)
+        else:
+            ba, bb, rad = _cap
+            la = socket_world_pos(aj, ba)
+            lb = socket_world_pos(aj, bb)
         tp0 = socket_world_pos(tj, "pelvis")
         tp1 = socket_world_pos(tj, "head")
         hb_ok, hb_pt = swept_capsule_hit(la, lb, tp0, tp1, rad * sc + 0.28, actor["prev_limb_a"], actor["prev_limb_b"])

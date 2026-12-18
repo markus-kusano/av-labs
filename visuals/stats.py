@@ -36,12 +36,13 @@ def _softcap_gain(val: float, base: float, soft1: float, soft2: float, r1: float
 
 @dataclass
 class PlayerStats:
-    """Dark Souls character build (default: balanced SL 15 with DEX=1, ADP=1)."""
+    """Dark Souls character build (default: balanced SL 15 with DEX=1, ADP=1, Weapon +3)."""
     vit: int = 15
     end: int = 14
     str_: int = 15
     dex: int = 1
     adp: int = 1
+    weapon_level: int = 3  # Dark Souls +N upgrade level (e.g. +0..+5 for Black Knight weapons)
 
     @property
     def soul_level(self) -> int:
@@ -85,23 +86,31 @@ class PlayerStats:
         # Base 0.16s Just-Guard Parry window; slight ADP bonus up to 0.21s
         return min(0.21, 0.16 + _softcap_gain(self.adp, 1.0, 15.0, 30.0, 0.0020, 0.0012, 0.0005))
 
+    @property
+    def weapon_upgrade_mult(self) -> float:
+        # Authentic Dark Souls Twinkling/Special upgrade curve: +10% base AR per +1 level (+3 -> 1.30x, +5 -> 1.50x)
+        return 1.0 + 0.10 * max(0, int(self.weapon_level))
+
     def attack_mult(self, weapon: dict, two_handed: bool = True) -> float:
-        """Damage multiplier normalized to 1.00x at SL1 (STR 10, DEX 1), with 1.5x 2H STR bonus."""
+        """Total AR multiplier combining +N weapon upgrade level and 2H STR/DEX scaling."""
         str_g = SCALING_GRADES.get(weapon.get("str_grade", "B"), 0.50)
         dex_g = SCALING_GRADES.get(weapon.get("dex_grade", "E"), 0.14)
+        # Higher weapon upgrade levels also gently sharpen scaling (+4% per level)
+        sc_boost = 1.0 + 0.04 * max(0, int(self.weapon_level))
         eff_str = self.str_ * (1.5 if two_handed else 1.0)
         base_str = SL1_BASE["str_"] * (1.5 if two_handed else 1.0)
-        str_bonus = _softcap_gain(eff_str, base_str, 40.0, 60.0, 0.048, 0.018, 0.006) * str_g
-        dex_bonus = _softcap_gain(self.dex, SL1_BASE["dex"], 25.0, 40.0, 0.035, 0.015, 0.005) * dex_g
-        return 1.0 + str_bonus + dex_bonus
+        str_bonus = _softcap_gain(eff_str, base_str, 40.0, 60.0, 0.048, 0.018, 0.006) * str_g * sc_boost
+        dex_bonus = _softcap_gain(self.dex, SL1_BASE["dex"], 25.0, 40.0, 0.035, 0.015, 0.005) * dex_g * sc_boost
+        return self.weapon_upgrade_mult * (1.0 + str_bonus + dex_bonus)
 
     def poise_dmg_mult(self, two_handed: bool = True) -> float:
         eff_str = self.str_ * (1.5 if two_handed else 1.0)
         base_str = SL1_BASE["str_"] * (1.5 if two_handed else 1.0)
-        return 1.0 + _softcap_gain(eff_str, base_str, 40.0, 60.0, 0.018, 0.008, 0.003)
+        upg = 1.0 + 0.03 * max(0, int(self.weapon_level))
+        return upg * (1.0 + _softcap_gain(eff_str, base_str, 40.0, 60.0, 0.018, 0.008, 0.003))
 
     def summary(self, weapon: dict = None, two_handed: bool = True) -> str:
-        ar_txt = f" | AR x{self.attack_mult(weapon, two_handed):.2f}" if weapon else ""
+        ar_txt = f" | Weapon +{self.weapon_level} (AR x{self.attack_mult(weapon, two_handed):.2f})" if weapon else f" | Weapon +{self.weapon_level}"
         return (
             f"SL {self.soul_level} "
             f"(VIT {self.vit}->{self.max_hp:.0f} HP, "
@@ -111,16 +120,21 @@ class PlayerStats:
 
 
 def stats_from_argv(argv: Sequence[str]) -> PlayerStats:
-    """Builds PlayerStats from CLI flags (--sl1, --vit, --end, --str, --dex, --adp)."""
+    """Builds PlayerStats from CLI flags (--sl1, --vit, --end, --str, --dex, --adp, --wl / --weapon-level)."""
     if "--sl1" in argv:
-        st = PlayerStats(vit=10, end=10, str_=10, dex=1, adp=1)
+        st = PlayerStats(vit=10, end=10, str_=10, dex=1, adp=1, weapon_level=0)
     else:
-        st = PlayerStats()  # Balanced SL 15 default: VIT 15, END 14, STR 15, DEX 1, ADP 1
-    flag_map = {"--vit": "vit", "--end": "end", "--str": "str_", "--dex": "dex", "--adp": "adp"}
+        st = PlayerStats()  # Balanced SL 15 + Weapon +3 default
+    flag_map = {
+        "--vit": "vit", "--end": "end", "--str": "str_",
+        "--dex": "dex", "--adp": "adp",
+        "--wl": "weapon_level", "--weapon-level": "weapon_level",
+    }
     for idx, arg in enumerate(argv[1:], 1):
         for flag, attr in flag_map.items():
+            min_v = 0 if attr == "weapon_level" else 1
             if arg.startswith(flag + "="):
-                setattr(st, attr, max(1, int(arg.split("=", 1)[1])))
+                setattr(st, attr, max(min_v, int(arg.split("=", 1)[1])))
             elif arg == flag and idx + 1 < len(argv):
-                setattr(st, attr, max(1, int(argv[idx + 1])))
+                setattr(st, attr, max(min_v, int(argv[idx + 1])))
     return st

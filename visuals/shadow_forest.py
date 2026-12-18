@@ -44,6 +44,14 @@ from ham_bear import (
     enabled_ham_bear_moves,
     eval_ham_bear_pose,
 )
+from mr_minion import (
+    MR_MINION_MOVES,
+    MR_MINION_RIG,
+    MR_MINION_SPEC,
+    build_mr_minion_meshes,
+    draw_mr_minion,
+    eval_mr_minion_pose,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = REPO_ROOT / "out"
@@ -53,7 +61,10 @@ TMP_DIR = Path(tempfile.gettempdir())
 DEMO_MOVE = None
 DEMO_BEAR = False
 DEMO_BEAR_MOVE = None
+DEMO_MINION = False
+DEMO_MINION_MOVE = None
 DEMO_FIGHT = False
+DEMO_FIGHT_MINION = False
 USE_NVENC = "--no-nvenc" not in sys.argv
 for _ai, _arg in enumerate(sys.argv[1:], 1):
     if _arg.startswith("--demo="):
@@ -65,9 +76,17 @@ for _ai, _arg in enumerate(sys.argv[1:], 1):
     elif _arg.startswith("--demo-bear="):
         DEMO_BEAR = True
         DEMO_BEAR_MOVE = _arg.split("=", 1)[1].strip().upper()
+    elif _arg == "--demo-minion":
+        DEMO_MINION = True
+    elif _arg.startswith("--demo-minion="):
+        DEMO_MINION = True
+        DEMO_MINION_MOVE = _arg.split("=", 1)[1].strip().upper()
     elif _arg == "--demo-fight":
         DEMO_FIGHT = True
-MOVESET_DEMO = ("--demo" in sys.argv) or (DEMO_MOVE is not None) or DEMO_BEAR
+    elif _arg == "--demo-fight-minion":
+        DEMO_FIGHT = True
+        DEMO_FIGHT_MINION = True
+MOVESET_DEMO = ("--demo" in sys.argv) or (DEMO_MOVE is not None) or DEMO_BEAR or DEMO_MINION
 _DEFAULT_SH_WAV = OUT_DIR / "silent_hill_dark_ambient.wav"
 WAV_PATH = str(_DEFAULT_SH_WAV if _DEFAULT_SH_WAV.exists() else (OUT_DIR / "stage15_b_bukem_dnb_extended.wav"))
 for _mi, _marg in enumerate(sys.argv[1:], 1):
@@ -75,8 +94,12 @@ for _mi, _marg in enumerate(sys.argv[1:], 1):
         WAV_PATH = _marg.split("=", 1)[1].strip()
     elif _marg == "--music" and _mi + 1 < len(sys.argv):
         WAV_PATH = sys.argv[_mi + 1].strip()
-if DEMO_FIGHT:
+if DEMO_FIGHT_MINION:
+    OUT_MP4 = str(OUT_DIR / "teehee_vs_mr_minion.mp4")
+elif DEMO_FIGHT:
     OUT_MP4 = str(OUT_DIR / "teehee_vs_hambear.mp4")
+elif DEMO_MINION:
+    OUT_MP4 = str(OUT_DIR / "mr_minion_demo.mp4")
 elif DEMO_BEAR:
     OUT_MP4 = str(OUT_DIR / "ham_bear_demo.mp4")
 elif MOVESET_DEMO:
@@ -92,6 +115,8 @@ W, H = 960, 720
 FPS = 30
 if DEMO_FIGHT:
     DURATION = 16.0
+elif DEMO_MINION:
+    DURATION = 3.2 if DEMO_MINION_MOVE else 12.0
 else:
     _bear_mv_dur = 9.6 if DEMO_BEAR_MOVE == "KICKS" else (4.8 if DEMO_BEAR_MOVE == "TURKEY_COMBO" else 3.4)
     DURATION = ((_bear_mv_dur if DEMO_BEAR_MOVE else 16.8) if DEMO_BEAR else (4.6 if DEMO_MOVE else 25.5)) if MOVESET_DEMO else 30.0
@@ -1507,6 +1532,8 @@ def main():
     navi_wing_bot = upload_mesh(make_fairy_wing_mesh(0.18, 0.08, (1.0, 0.82, 0.94)))
     heart_drop_mesh = upload_mesh(make_heart_drop_mesh())
     ham_bear_meshes = build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
+    mr_minion_meshes = build_mr_minion_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
+    minion_demo_actor = {"state": "CRAB_WALK", "u": 0.0, "hit_bone": None}
     if MOVESET_DEMO:
         hud_quad = upload_mesh(np.array([
             -0.78, 0.77, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
@@ -1967,7 +1994,10 @@ def main():
         player_hp = max_hp
         player_hp_trail = max_hp
         tex_hud.write(make_hud_hearts_image(player_hp, max_hp, player_stamina, max_stamina, hp_trail=player_hp_trail).tobytes())
-        _hb0 = spawn_actor(HAM_BEAR_SPEC, 0.0, -23.0, 0.0, terrain_h, ham_bear_meshes)
+        if DEMO_FIGHT_MINION:
+            _hb0 = spawn_actor(MR_MINION_SPEC, 0.0, -23.0, 0.0, terrain_h, mr_minion_meshes)
+        else:
+            _hb0 = spawn_actor(HAM_BEAR_SPEC, 0.0, -23.0, 0.0, terrain_h, ham_bear_meshes)
         if DURATION >= 60.0:
             if _hb0["spec"].is_boss:
                 _hb0["max_hp"] = 520
@@ -4976,6 +5006,42 @@ def main():
                 des_eye = np.array([px + np.sin(d_ang) * 5.2, py + 2.10, pz + np.cos(d_ang) * 5.2], dtype=np.float32)
                 des_tgt = np.array([px, py + 0.62, pz - 0.35], dtype=np.float32)
 
+        if DEMO_MINION:
+            mt = i / FPS
+            show_player = False
+            if DEMO_MINION_MOVE is not None:
+                m_state = DEMO_MINION_MOVE
+                _mdur = MR_MINION_MOVES.get(DEMO_MINION_MOVE, {}).get("demo_dur", 1.8)
+                m_u = min(1.0, mt / _mdur)
+                demo_label = f"MR. MINION: {DEMO_MINION_MOVE.replace('_', ' ')}"
+                min_x, min_z, min_yaw, m_wph = 0.0, -22.5, np.pi, 0.0
+                m_ang = -1.15
+            elif mt < 3.0:
+                m_state, m_u, demo_label = "CRAB_WALK", (mt % 1.0), "MR. MINION: CRAB SCUTTLE"
+                min_x, min_z, min_yaw, m_wph = float(np.sin(mt * 1.4) * 0.8), -22.5, np.pi, mt * 8.4
+                m_ang = -0.35 + mt * 0.45
+            elif mt < 5.6:
+                m_state, m_u, demo_label = "QUICK_POKE", min(1.0, (mt - 3.0) / 1.15), "MR. MINION: QUICK POKE"
+                min_x, min_z, min_yaw, m_wph = 0.0, -22.5, np.pi, 0.0
+                m_ang = -1.05
+            elif mt < 8.6:
+                m_state, m_u, demo_label = "DEEP_LUNGE", min(1.0, (mt - 5.6) / 1.85), "MR. MINION: DEEP SPEAR LUNGE"
+                min_x, min_z, min_yaw, m_wph = 0.0, -22.0, np.pi, 0.0
+                m_ang = -1.25
+            else:
+                m_state, m_u, demo_label = "SPOOKY_HOP", min(1.0, (mt - 8.6) / 1.25), "MR. MINION: SPOOKY LOW HOP"
+                min_x, min_z, min_yaw, m_wph = 0.0, -21.8, np.pi, 0.0
+                m_ang = -1.25
+            m_pose, m_py_off, m_step, m_hit = eval_mr_minion_pose(m_state, m_u, m_wph, mt)
+            min_z -= m_step * MR_MINION_RIG.root_scale
+            min_y = terrain_h(min_x, min_z) + m_py_off * MR_MINION_RIG.height_scale
+            minion_demo_actor["state"], minion_demo_actor["u"], minion_demo_actor["hit_bone"] = m_state, m_u, m_hit
+            px, py, pz = min_x, min_y, min_z
+            navi_pos = (min_x, min_y - 50.0, min_z)
+            m_dist = 4.6 if m_state in ("DEEP_LUNGE", "SPOOKY_HOP") else 3.6
+            des_eye = np.array([min_x + np.sin(m_ang) * m_dist, min_y + 1.20, min_z - np.cos(m_ang) * m_dist], dtype=np.float32)
+            des_tgt = np.array([min_x, min_y + 0.48, min_z], dtype=np.float32)
+
         if DEMO_BEAR:
             show_player = False
             bt = i / FPS
@@ -5784,6 +5850,11 @@ def main():
                 })
                 if len(afterimages) > 10:
                     afterimages.pop(0)
+
+        if DEMO_MINION:
+            draw(shadow_mesh, mat4_translate(min_x, terrain_h(min_x, min_z) + 0.03, min_z) @ mat4_scale(0.95, 1.0, 0.95))
+            mj = eval_skeleton(m_pose, MR_MINION_RIG, min_x, min_y, min_z, min_yaw, terrain_h_fn=terrain_h)
+            draw_mr_minion(draw, mj, mr_minion_meshes, m_pose, t=mt, actor=minion_demo_actor)
 
         if DEMO_BEAR:
             draw(shadow_mesh, mat4_translate(bear_x, terrain_h(bear_x, bear_z) + 0.03, bear_z) @ mat4_scale(1.45, 1.0, 1.45))
