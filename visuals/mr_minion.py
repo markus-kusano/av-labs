@@ -104,12 +104,12 @@ MR_MINION_MOVES = {
     },
     # Active surrealist signature moves (BELLY_BALLOON & POGO_SPEAR_VAULT kept disabled in registry for --demo-minion!)
     "SPROUT_HELICOPTER": {
-        "enabled": True, "dur": 1.85, "demo_dur": 2.30, "track_end": 0.56, "track_speed": 7.5,
-        "active": (0.56, 0.78), "threat_range": 4.10, "is_heavy": True, "dmg": 16,
+        "enabled": True, "dur": 1.75, "demo_dur": 2.15, "track_end": 0.48, "track_speed": 8.0,
+        "active": (0.48, 0.68), "threat_range": 4.45, "is_heavy": True, "dmg": 17,
         "category": "surreal",
         "dust_events": (
-            {"u0": 0.12, "u1": 0.19, "socket": "foot_l", "count": 3, "spread": 0.24, "vx": 2.0, "vy": (0.5, 1.4), "life": 0.42, "shake": 0.10},
-            {"u0": 0.76, "u1": 0.86, "socket": "foot_r", "count": 4, "spread": 0.28, "vx": 2.4, "vy": (0.6, 1.7), "life": 0.48, "shake": 0.18},
+            {"u0": 0.11, "u1": 0.17, "socket": "foot_l", "count": 3, "spread": 0.24, "vx": 2.0, "vy": (0.5, 1.4), "life": 0.42, "shake": 0.10},
+            {"u0": 0.59, "u1": 0.74, "socket": "foot_r", "count": 5, "spread": 0.30, "vx": 3.0, "vy": (0.7, 1.9), "life": 0.52, "shake": 0.24},
         ),
     },
     "EYE_POP_STALK": {
@@ -397,36 +397,66 @@ def eval_mr_minion_pose(state: str, u: float, wph: float, t: float) -> tuple:
         return pose, py_off, step_d, hit_bone
 
     if state == "SPROUT_HELICOPTER":
-        # Brief hair-sprout telegraph (0..0.14) -> rapidly rockets UP & slightly back to dodge (0.14..0.38)
-        # -> on descent cocks spear way back behind shoulder (0.38..0.54) & uses spinning sprout to fly FORWARD into a horizontal spear strike (0.54..0.78)!
+        # Reverse Marth Dolphin Slash rocket from the sky!
+        # 1) Brief sprout telegraph (0..0.12) -> rapid evasive rocket UP (0.12..0.34)
+        # 2) Slow-drift apex hover cocking spear way back with charge tremor (0.34..0.48)
+        # 3) EXPLOSIVE 5-frame rocket dive straight down & forward (0.48..0.60)
+        # 4) Elastic ground-impact skid + huge forward spear recoil & damped leg-jiggle (0.60..0.82) -> spring back!
         pose.foot_lunge = True
-        kick = float(np.sin(t * 32.0))
-        step_d = heval(u, [(0.00, 0.00, 0.0), (0.14, -0.08, 0.0), (0.36, -0.58, 0.0), (0.54, 0.45, 3.8), (0.72, 2.55, 2.5), (0.86, 2.75, 0.0), (1.00, 2.68, 0.0)])
-        py_off = heval(u, [(0.00, 0.45, 0.0), (0.13, 0.26, 0.0), (0.36, 2.25, 0.0), (0.52, 1.35, -3.0), (0.74, 0.42, 0.0), (0.84, 0.30, 0.0), (1.00, 0.45, 0.0)])
-        pose.torso_lean = heval(u, [(0.00, 0.25, 0.0), (0.14, 0.38, 0.0), (0.36, -0.08, 0.0), (0.52, 0.42, 0.0), (0.68, 0.85, 0.0), (0.84, 0.45, 0.0), (1.00, 0.25, 0.0)])
-        pose.torso_twist = heval(u, [(0.00, -0.20, 0.0), (0.36, -0.10, 0.0), (0.52, -0.82, 0.0), (0.64, 0.56, 0.0), (0.82, 0.30, 0.0), (1.00, -0.20, 0.0)])
+        kick = float(np.sin(t * 36.0))
+        chg = float(np.sin(t * 88.0)) * (1.0 if 0.34 <= u <= 0.48 else 0.0)
+        jig = (float(np.exp(-11.0 * (u - 0.60))) * float(np.sin((u - 0.60) * 68.0))) if u > 0.60 else 0.0
+        # Fast explosive dive (0.48 -> 0.60) + elastic forward skid overshoot on touchdown (0.60 -> 0.76 -> 1.00)!
+        step_d = heval(u, [
+            (0.00, 0.00, 0.0), (0.12, -0.06, 0.0), (0.34, -0.50, 0.0), (0.48, -0.52, 0.0),
+            (0.60, 2.55, 14.0), (0.72, 3.35, 1.2), (0.82, 3.22, -0.8), (1.00, 3.10, 0.0),
+        ])
+        py_off = heval(u, [
+            (0.00, 0.45, 0.0), (0.11, 0.24, 0.0), (0.34, 2.35, 1.2), (0.48, 2.42, 0.0),
+            (0.60, 0.26, -12.0), (0.70, 0.22, 0.0), (0.84, 0.46, 0.0), (1.00, 0.45, 0.0),
+        ])
+        # Deep elastic forward lunge-recoil on landing (torso surges to 1.08 + spear recoils forward!)
+        pose.torso_lean = heval(u, [
+            (0.00, 0.25, 0.0), (0.12, 0.38, 0.0), (0.36, -0.10, 0.0), (0.48, 0.18, 0.0),
+            (0.58, 0.82, 0.0), (0.68, 1.08, 0.0), (0.82, 0.42, 0.0), (1.00, 0.25, 0.0),
+        ]) + 0.04 * chg + 0.06 * jig
+        pose.torso_twist = heval(u, [
+            (0.00, -0.20, 0.0), (0.34, -0.15, 0.0), (0.48, -0.90, 0.0),
+            (0.58, 0.56, 0.0), (0.70, 0.72, 0.0), (0.84, 0.18, 0.0), (1.00, -0.20, 0.0),
+        ]) + 0.05 * chg
         pose.head_yaw = -pose.torso_twist * 0.78
-        pose.head_pitch = heval(u, [(0.00, -0.15, 0.0), (0.36, 0.10, 0.0), (0.66, -0.62, 0.0), (1.00, -0.15, 0.0)])
-        pose.stretch_vec = (0.88, 1.18, 0.88) if (0.14 <= u <= 0.34) else ((1.22, 0.80, 1.22) if (0.78 <= u <= 0.88) else (1.0, 1.0, 1.0))
+        pose.head_pitch = heval(u, [(0.00, -0.15, 0.0), (0.36, 0.12, 0.0), (0.66, -0.78, 0.0), (1.00, -0.15, 0.0)])
+        # Stretch sleek during rocket ascent/dive -> elastic pancake-squash & forward stretch on landing skid!
+        if 0.12 <= u <= 0.34:
+            pose.stretch_vec = (0.86, 1.22, 0.86)
+        elif 0.48 <= u < 0.60:
+            pose.stretch_vec = (0.78, 0.86, 1.42)
+        elif 0.60 <= u <= 0.76:
+            _sq_k = float(np.sin(min(1.0, (u - 0.60) / 0.16) * np.pi))
+            pose.stretch_vec = (1.0 + 0.30 * _sq_k, 1.0 - 0.28 * _sq_k, 1.0 + 0.26 * _sq_k)
         pose.leg_l_roll, pose.leg_r_roll = -0.32, 0.32
-        if 0.15 <= u <= 0.52:
-            # Frantic dangling legs kicking while flying up & angling forward!
-            pose.leg_l_ang = -0.15 + kick * 0.62
-            pose.leg_r_ang = -0.15 - kick * 0.62
-            pose.knee_l_ang = 0.55 + max(0.0, kick) * 0.70
-            pose.knee_r_ang = 0.55 + max(0.0, -kick) * 0.70
+        if 0.13 <= u <= 0.48:
+            pose.leg_l_ang = -0.15 + kick * 0.65
+            pose.leg_r_ang = -0.15 - kick * 0.65
+            pose.knee_l_ang = 0.55 + max(0.0, kick) * 0.72
+            pose.knee_r_ang = 0.55 + max(0.0, -kick) * 0.72
         else:
-            pose.leg_l_ang = heval(u, [(0.52, -0.20, 0.0), (0.68, -0.75, 0.0), (0.84, -0.60, 0.0), (1.00, -0.20, 0.0)])
-            pose.leg_r_ang = heval(u, [(0.52, 0.20, 0.0), (0.68, 0.88, 0.0), (0.84, 0.45, 0.0), (1.00, 0.20, 0.0)])
-            pose.knee_l_ang, pose.knee_r_ang = 0.95, 0.45
-        # Cocks spear WAY back behind shoulder on the way down (0.38..0.54) -> snaps DEAD-HORIZONTAL forward (0.56..0.78)!
-        sw_r = heval(u, [(0.00, 0.20, 0.0), (0.34, 0.35, 0.0), (0.52, 0.88, 0.0), (0.62, -0.76, 0.0), (0.78, -0.68, 0.0), (1.00, 0.20, 0.0)])
-        el_r = heval(u, [(0.00, 0.88, 0.0), (0.52, 1.62, 0.0), (0.62, 0.04, 0.0), (0.78, 0.08, 0.0), (1.00, 0.88, 0.0)])
-        tz_r = heval(u, [(0.00, 0.00, 0.0), (0.52, -0.10, 0.0), (0.62, 0.12, 0.0), (0.78, 0.10, 0.0), (1.00, 0.00, 0.0)])
-        sp_tgt = heval(u, [(0.00, 0.95, 0.0), (0.36, 0.85, 0.0), (0.52, 1.72, 0.0), (0.62, 1.60, 0.0), (0.78, 1.57, 0.0), (1.00, 0.95, 0.0)])
+            # Front leg braces hard against skid; back leg whips & jiggles from elastic deceleration!
+            pose.leg_l_ang = heval(u, [(0.48, -0.20, 0.0), (0.60, -0.82, 0.0), (0.72, -0.95, 0.0), (1.00, -0.20, 0.0)])
+            pose.leg_r_ang = heval(u, [(0.48, 0.20, 0.0), (0.60, 0.92, 0.0), (0.72, 1.12, 0.0), (1.00, 0.20, 0.0)]) + 0.18 * jig
+            pose.knee_l_ang = heval(u, [(0.48, 0.65, 0.0), (0.62, 1.38, 0.0), (0.74, 1.25, 0.0), (1.00, 0.55, 0.0)])
+            pose.knee_r_ang = heval(u, [(0.48, 0.55, 0.0), (0.62, 0.22, 0.0), (0.74, 0.28, 0.0), (1.00, 0.55, 0.0)]) + 0.14 * abs(jig)
+        # Cocks spear WAY back at apex (0.48) -> snaps dead-horizontal on rocket dive (0.54) -> recoils EXTRA FAR forward on touchdown (0.60..0.74)!
+        sw_r = heval(u, [
+            (0.00, 0.20, 0.0), (0.34, 0.35, 0.0), (0.48, 0.94, 0.0),
+            (0.55, -0.78, 0.0), (0.68, -0.92, 0.0), (0.82, -0.35, 0.0), (1.00, 0.20, 0.0),
+        ]) + 0.05 * chg
+        el_r = heval(u, [(0.00, 0.88, 0.0), (0.48, 1.66, 0.0), (0.55, 0.03, 0.0), (0.74, 0.04, 0.0), (1.00, 0.88, 0.0)])
+        tz_r = heval(u, [(0.00, 0.00, 0.0), (0.48, -0.10, 0.0), (0.56, 0.12, 0.0), (0.68, 0.15, 0.0), (0.84, 0.04, 0.0), (1.00, 0.00, 0.0)])
+        sp_tgt = heval(u, [(0.00, 0.95, 0.0), (0.36, 0.85, 0.0), (0.48, 1.82, 0.0), (0.55, 1.72, 0.0), (0.64, 1.57, 0.0), (0.76, 1.57, 0.0), (1.00, 0.95, 0.0)])
         pose.arm_r = ArmPose(mode="fk", swing=sw_r, yaw=-0.06, roll=0.06, elbow=el_r, thrust_z=tz_r, wrist_pitch=_aim_spear(sp_tgt, pose.torso_lean, sw_r, el_r))
-        pose.arm_l = ArmPose(mode="fk", swing=0.65, yaw=0.35, roll=-0.88, elbow=0.55)
-        if 0.56 <= u <= 0.78:
+        pose.arm_l = ArmPose(mode="fk", swing=0.72, yaw=0.38, roll=-0.92, elbow=0.45)
+        if 0.48 <= u <= 0.68:
             hit_bone = "spear"
         return pose, py_off, step_d, hit_bone
 
