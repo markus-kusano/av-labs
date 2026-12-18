@@ -498,23 +498,34 @@ def eval_candle_whip_pose(state: str, u: float, wph: float, t: float) -> tuple:
         return pose, py_off, step_d, hit_bone
 
     if state == "ANCHOR_YANK":
-        # Hurls ball WAY forward into dirt where it swells into a 10-ton anchor -> chain snaps taut and launches his rigid Slenderman body HORIZONTALLY LIKE A MISSILE!
+        # Hurls ball WAY forward into dirt -> brief crouch-charge -> MELEE FOX/FALCO SIDE-B BLINK-SPEED HORIZONTAL TORPEDO DASH!
         pose.foot_lunge = True
-        step_d = heval(u, [(0.00, 0.00, 0.0), (0.26, -0.18, 0.0), (0.44, -0.15, 0.0), (0.68, 4.10, 14.0), (0.80, 4.35, 0.0), (1.00, 4.10, 0.0)])
-        # Whole body rockets off the ground dead-horizontal like a pewter missile (0.46->0.74)!
-        py_off = heval(u, [(0.00, 0.56, 0.0), (0.44, 0.54, 0.0), (0.56, 1.12, 0.0), (0.70, 0.98, 0.0), (0.80, 0.52, 0.0), (1.00, 0.56, 0.0)])
-        pose.torso_lean = heval(u, [(0.00, 0.06, 0.0), (0.24, 0.35, 0.0), (0.42, -0.22, 0.0), (0.56, 1.48, 0.0), (0.72, 1.38, 0.0), (0.84, 0.35, 0.0), (1.00, 0.06, 0.0)])
-        pose.torso_twist = heval(u, [(0.00, -0.10, 0.0), (0.26, 0.45, 0.0), (0.56, -0.06, 0.0), (1.00, -0.10, 0.0)])
-        pose.head_yaw = -pose.torso_twist * 0.7
-        pose.head_pitch = -0.55 if 0.46 <= u <= 0.74 else 0.05
-        pose.leg_l_ang, pose.leg_r_ang = (-0.85, -0.78) if 0.46 <= u <= 0.74 else (-0.24, 0.26)
-        pose.knee_l_ang, pose.knee_r_ang = (0.08, 0.08) if 0.46 <= u <= 0.74 else (0.28, 0.24)
-        # Right arm locked straight ahead holding the taut chain; left arm swept back like a torpedo fin!
-        sw_r = heval(u, [(0.00, 0.68, 0.0), (0.24, -0.85, 0.0), (0.46, -1.55, 0.0), (0.74, -1.45, 0.0), (1.00, 0.68, 0.0)])
-        sw_l = heval(u, [(0.00, 0.74, 0.0), (0.46, 0.95, 0.0), (0.74, 0.95, 0.0), (1.00, 0.74, 0.0)])
-        pose.arm_r = ArmPose(mode="fk", swing=sw_r, yaw=-0.02, roll=0.04, elbow=0.04)
-        pose.arm_l = ArmPose(mode="fk", swing=sw_l, yaw=0.18, roll=-0.24, elbow=0.10)
-        if 0.48 <= u <= 0.76:
+        step_d = heval(u, [
+            (0.00, 0.00, 0.0), (0.26, -0.18, 0.0), (0.46, -0.15, 0.0),
+            (0.58, 4.35, 32.0), (0.70, 4.50, 0.0), (1.00, 4.25, 0.0),
+        ])
+        # Rises off ground and snaps 100% DEAD-PARALLEL to the ground via pelvis_pitch = +1.55 (89 deg)!
+        py_off = heval(u, [
+            (0.00, 0.56, 0.0), (0.44, 0.48, 0.0), (0.50, 0.72, 0.0),
+            (0.64, 0.72, 0.0), (0.76, 0.52, 0.0), (1.00, 0.56, 0.0),
+        ])
+        pose.pelvis_pitch = heval(u, [
+            (0.00, 0.00, 0.0), (0.44, 0.00, 0.0), (0.49, 1.55, 0.0),
+            (0.64, 1.55, 0.0), (0.78, 0.00, 0.0), (1.00, 0.00, 0.0),
+        ])
+        # Keep torso_lean = 0 during the dash so his ENTIRE pewter column is a rigid horizontal missile!
+        pose.torso_lean = heval(u, [(0.00, 0.06, 0.0), (0.24, 0.30, 0.0), (0.46, 0.00, 0.0), (0.74, 0.00, 0.0), (1.00, 0.06, 0.0)])
+        pose.torso_twist = heval(u, [(0.00, -0.10, 0.0), (0.26, 0.45, 0.0), (0.46, 0.00, 0.0), (1.00, -0.10, 0.0)])
+        pose.head_yaw = 0.0
+        pose.head_pitch = 0.0
+        pose.leg_l_ang, pose.leg_r_ang = (0.0, 0.0) if 0.46 <= u <= 0.74 else (-0.22, 0.24)
+        pose.knee_l_ang, pose.knee_r_ang = (0.05, 0.05) if 0.46 <= u <= 0.74 else (0.26, 0.22)
+        # Right arm locked straight ahead along the taut chain; left arm pinned straight back like a jet fin!
+        sw_r = heval(u, [(0.00, 0.68, 0.0), (0.24, -0.85, 0.0), (0.46, -2.25, 0.0), (0.66, -2.25, 0.0), (1.00, 0.68, 0.0)])
+        sw_l = heval(u, [(0.00, 0.74, 0.0), (0.46, 0.85, 0.0), (0.66, 0.85, 0.0), (1.00, 0.74, 0.0)])
+        pose.arm_r = ArmPose(mode="fk", swing=sw_r, yaw=0.0, roll=0.02, elbow=0.02)
+        pose.arm_l = ArmPose(mode="fk", swing=sw_l, yaw=0.08, roll=-0.08, elbow=0.05)
+        if 0.48 <= u <= 0.70:
             hit_bone = "anchor"
         return pose, py_off, step_d, hit_bone
 
@@ -917,19 +928,19 @@ def _eval_flail_ball_pos(st: str, u_val: float, t_val: float, base_w: np.ndarray
         bob = float(np.sin(t_val * 10.0)) * 0.08 if 0.24 <= u_c <= 0.82 else 0.0
         pos = base_w + fwd_w * fwd_off + up_w * (lift_y + bob)
     elif st == "ANCHOR_YANK":
-        # Hurls ball WAY forward into dirt where it LOCKS stationary while his rigid body rockets forward like a missile!
+        # Hurls ball WAY forward into dirt where it LOCKS stationary while his rigid horizontal body Fox-Illusion dashes to meet it!
         if u_c < 0.28:
             th_u = u_c / 0.28
             ang_t = -1.55 + th_u * 1.45
-            pos = base_w + fwd_w * (float(np.cos(ang_t)) * 3.85) + up_w * (float(np.sin(ang_t)) * 1.15)
+            pos = base_w + fwd_w * (float(np.cos(ang_t)) * 4.35) + up_w * (float(np.sin(ang_t)) * 1.15)
         elif u_c <= 0.80:
-            # Anchor stays planted 4.25 units ahead as his missile-body rockets across to meet it!
-            pull_prog = heval(u_c, [(0.28, 0.0, 0.0), (0.44, 0.0, 0.0), (0.68, 1.0, 0.0), (0.80, 1.0, 0.0)])
-            dist_ahead = 4.25 * (1.0 - pull_prog) + 0.35 * pull_prog
-            pos = base_w + fwd_w * dist_ahead - up_w * 1.25
+            # Anchor stays planted 4.50 units ahead while he blink-dashes across in 0.46->0.58!
+            pull_prog = heval(u_c, [(0.28, 0.0, 0.0), (0.46, 0.0, 0.0), (0.58, 1.0, 0.0), (0.80, 1.0, 0.0)])
+            dist_ahead = 4.50 * (1.0 - pull_prog) + 0.35 * pull_prog
+            pos = base_w + fwd_w * dist_ahead - up_w * 0.95
         else:
             ret_u = (u_c - 0.80) / 0.20
-            pos = base_w + fwd_w * (0.35 * (1.0 - ret_u)) - up_w * (1.25 * (1.0 - ret_u) + 0.88 * ret_u)
+            pos = base_w + fwd_w * (0.35 * (1.0 - ret_u)) - up_w * (0.95 * (1.0 - ret_u) + 0.88 * ret_u)
     elif st == "NEWTON_CRADLE":
         # Swings ball out to mid-distance and holds taut while 2 phantom purple balls clack & launch!
         if u_c < 0.36:
@@ -1005,9 +1016,12 @@ def draw_candle_whip(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: 
     draw_fn(meshes["whip_handle"], hr, emissive=emissive)
 
     base_w = hr[:3, 3]
-    fwd_w = p_root[:3, 2]
     right_w = p_root[:3, 0]
     up_w = np.array([0.0, 1.0, 0.0], dtype=np.float32)
+    # Horizontal facing forward vector (stays dead-horizontal even when pelvis_pitch == +pi/2!)
+    _fc = np.cross(right_w, up_w)
+    _fn = float(np.linalg.norm(_fc))
+    fwd_w = (_fc / _fn).astype(np.float32) if _fn > 1e-4 else p_root[:3, 2]
 
     is_legacy_whip = st in ("WHIP_CRACK", "IVY_SHATTER_SWEEP", "BELMONT_SLAM")
     ball_pos = base_w - up_w * 0.88
@@ -1114,18 +1128,31 @@ def draw_candle_whip(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: 
                             imp_u = (cu - 0.88) / 0.12
                             _draw_psychic_ring(draw_fn, meshes, tgt_p + up_w * 0.08, 0.15 + imp_u * 0.68, emissive=1.50, alpha=0.72 * (1.0 - imp_u))
 
-        # --- SURREAL MOVE 2: ANCHOR YANK SHOCKWAVE + MISSILE SPEED RINGS! ---
+        # --- SURREAL MOVE 2: ANCHOR YANK SHOCKWAVE + MELEE FOX/FALCO SIDE-B ILLUSION TRAIL! ---
         if st == "ANCHOR_YANK" and 0.26 <= u_st <= 0.56:
             au = (u_st - 0.26) / 0.30
             _draw_psychic_ring(draw_fn, meshes, ball_pos, 0.28 + au * 1.55, emissive=1.50, alpha=0.78 * (1.0 - au))
-        if st == "ANCHOR_YANK" and 0.46 <= u_st <= 0.76:
-            # Supersonic Mewtwo purple speed-rings & sparks streaking behind his horizontal flying body!
+        if st == "ANCHOR_YANK" and 0.46 <= u_st <= 0.72:
+            # 5 crisp Melee Fox/Falco Side-B Illusion horizontal afterimages + supersonic purple speed streaks & rings!
+            fade_all = 1.0 if u_st <= 0.60 else max(0.0, 1.0 - (u_st - 0.60) / 0.12)
             body_ctr = p_root[:3, 3]
+            for gi in range(1, 6):
+                g_off = -fwd_w * (gi * 0.78)
+                g_m = mat4_translate(float(g_off[0]), float(g_off[1]), float(g_off[2])) @ p_root
+                g_alpha = max(0.08, (0.64 - gi * 0.10) * fade_all)
+                draw_fn(meshes["robe_lower"], g_m, emissive=1.35, alpha=g_alpha)
+                draw_fn(meshes["torso_upper"], g_m, emissive=1.45, alpha=g_alpha)
+                draw_fn(meshes["psychic_ghost"], mat4_translate(float(body_ctr[0] + g_off[0]), float(body_ctr[1] + g_off[1]), float(body_ctr[2] + g_off[2])) @ mat4_scale(1.25, 0.55, 1.85), emissive=1.50, alpha=g_alpha * 0.75)
+            # Horizontal laser-like purple speed streaks + sonic boom rings along the dash line!
+            for sli in range(3):
+                sl_y = (sli - 1) * 0.26
+                sl_x = (sli - 1) * 0.18
+                p_start = body_ctr - fwd_w * 3.85 + right_w * sl_x + up_w * sl_y
+                p_end = body_ctr + fwd_w * 0.45 + right_w * sl_x + up_w * sl_y
+                draw_fn(meshes["psychic_ring_seg"], make_limb_mat(p_start, p_end, 1.0), emissive=1.65, alpha=0.72 * fade_all)
             for mri in range(3):
-                mr_pos = body_ctr - fwd_w * (0.35 + mri * 0.62) + up_w * 0.10
-                _draw_psychic_ring(draw_fn, meshes, mr_pos, 0.42 + mri * 0.16, emissive=1.50, alpha=0.68 - mri * 0.18, rot_x=float(np.pi * 0.5))
-                sp_m = mr_pos + right_w * (float(np.sin(t * 28.0 + mri * 2.1)) * 0.45) + up_w * (float(np.cos(t * 25.0 + mri)) * 0.32)
-                draw_fn(meshes["psychic_spark"], mat4_translate(float(sp_m[0]), max(0.12, float(sp_m[1])), float(sp_m[2])) @ mat4_rot_y(t * 22.0 + mri), emissive=1.60, alpha=0.80 - mri * 0.18)
+                mr_pos = body_ctr - fwd_w * (0.45 + mri * 1.15)
+                _draw_psychic_ring(draw_fn, meshes, mr_pos, 0.36 + mri * 0.14, emissive=1.55, alpha=(0.72 - mri * 0.18) * fade_all, rot_x=float(np.pi * 0.5))
 
         # --- SURREAL MOVE 3: PHANTOM NEWTON'S CRADLE! ---
         if st == "NEWTON_CRADLE" and 0.34 <= u_st <= 0.88:
