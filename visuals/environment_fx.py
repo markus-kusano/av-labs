@@ -720,7 +720,7 @@ def make_leaf_crown_cluster(radius: float = 1.32, col=(1.0, 0.94, 0.98), seed: i
 # ---------------------------------------------------------------------------
 
 def _make_ruffled_petal_mesh(length: float, width: float, curl: float, col_base: tuple, col_tip: tuple) -> np.ndarray:
-    segs_u, segs_v = 6, 4
+    segs_u, segs_v = 8, 6
     grid = []
     for iu in range(segs_u + 1):
         u = iu / segs_u
@@ -729,7 +729,8 @@ def _make_ruffled_petal_mesh(length: float, width: float, curl: float, col_base:
         y_arch = math.sin(u * math.pi * 0.75) * (length * 0.34) - (u * u) * curl
         row = []
         for iv in range(segs_v + 1):
-            v = (iv / segs_v) * 2.0 - 1.0
+            v_tex = iv / segs_v
+            v = v_tex * 2.0 - 1.0
             x = v * w_u * 0.5
             cup = (v * v) * 0.055 * (1.0 - 0.5 * u)
             ruffle = math.sin(v * 4.2 + u * 3.0) * 0.032 * (u ** 1.3)
@@ -739,7 +740,7 @@ def _make_ruffled_petal_mesh(length: float, width: float, curl: float, col_base:
                 col_base[1] * (1.0 - u) + col_tip[1] * u,
                 col_base[2] * (1.0 - u) + col_tip[2] * u,
             )
-            row.append((x, y, z_u, c))
+            row.append((x, y, z_u, c, v_tex, u))
         grid.append(row)
 
     verts = []
@@ -753,39 +754,66 @@ def _make_ruffled_petal_mesh(length: float, width: float, curl: float, col_base:
             n = n / (float(np.linalg.norm(n)) + 1e-6)
             for tri in ((p00, p10, p11), (p00, p11, p01), (p00, p11, p10), (p00, p01, p11)):
                 for p in tri:
-                    verts.extend([p[0], p[1], p[2], float(n[0]), float(n[1]), float(n[2]), 0.5, 0.5, p[3][0], p[3][1], p[3][2]])
+                    verts.extend([p[0], p[1], p[2], float(n[0]), float(n[1]), float(n[2]), p[4], p[5], p[3][0], p[3][1], p[3][2]])
     return np.array(verts, dtype=np.float32)
 
 
 def build_rose_bulb_meshes(upload_mesh, make_lathe) -> dict:
-    bulb_col = (0.95, 0.78, 0.72)
-    neck_col = (0.86, 0.62, 0.66)
+    bulb_col = (0.98, 0.86, 0.82)
+    neck_col = (0.90, 0.74, 0.76)
     bulb = upload_mesh(make_lathe([
         (0.06, -0.04), (0.22, 0.04), (0.27, 0.14), (0.24, 0.26),
         (0.16, 0.37), (0.10, 0.46), (0.09, 0.54), (0.12, 0.60),
-    ], segs=10, color=bulb_col, rx_scale=1.04, rz_scale=0.96))
+    ], segs=12, color=bulb_col, rx_scale=1.04, rz_scale=0.96, uv_u_repeat=2.0))
     neck_wrap = upload_mesh(make_lathe([
         (0.14, 0.36), (0.11, 0.46), (0.13, 0.56),
-    ], segs=7, color=neck_col))
+    ], segs=8, color=neck_col, uv_u_repeat=2.0))
+    # Lush MHW sweeping tropical basal leaves & curled green calyx sepals!
+    basal_leaf = upload_mesh(_make_ruffled_petal_mesh(
+        length=0.86, width=0.40, curl=0.22,
+        col_base=(0.74, 0.94, 0.82), col_tip=(0.88, 1.00, 0.92),
+    ))
+    calyx_sepal = upload_mesh(_make_ruffled_petal_mesh(
+        length=0.44, width=0.22, curl=0.26,
+        col_base=(0.68, 0.92, 0.78), col_tip=(0.84, 0.98, 0.88),
+    ))
+    # 3-Tier sculpted translucent rose bloom (outer -> mid -> upright inner crown)!
     outer_petal = upload_mesh(_make_ruffled_petal_mesh(
-        length=0.68, width=0.56, curl=0.14,
-        col_base=(0.98, 0.64, 0.78), col_tip=(1.00, 0.84, 0.92),
+        length=0.72, width=0.58, curl=0.14,
+        col_base=(0.98, 0.74, 0.86), col_tip=(1.00, 0.92, 0.97),
     ))
     mid_petal = upload_mesh(_make_ruffled_petal_mesh(
-        length=0.44, width=0.38, curl=-0.16,
-        col_base=(0.95, 0.42, 0.64), col_tip=(1.00, 0.72, 0.84),
+        length=0.48, width=0.42, curl=-0.16,
+        col_base=(0.98, 0.56, 0.76), col_tip=(1.00, 0.84, 0.92),
+    ))
+    inner_petal = upload_mesh(_make_ruffled_petal_mesh(
+        length=0.30, width=0.28, curl=-0.24,
+        col_base=(0.98, 0.44, 0.68), col_tip=(1.00, 0.78, 0.88),
     ))
     rose_core = upload_mesh(make_lathe([
         (0.06, 0.00), (0.15, 0.09), (0.16, 0.20), (0.11, 0.30), (0.04, 0.36), (0.01, 0.38),
-    ], segs=8, color=(0.96, 0.34, 0.58), rx_scale=1.05, rz_scale=0.95))
+    ], segs=10, color=(0.98, 0.42, 0.66), rx_scale=1.05, rz_scale=0.95, uv_u_repeat=2.0))
+    # Bioluminescent glowing stamens & drifting pollen spore motes!
+    stamen_stem = upload_mesh(make_lathe([
+        (0.012, 0.00), (0.009, 0.14), (0.006, 0.28),
+    ], segs=5, color=(1.00, 0.88, 0.74)))
+    stamen_tip = upload_mesh(make_lathe([
+        (0.004, -0.022), (0.024, 0.0), (0.004, 0.022),
+    ], segs=6, color=(1.00, 0.94, 0.62)))
+    pollen_mote = upload_mesh(make_lathe([
+        (0.003, -0.018), (0.018, 0.0), (0.003, 0.018),
+    ], segs=5, color=(1.00, 0.82, 0.94)))
     return {
         "bulb": bulb, "neck_wrap": neck_wrap,
-        "outer_petal": outer_petal, "mid_petal": mid_petal, "rose_core": rose_core,
+        "basal_leaf": basal_leaf, "calyx_sepal": calyx_sepal,
+        "outer_petal": outer_petal, "mid_petal": mid_petal, "inner_petal": inner_petal,
+        "rose_core": rose_core, "stamen_stem": stamen_stem, "stamen_tip": stamen_tip,
+        "pollen_mote": pollen_mote,
     }
 
 
 class RoseBulbField:
-    """Scatters sparse Flowery Carrot-Bulb Rose landmarks beside the trail."""
+    """Scatters sparse lush MHW-style Flowery Carrot-Bulb Rose landmarks beside the trail."""
 
     def __init__(self, terrain_h_fn, is_pond_fn=None, seed: int = 4242):
         rng = np.random.default_rng(seed)
@@ -806,25 +834,64 @@ class RoseBulbField:
 
     def draw(self, draw_fn, meshes: dict, t: float, cam_pos) -> None:
         cx, cz = float(cam_pos[0]), float(cam_pos[2])
+        _btex = meshes.get("bulb_tex")
+        _ptex = meshes.get("petal_tex")
+        _ltex = meshes.get("leaf_tex")
         for x, y, z, sc, yaw, ph in self.plants:
             if abs(z - cz) > 38.0 or abs(x - cx) > 30.0:
                 continue
             sway_x = math.sin(t * 1.4 + ph) * 0.06
             sway_z = math.cos(t * 1.1 + ph) * 0.05
             base_m = mat4_translate(x, y, z) @ mat4_rot_y(yaw) @ mat4_rot_x(sway_x) @ mat4_rot_z(sway_z) @ mat4_scale(sc, sc, sc)
-            draw_fn(meshes["bulb"], base_m, emissive=0.06)
-            draw_fn(meshes["neck_wrap"], base_m, emissive=0.08)
+            draw_fn(meshes["bulb"], base_m, tex=_btex, emissive=0.06)
+            draw_fn(meshes["neck_wrap"], base_m, tex=_btex, emissive=0.08)
+
+            # 1. Sweeping lush basal tropical leaves radiating out from the bulb base
+            for li in range(5):
+                lang = (li / 5.0) * 2.0 * math.pi + 0.42
+                l_sw = 0.06 * math.sin(t * 1.7 + ph + li * 1.3)
+                lm = base_m @ mat4_translate(0.0, 0.08, 0.0) @ mat4_rot_y(lang) @ mat4_rot_x(0.32 + l_sw)
+                draw_fn(meshes["basal_leaf"], lm, tex=_ltex, emissive=0.14)
+
             bloom_m = base_m @ mat4_translate(0.0, 0.55, 0.0)
             breathe = 1.0 + 0.05 * math.sin(t * 1.8 + ph)
+
+            # 2. Curled leafy calyx sepals cradling the underside of the rose bloom
+            for si in range(5):
+                sang = (si / 5.0) * 2.0 * math.pi + 0.52
+                sm = bloom_m @ mat4_translate(0.0, -0.02, 0.0) @ mat4_rot_y(sang) @ mat4_rot_x(0.55)
+                draw_fn(meshes["calyx_sepal"], sm, tex=_ltex, emissive=0.16)
+
+            # 3. 3-Tier sculpted translucent rose bloom (veined silky petals + backlit subsurface glow!)
             for pi in range(5):
                 ang = (pi / 5.0) * 2.0 * math.pi + 0.2
                 pm = bloom_m @ mat4_rot_y(ang) @ mat4_rot_x(0.18 + 0.06 * math.sin(t * 2.0 + ph + pi)) @ mat4_scale(breathe, 1.0, breathe)
-                draw_fn(meshes["outer_petal"], pm, emissive=0.22)
-            for mi in range(4):
-                ang = (mi / 4.0) * 2.0 * math.pi + 0.65
-                mm = bloom_m @ mat4_translate(0.0, 0.05, 0.0) @ mat4_rot_y(ang) @ mat4_rot_x(-0.55) @ mat4_scale(breathe, breathe, breathe)
-                draw_fn(meshes["mid_petal"], mm, emissive=0.28)
-            draw_fn(meshes["rose_core"], bloom_m @ mat4_translate(0.0, 0.06, 0.0) @ mat4_rot_y(t * 0.25 + ph), emissive=0.38)
+                draw_fn(meshes["outer_petal"], pm, tex=_ptex, emissive=0.30)
+            for mi in range(5):
+                ang = (mi / 5.0) * 2.0 * math.pi + 0.65
+                mm = bloom_m @ mat4_translate(0.0, 0.05, 0.0) @ mat4_rot_y(ang) @ mat4_rot_x(-0.52) @ mat4_scale(breathe, breathe, breathe)
+                draw_fn(meshes["mid_petal"], mm, tex=_ptex, emissive=0.38)
+            for ii in range(4):
+                ang = (ii / 4.0) * 2.0 * math.pi + 0.30
+                im_m = bloom_m @ mat4_translate(0.0, 0.11, 0.0) @ mat4_rot_y(ang) @ mat4_rot_x(-0.98) @ mat4_scale(breathe, breathe, breathe)
+                draw_fn(meshes["inner_petal"], im_m, tex=_ptex, emissive=0.46)
+            draw_fn(meshes["rose_core"], bloom_m @ mat4_translate(0.0, 0.06, 0.0) @ mat4_rot_y(t * 0.25 + ph), tex=_ptex, emissive=0.52)
+
+            # 4. Delicate curved stamens with glowing bioluminescent pollen tips!
+            for sti in range(6):
+                st_ang = (sti / 6.0) * 2.0 * math.pi + ph
+                st_sw = 0.08 * math.sin(t * 2.4 + sti * 1.1 + ph)
+                stm = bloom_m @ mat4_translate(0.0, 0.22, 0.0) @ mat4_rot_y(st_ang) @ mat4_rot_x(0.32 + st_sw)
+                draw_fn(meshes["stamen_stem"], stm, emissive=0.32)
+                draw_fn(meshes["stamen_tip"], stm @ mat4_translate(0.0, 0.28, 0.0), emissive=1.65)
+
+            # 5. Gently spiraling bioluminescent pollen spores rising out of each rose!
+            for mti in range(3):
+                mu = (t * 0.28 + ph * 0.17 + mti * 0.333) % 1.0
+                ma = t * 1.8 + mti * 2.1 + ph
+                mr = 0.14 + mu * 0.26
+                mm_p = bloom_m @ mat4_translate(math.cos(ma) * mr, 0.24 + mu * 0.72, math.sin(ma) * mr)
+                draw_fn(meshes["pollen_mote"], mm_p, emissive=1.85, alpha=math.sin(mu * math.pi) * 0.85)
 
 
 # ---------------------------------------------------------------------------

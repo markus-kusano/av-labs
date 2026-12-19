@@ -91,13 +91,16 @@ from environment_fx import (
 )
 from fur_fx import (
     ShellFurRenderer,
+    make_botanical_leaf_texture,
     make_burlap_sack_texture,
+    make_carrot_bulb_texture,
     make_chainmail_hires,
     make_crochet_hat_hires,
     make_filigree_armor_texture,
     make_forest_ground_hires,
     make_plush_eye_texture,
     make_reindeer_coat_texture,
+    make_rose_petal_texture,
     make_scratched_sword_texture,
     make_sherpa_curl_texture,
     make_statue_stone_texture,
@@ -1705,6 +1708,20 @@ def main():
     god_rays = GodRaySystem(ctx, terrain_h, seed=909)
     water_fx = WaterRenderer(ctx)
     rose_bulb_meshes = build_rose_bulb_meshes(upload_mesh, make_lathe)
+    tex_bulb = ctx.texture((256, 256), 3, make_carrot_bulb_texture(256, seed=505).tobytes())
+    tex_bulb.build_mipmaps()
+    tex_bulb.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
+    tex_bulb.repeat_x = True
+    tex_bulb.repeat_y = True
+    tex_petal = ctx.texture((256, 256), 3, make_rose_petal_texture(256, seed=606).tobytes())
+    tex_petal.build_mipmaps()
+    tex_petal.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
+    tex_bot_leaf = ctx.texture((256, 256), 3, make_botanical_leaf_texture(256, seed=707).tobytes())
+    tex_bot_leaf.build_mipmaps()
+    tex_bot_leaf.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
+    rose_bulb_meshes["bulb_tex"] = tex_bulb
+    rose_bulb_meshes["petal_tex"] = tex_petal
+    rose_bulb_meshes["leaf_tex"] = tex_bot_leaf
     rose_bulbs = RoseBulbField(terrain_h, is_pond_fn=_is_in_pond, seed=4242)
     tex_bush_leaves = ctx.texture((64, 64), 3, make_pastel_green_bush_texture().tobytes())
     tex_bush_leaves.filter = (moderngl.NEAREST, moderngl.NEAREST)

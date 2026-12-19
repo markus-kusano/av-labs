@@ -728,3 +728,100 @@ def make_crochet_hat_hires(size: int = 256) -> Image.Image:
             d.ellipse([cx + ox - 16, cy + oy - 15, cx + ox + 16, cy + oy + 15], fill=(228, 36, 68), outline=(142, 18, 40), width=2)
             d.ellipse([cx + ox - 9, cy + oy - 9, cx + ox - 1, cy + oy - 1], fill=(255, 196, 212))
     return im
+
+
+def make_carrot_bulb_texture(size: int = 256, seed: int = 505) -> Image.Image:
+    """Organic MHW fibrous root-bulb skin with horizontal tuber rings, vertical fibers & earthy base soil."""
+    rng = np.random.default_rng(seed)
+    y_g, x_g = np.mgrid[0:size, 0:size].astype(np.float32) / float(size)
+    # Warm pastel peach-rose bulb fading to earthy lavender-plum soil staining near bottom (y_g > 0.72)
+    soil = np.clip((y_g - 0.62) / 0.38, 0.0, 1.0)
+    rings = 0.07 * np.sin(y_g * 2.0 * np.pi * 16.0 + np.sin(x_g * 2.0 * np.pi * 3.0) * 0.9)
+    fibers = 0.05 * np.sin(x_g * 2.0 * np.pi * 24.0 + y_g * 8.0)
+    val = np.clip(0.86 + rings + fibers, 0.55, 1.0)
+    arr = np.zeros((size, size, 3), dtype=np.float32)
+    arr[:, :, 0] = (val * 244.0) * (1.0 - soil * 0.42) + 116.0 * (soil * 0.42)
+    arr[:, :, 1] = (val * 194.0) * (1.0 - soil * 0.48) + 88.0 * (soil * 0.48)
+    arr[:, :, 2] = (val * 184.0) * (1.0 - soil * 0.30) + 132.0 * (soil * 0.30)
+    im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+    d = ImageDraw.Draw(im)
+    # Crisp horizontal carrot root-creases & tiny rootlet hairs
+    for _ in range(44):
+        ry = int(rng.integers(14, size - 14))
+        rx0 = int(rng.integers(0, size - 36))
+        rw = int(rng.integers(24, 96))
+        d.line([(rx0, ry), (rx0 + rw, ry + int(rng.integers(-3, 4)))], fill=(154, 96, 108), width=2)
+        d.line([(rx0, ry + 2), (rx0 + rw, ry + 2 + int(rng.integers(-2, 3)))], fill=(255, 224, 218), width=1)
+    # Subtle earthy soil speckles near root base
+    for _ in range(180):
+        sx = int(rng.integers(0, size))
+        sy = int(rng.integers(int(size * 0.58), size))
+        r = int(rng.integers(1, 4))
+        d.ellipse([sx - r, sy - r, sx + r, sy + r], fill=(104, 72, 112))
+    return im
+
+
+def make_rose_petal_texture(size: int = 256, seed: int = 606) -> Image.Image:
+    """Lush MHW silky rose petal: deep magenta throat -> pastel blush edge, delicate veins & glistening dewdrops!"""
+    rng = np.random.default_rng(seed)
+    y_g, x_g = np.mgrid[0:size, 0:size].astype(np.float32) / float(size)
+    # y_g = 0 at petal base (deep luminous magenta-rose), y_g = 1 at ruffled tip (soft luminous pastel blush!)
+    edge_soft = 1.0 - 0.14 * ((x_g - 0.5) * 2.0) ** 2
+    arr = np.zeros((size, size, 3), dtype=np.float32)
+    arr[:, :, 0] = (232.0 + 23.0 * y_g) * edge_soft
+    arr[:, :, 1] = (92.0 + 128.0 * (y_g ** 0.78)) * edge_soft
+    arr[:, :, 2] = (154.0 + 88.0 * (y_g ** 0.82)) * edge_soft
+    im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+    d = ImageDraw.Draw(im)
+    # Delicate branching botanical veins radiating upward from petal base (cx, 0)
+    cx = size // 2
+    for vi in range(-7, 8):
+        pts = [(cx + vi * 4, 0)]
+        px, py = float(cx + vi * 4), 0.0
+        for step in range(1, 9):
+            u = step / 8.0
+            px = cx + vi * (4.0 + u * 16.5) + math.sin(u * 4.5 + vi) * 3.5
+            py = u * size
+            pts.append((px, py))
+        vcol = (255, 206, 232) if abs(vi) <= 2 else (218, 118, 168)
+        d.line(pts, fill=vcol, width=2 if vi == 0 else 1)
+    # Glistening MHW dewdrops resting on the silky petal surface!
+    for _ in range(14):
+        dx = int(rng.integers(26, size - 26))
+        dy = int(rng.integers(32, size - 24))
+        dr = int(rng.integers(3, 7))
+        d.ellipse([dx - dr, dy - dr + 1, dx + dr, dy + dr + 1], fill=(176, 86, 134))
+        d.ellipse([dx - dr, dy - dr, dx + dr, dy + dr], fill=(255, 224, 242))
+        d.ellipse([dx - dr + 1, dy - dr + 1, dx - dr + 4, dy - dr + 4], fill=(255, 255, 255))
+    return im
+
+
+def make_botanical_leaf_texture(size: int = 256, seed: int = 707) -> Image.Image:
+    """Lush MHW pastel-mint tropical leaf with pale midrib, feathery lateral veins & dew highlights."""
+    rng = np.random.default_rng(seed)
+    y_g, x_g = np.mgrid[0:size, 0:size].astype(np.float32) / float(size)
+    dist_mid = np.abs(x_g - 0.5) * 2.0
+    arr = np.zeros((size, size, 3), dtype=np.float32)
+    # Deeper sage-emerald along outer edges -> luminous mint-pastel near midrib & tip
+    arr[:, :, 0] = 136.0 + 48.0 * y_g - 28.0 * dist_mid
+    arr[:, :, 1] = 204.0 + 38.0 * y_g - 32.0 * dist_mid
+    arr[:, :, 2] = 162.0 + 36.0 * y_g - 24.0 * dist_mid
+    im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+    d = ImageDraw.Draw(im)
+    cx = size // 2
+    # Pale luminous central midrib
+    d.line([(cx, 0), (cx, size)], fill=(224, 252, 234), width=5)
+    d.line([(cx + 3, 0), (cx + 3, size)], fill=(92, 152, 118), width=2)
+    # Feathery diagonal lateral veins curving toward the leaf tip
+    for ly in range(18, size - 12, 22):
+        for s in (-1, 1):
+            d.line([(cx, ly), (cx + s * 64, ly + 22), (cx + s * 118, ly + 30)], fill=(198, 242, 214), width=2)
+            d.line([(cx, ly + 2), (cx + s * 64, ly + 24)], fill=(96, 156, 122), width=1)
+    # Tiny glistening dew droplets
+    for _ in range(10):
+        dx = int(rng.integers(32, size - 32))
+        dy = int(rng.integers(24, size - 24))
+        dr = int(rng.integers(3, 6))
+        d.ellipse([dx - dr, dy - dr, dx + dr, dy + dr], fill=(232, 255, 244))
+        d.ellipse([dx - dr + 1, dy - dr + 1, dx - dr + 3, dy - dr + 3], fill=(255, 255, 255))
+    return im
