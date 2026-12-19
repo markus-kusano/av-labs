@@ -10,9 +10,11 @@ Stage 17M: Endless Procedural Shadow Forest + Disappearing Tunnel + AI Combat Lo
 """
 import os
 from pathlib import Path
+import queue
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import numpy as np
 import moderngl
@@ -1913,6 +1915,19 @@ def main():
         "-c:a", "aac", "-b:a", "192k", "-shortest", OUT_MP4,
     ]
     proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stderr=ffmpeg_log)
+    # Double-buffered OpenGL PBOs + background FFmpeg writer thread so GPU renders frame N+1 while frame N streams!
+    _pbos = [ctx.buffer(reserve=W * H * 3), ctx.buffer(reserve=W * H * 3)]
+    _frame_q = queue.Queue(maxsize=4)
+    def _ffmpeg_writer():
+        while True:
+            chunk = _frame_q.get()
+            if chunk is None:
+                _frame_q.task_done()
+                break
+            proc.stdin.write(chunk)
+            _frame_q.task_done()
+    _writer_t = threading.Thread(target=_ffmpeg_writer, daemon=True)
+    _writer_t.start()
 
     num_frames = int(FPS * DURATION)
     proj = mat4_perspective(52.0, W / H, 0.15, 160.0)
@@ -2242,25 +2257,36 @@ def main():
     if DEMO_LEVEL:
         player_hp = max_hp
         player_hp_trail = max_hp
-        estus_flasks = 8
+        estus_flasks = 9
         tex_hud.write(make_hud_hearts_image(player_hp, max_hp, player_stamina, max_stamina, hp_trail=player_hp_trail).tobytes())
-        level_stages = [
-            ("STAGE 1/6: MR. MINION", MR_MINION_SPEC, mr_minion_meshes, 45),
-            ("STAGE 2/6: MR. BIG", MR_BIG_SPEC, mr_big_meshes, 55),
-            ("STAGE 3/6: CANDLE-WRAITH (BAG & STICK)", CANDLE_SACK_SPEC, candle_wraith_meshes, 55),
-            ("STAGE 4/6: CANDLE-WRAITH (FLAIL & WREATH)", CANDLE_WHIP_SPEC, candle_wraith_meshes, 60),
-            ("STAGE 5/6: HAM BEAR", HAM_BEAR_SPEC, ham_bear_meshes, 75),
-            ("FINAL BOSS: MR. MOLE", MR_MOLE_SPEC, mr_mole_meshes, 160),
-        ]
+        if DURATION >= 240.0:
+            # 5-minute full cinema showcase pacing (~30-45s per encounter + ~80s Boss Mr. Mole finale!)
+            level_stages = [
+                ("STAGE 1/6: MR. MINION", MR_MINION_SPEC, mr_minion_meshes, 75),
+                ("STAGE 2/6: MR. BIG", MR_BIG_SPEC, mr_big_meshes, 100),
+                ("STAGE 3/6: GIANT STATUE (BAG & STICK)", CANDLE_SACK_SPEC, candle_wraith_meshes, 105),
+                ("STAGE 4/6: GIANT STATUE (FLAIL & WREATH)", CANDLE_WHIP_SPEC, candle_wraith_meshes, 115),
+                ("STAGE 5/6: HAM BEAR", HAM_BEAR_SPEC, ham_bear_meshes, 140),
+                ("FINAL BOSS: MR. MOLE", MR_MOLE_SPEC, mr_mole_meshes, 310),
+            ]
+        else:
+            level_stages = [
+                ("STAGE 1/6: MR. MINION", MR_MINION_SPEC, mr_minion_meshes, 45),
+                ("STAGE 2/6: MR. BIG", MR_BIG_SPEC, mr_big_meshes, 55),
+                ("STAGE 3/6: GIANT STATUE (BAG & STICK)", CANDLE_SACK_SPEC, candle_wraith_meshes, 55),
+                ("STAGE 4/6: GIANT STATUE (FLAIL & WREATH)", CANDLE_WHIP_SPEC, candle_wraith_meshes, 60),
+                ("STAGE 5/6: HAM BEAR", HAM_BEAR_SPEC, ham_bear_meshes, 75),
+                ("FINAL BOSS: MR. MOLE", MR_MOLE_SPEC, mr_mole_meshes, 160),
+            ]
         _ls_name, _ls_spec, _ls_meshes, _ls_hp = level_stages[0]
-        _hb0 = spawn_actor(_ls_spec, 0.0, -28.0, 0.0, terrain_h, _ls_meshes)
+        _hb0 = spawn_actor(_ls_spec, 0.0, -30.0, 0.0, terrain_h, _ls_meshes)
         _hb0["max_hp"] = _ls_hp
         _hb0["hp"] = _ls_hp
         _hb0["hp_trail"] = float(_ls_hp)
         _hb0["allow_death"] = True
         _hb0["idle_wait"] = True
         generic_enemies.append(_hb0)
-        print(f"  [0.0s] {_ls_name} spawned (HP {_ls_hp}) at z=-28.0", flush=True)
+        print(f"  [0.0s] {_ls_name} spawned (HP {_ls_hp}) at z=-30.0", flush=True)
     elif DEMO_FIGHT:
         player_hp = max_hp
         player_hp_trail = max_hp
@@ -3210,7 +3236,7 @@ def main():
                     continue
                 if ge.get("idle_wait", False):
                     _d_iw = float(np.hypot(ai_px - ge["x"], ai_pz - ge["z"]))
-                    if _d_iw > 10.5:
+                    if _d_iw > 11.5:
                         # Eerie standing patrol wait in the misty clearing until Mr. Teehee approaches!
                         ge["yaw"] = float(np.arctan2(ai_px - ge["x"], ai_pz - ge["z"]))
                         ge["pose"], _py_iw, _, _ = ge["spec"].eval_pose(ge["spec"].walk_state, 0.0, t * 1.4, t)
@@ -6431,8 +6457,9 @@ def main():
             if DEMO_LEVEL:
                 level_stage_t += dt_p
                 _p_dmg *= 1.55
-                if level_stage_idx < len(level_stages) - 1 and level_stage_t > 16.0:
-                    _p_dmg += 40.0
+                _stale_lim = 36.0 if DURATION >= 240.0 else 16.0
+                if level_stage_idx < len(level_stages) - 1 and level_stage_t > _stale_lim:
+                    _p_dmg += 42.0
             _p_poise = (equipped_weapon["heavy_poise_dmg"] if _is_hvy_p else equipped_weapon["light_poise_dmg"]) * player_stats.poise_dmg_mult(two_handed=True)
             _p_guard = (ai_state == "GUARD")
             _p_parry = (ai_state == "GUARD" and ai_timer < player_stats.parry_window)
@@ -6601,15 +6628,15 @@ def main():
                     generic_enemies = [ge for ge in generic_enemies if ge not in _finished_dying]
                     if not generic_enemies:
                         # Stage cleared! Breather heal + advance down the Shadow Forest trail to the next encounter!
-                        player_hp = min(max_hp, player_hp + max_hp * 0.48)
+                        player_hp = min(max_hp, player_hp + max_hp * 0.52)
                         player_stamina = max_stamina
-                        estus_flasks = min(8, estus_flasks + 1)
+                        estus_flasks = min(9, estus_flasks + 1)
                         level_stage_idx += 1
                         level_stage_t = 0.0
                         if level_stage_idx < len(level_stages):
                             _ls_name, _ls_spec, _ls_meshes, _ls_hp = level_stages[level_stage_idx]
-                            _nx = float(np.clip(ai_px + rng.uniform(-2.6, 2.6), -5.5, 5.5))
-                            _nz = ai_pz - 22.0
+                            _nx = float(np.clip(ai_px + rng.uniform(-2.8, 2.8), -5.5, 5.5))
+                            _nz = ai_pz - 28.0
                             _ng = spawn_actor(_ls_spec, _nx, _nz, 0.0, terrain_h, _ls_meshes)
                             _ng["max_hp"] = _ls_hp
                             _ng["hp"] = _ls_hp
@@ -6871,9 +6898,14 @@ def main():
             draw(boss_hud_quad, mat4_identity(), tex=tex_boss_hud, is_hud=1)
         ctx.enable(moderngl.DEPTH_TEST)
 
-        raw = out_fbo.read(components=3)
-        proc.stdin.write(raw)
+        out_fbo.read_into(_pbos[i & 1], components=3)
+        if i > 0:
+            _frame_q.put(_pbos[(i - 1) & 1].read())
 
+    if num_frames > 0:
+        _frame_q.put(_pbos[(num_frames - 1) & 1].read())
+    _frame_q.put(None)
+    _writer_t.join()
     proc.stdin.close()
     ret = proc.wait()
     ffmpeg_log.close()

@@ -253,7 +253,7 @@ void main() {
 class GrassField:
     """140,000 GPU-instanced 5-blade curved grass & undergrowth tufts with real shadow reception!"""
 
-    def __init__(self, ctx: moderngl.Context, terrain_h_fn, is_pond_fn=None, seed: int = 777, target_count: int = 140000):
+    def __init__(self, ctx: moderngl.Context, terrain_h_fn, is_pond_fn=None, seed: int = 777, target_count: int = 185000):
         self.ctx = ctx
         self.prog = ctx.program(vertex_shader=GRASS_VERT, fragment_shader=GRASS_FRAG)
 
@@ -292,7 +292,7 @@ class GrassField:
         rng = np.random.default_rng(seed)
         n_try = int(target_count * 1.25)
         xs = rng.uniform(-28.0, 28.0, size=n_try).astype(np.float32)
-        zs = rng.uniform(-165.0, 16.0, size=n_try).astype(np.float32)
+        zs = rng.uniform(-265.0, 16.0, size=n_try).astype(np.float32)
         # Gentle worn trail thinning right at x=0
         keep = ~((np.abs(xs) < 1.05) & (rng.random(n_try) < 0.55))
         xs, zs = xs[keep], zs[keep]
@@ -533,8 +533,8 @@ class GodRaySystem:
             (0.68, 0.86, 1.00),  # soft aurora sky-blue
             (1.00, 0.78, 0.92),  # warm pastel rose
         ]
-        for k in range(72):
-            z = 4.0 - k * 2.35 + float(rng.uniform(-1.2, 1.2))
+        for k in range(105):
+            z = 4.0 - k * 2.55 + float(rng.uniform(-1.2, 1.2))
             x = float(rng.uniform(-18.0, 18.0))
             if abs(x) < 1.8:
                 x += 2.8 if x >= 0 else -2.8
@@ -552,9 +552,9 @@ class GodRaySystem:
             (0.38, 1.00, 0.66),  # vibrant pastel green
         ]
         ff_data = []
-        for k in range(650):
+        for k in range(950):
             fx = float(rng.uniform(-22.0, 22.0))
-            fz = float(rng.uniform(-162.0, 14.0))
+            fz = float(rng.uniform(-262.0, 14.0))
             fy = float(terrain_h_fn(fx, fz)) + float(rng.uniform(0.32, 4.4))
             c = ff_palette[k % 3]
             fph = float(rng.uniform(0.0, 6.28))
@@ -572,9 +572,9 @@ class GodRaySystem:
 
         # 64 Low-Lying Drifting Silent-Hill Ground Mist Ribbons!
         mist_data = []
-        for k in range(64):
+        for k in range(96):
             mx = float(rng.uniform(-20.0, 20.0))
-            mz = float(rng.uniform(-158.0, 10.0))
+            mz = float(rng.uniform(-258.0, 10.0))
             my = float(terrain_h_fn(mx, mz)) + float(rng.uniform(0.28, 0.82))
             mrad = float(rng.uniform(4.2, 8.8))
             mph = float(rng.uniform(0.0, 6.28))
@@ -790,7 +790,7 @@ class RoseBulbField:
     def __init__(self, terrain_h_fn, is_pond_fn=None, seed: int = 4242):
         rng = np.random.default_rng(seed)
         self.plants = []
-        for z in np.arange(4.0, -155.0, -9.5):
+        for z in np.arange(4.0, -255.0, -9.5):
             for side in (-1.0, 1.0):
                 if rng.random() < 0.45:
                     continue

@@ -21,7 +21,7 @@ in vec3 in_col;
 
 uniform mat4 u_mvp;
 uniform mat4 u_model;
-uniform float u_shell_h;   // 0.0 (root) -> 1.0 (tip)
+uniform int u_num_shells;  // GPU-instanced via gl_InstanceID!
 uniform float u_fur_len;   // world/local extrusion length
 uniform float u_curl;      // helical coil amplitude
 uniform float u_time;
@@ -33,6 +33,7 @@ out vec3 v_col;
 out float v_h;
 
 void main() {
+    float shell_h = float(gl_InstanceID + 1) / float(max(1, u_num_shells));
     vec3 N = normalize(in_norm);
     // Build an orthonormal tangent frame around N for helical coil & droop displacement
     vec3 up_ref = abs(N.y) < 0.92 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
@@ -40,15 +41,15 @@ void main() {
     vec3 B = cross(N, T);
 
     // Subtle plush gravity droop + gentle wind breath on outer tips
-    float h2 = u_shell_h * u_shell_h;
+    float h2 = shell_h * shell_h;
     float sway = sin(u_time * 3.2 + in_pos.x * 7.0 + in_pos.y * 5.0) * 0.008 * h2;
-    vec3 pos = in_pos + N * (u_shell_h * u_fur_len);
+    vec3 pos = in_pos + N * (shell_h * u_fur_len);
     pos += T * sway - vec3(0.0, 0.012 * h2, 0.0);
 
     // Helical 3D coil offset for curly hair (Ham Bear!)
     if (u_curl > 0.01) {
-        float ang = u_shell_h * 5.2 + dot(in_pos, vec3(11.3, 17.7, 13.1));
-        float r_c = u_fur_len * 0.24 * u_curl * sin(u_shell_h * 3.14159);
+        float ang = shell_h * 5.2 + dot(in_pos, vec3(11.3, 17.7, 13.1));
+        float r_c = u_fur_len * 0.24 * u_curl * sin(shell_h * 3.14159);
         pos += (T * cos(ang) + B * sin(ang)) * r_c;
     }
 
@@ -57,7 +58,7 @@ void main() {
     v_world_pos = wp.xyz;
     v_norm = normalize(mat3(u_model) * N);
     v_col = in_col;
-    v_h = u_shell_h;
+    v_h = shell_h;
     gl_Position = u_mvp * vec4(pos, 1.0);
 }
 """
@@ -228,9 +229,9 @@ class ShellFurRenderer:
         self.prog["u_alpha"].value = float(alpha)
 
         n_shells = int(preset["shells"])
-        for si in range(1, n_shells + 1):
-            self.prog["u_shell_h"].value = si / float(n_shells)
-            fur_vao.render()
+        self.prog["u_num_shells"].value = n_shells
+        # Single GPU-instanced draw call for all 24-28 shells via gl_InstanceID!
+        fur_vao.render(instances=n_shells)
 
 
 def make_corkscrew_coil_mesh(
