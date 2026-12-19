@@ -326,6 +326,24 @@ def _draw_cloud_burst(draw_fn, meshes: dict, center: np.ndarray, prog: float, co
         draw_fn(meshes["sparkle_star"], mat4_translate(float(sp[0]), max(0.18, float(sp[1])), float(sp[2])) @ mat4_rot_y(t * 16.0 + ci), emissive=1.65, alpha=min(0.95, alpha + 0.15))
 
 
+def _mole_hash01(k: int, seed: int = 0) -> float:
+    n = (k * 374761393 + seed * 668265263) ^ ((k * 1274126177) >> 13)
+    n = (n * 1274126177) & 0xFFFFFFFF
+    return (n & 0xFFFF) / 65535.0
+
+
+def _mole_sh_glitch(t: float, slot_dur: float = 0.24, prob: float = 0.34, seed: int = 29) -> tuple:
+    """Brief Silent Hill / PS1 snap-twitch + chromatic glitch trigger."""
+    slot = int(t / slot_dur)
+    u = (t / slot_dur) - slot
+    if _mole_hash01(slot, seed) > prob:
+        return 0.0, 0.0
+    sign = 1.0 if _mole_hash01(slot, seed + 7) > 0.5 else -1.0
+    # Crisp 2-3 frame snap pulse
+    env = 1.0 if u < 0.28 else max(0.0, 1.0 - (u - 0.28) / 0.22)
+    return sign * env, float(np.sin(t * 95.0)) * env
+
+
 def _draw_falcon_glint(draw_fn, meshes: dict, pos: np.ndarray, scale: float, t: float, alpha: float = 0.95) -> None:
     """Crisp Captain-Falcon Forward-Smash 4-point cross-star anticipation glint!"""
     if scale <= 0.05 or alpha <= 0.02:
@@ -702,11 +720,29 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
             # Completely submerged underground beneath the rumbling dirt mound!
             return
 
-    # 1. Smooth Muscular Monty Mole Body Covered in Pulsing Pastel-Pink & Crimson-Red Pustules!
-    draw_fn(meshes["pelvis"], p_root, emissive=emissive)
-    draw_fn(meshes["torso_upper"], u_torso, emissive=emissive)
+    # 1. Smooth Muscular Monty Mole Body w/ Undulating Peristaltic Flesh-Waves + Silent Hill Glitch Ghosts!
+    wave_amp = 1.38 if phase2 else 1.0
+    # Peristaltic crawling bulge waves traveling vertically up his pelvis & torso!
+    pel_sx = 1.0 + 0.085 * wave_amp * float(np.sin(t * 6.8))
+    pel_sz = 1.0 + 0.095 * wave_amp * float(np.cos(t * 5.6 + 0.7))
+    tor_sx = 1.0 + 0.105 * wave_amp * float(np.sin(t * 6.8 - 1.3))
+    tor_sz = 1.0 + 0.115 * wave_amp * float(np.cos(t * 5.6 - 0.9))
+    tor_sy = 1.0 + 0.045 * wave_amp * float(np.sin(t * 8.2))
+    # Traveling vertical fever-pulse wave (y_band sweeping 0.0 -> 1.2)
+    fever_y = (t * (1.15 if phase2 else 0.75)) % 1.45 - 0.10
+    fever_em = 0.14 * wave_amp * (0.5 + 0.5 * float(np.sin(t * 9.5)))
+    draw_fn(meshes["pelvis"], p_root @ mat4_scale(pel_sx, 1.0, pel_sz), emissive=emissive + fever_em)
+    draw_fn(meshes["torso_upper"], u_torso @ mat4_scale(tor_sx, tor_sy, tor_sz), emissive=emissive + fever_em)
 
-    # Dense organic cluster of ~34 pulsing pastel-pink & crimson-red pustules scattered erratically across his ENTIRE body!
+    # Silent Hill / PS1 Chromatic Glitch-Ghost silhouettes flickering briefly around his body!
+    gl_val, gl_shud = _mole_sh_glitch(t, slot_dur=0.26 if not phase2 else 0.19, prob=0.34 if not phase2 else 0.52, seed=41)
+    if abs(gl_val) > 0.25:
+        gx = gl_val * 0.16 + gl_shud * 0.05
+        gz = gl_shud * 0.10
+        draw_fn(meshes["torso_upper"], u_torso @ mat4_translate(gx, 0.04, gz) @ mat4_scale(tor_sx * 1.05, tor_sy, tor_sz * 1.05), emissive=1.35, alpha=0.32 * abs(gl_val))
+        draw_fn(meshes["head"], h_root @ mat4_translate(-gx * 1.2, 0.02, -gz), emissive=1.45, alpha=0.34 * abs(gl_val))
+
+    # Dense organic cluster of 34 BOILING, CONTINUOUSLY-POPPING pustules + Fever-Pulse + Pustule Peekers!
     _sh_r = joints.get("shoulder_r", u_torso)
     _sh_l = joints.get("shoulder_l", u_torso)
     _th_r = joints.get("thigh_r", p_root)
@@ -735,14 +771,65 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
         (_sh_r,   (0.08, -0.14, 0.08), 0.95, 1), (_sh_l,   (-0.08, -0.18, 0.07), 1.02, 0),
         (_th_r,   (0.09, -0.16, 0.09), 0.98, 0), (_th_l,   (-0.09, -0.20, 0.08), 1.04, 1),
     )
+    hb_real = meshes.get("hb_real")
+    puff_keys_pop = ("puff_blood", "puff_green", "puff_yellow")
+    pop_speed = 1.48 if phase2 else 1.0
     for pi, (j_m, (px_p, py_p, pz_p), p_sc, p_kind) in enumerate(_pustule_spots):
-        throb = p_sc * (1.0 + 0.14 * float(np.sin(t * 7.5 + pi * 1.3)))
-        # Orient pustule slightly outward from the torso center
+        # Async boiling-skin pop cycle: swell (0->0.72) -> POP & spit droplets (0.72->0.86) -> regrow (0.86->1.0)!
+        period = (2.2 + (pi * 0.43) % 1.9) / pop_speed
+        cyc = (t / period + pi * 0.31) % 1.0
+        if cyc < 0.72:
+            swell = 0.62 + 1.18 * (cyc / 0.72) ** 1.4
+            is_popping = False
+        elif cyc < 0.86:
+            swell = 0.26
+            is_popping = True
+        else:
+            swell = 0.26 + 0.36 * ((cyc - 0.86) / 0.14)
+            is_popping = False
+
+        # Fever-pulse emissive wave sweeping up his body!
+        f_dist = abs(py_p - fever_y)
+        fever_flare = max(0.0, 1.0 - f_dist / 0.24) * (1.25 if phase2 else 0.85)
+        throb = p_sc * swell * (1.0 + 0.10 * float(np.sin(t * 11.0 + pi)))
         out_ang_y = float(np.arctan2(px_p, pz_p))
-        pm = j_m @ mat4_translate(px_p, py_p, pz_p) @ mat4_rot_y(out_ang_y) @ mat4_rot_x(1.35) @ mat4_scale(throb, throb, throb)
-        draw_fn(meshes["pustule_pink" if p_kind == 0 else "pustule_red"], pm, emissive=emissive + 0.18)
-        if pi % 3 == 0:
-            draw_fn(meshes["pustule_tip"], pm @ mat4_translate(0.0, 0.052, 0.0), emissive=emissive + 0.45)
+        # Subtle crawling peristaltic radial shift
+        r_crawl = 1.0 + 0.07 * wave_amp * float(np.sin(t * 6.8 - py_p * 3.5))
+        pm = j_m @ mat4_translate(px_p * r_crawl, py_p, pz_p * r_crawl) @ mat4_rot_y(out_ang_y) @ mat4_rot_x(1.35) @ mat4_scale(throb, throb, throb)
+        draw_fn(meshes["pustule_pink" if p_kind == 0 else "pustule_red"], pm, emissive=emissive + 0.20 + fever_flare)
+        if cyc > 0.45 and cyc < 0.72:
+            tip_sc = 0.7 + 0.9 * ((cyc - 0.45) / 0.27)
+            draw_fn(meshes["pustule_tip"], pm @ mat4_translate(0.0, 0.052, 0.0) @ mat4_scale(tip_sc, tip_sc, tip_sc), emissive=emissive + 0.95 + fever_flare)
+
+        # Active POP eruption: spits 2 tiny blood / pastel-green / pastel-yellow puffs straight outward!
+        if is_popping:
+            pu = (cyc - 0.72) / 0.14
+            w_p = (j_m @ np.array([px_p, py_p, pz_p, 1.0], dtype=np.float32))[:3]
+            w_dir = (j_m[:3, :3] @ np.array([px_p, 0.12, pz_p], dtype=np.float32))
+            wn = float(np.linalg.norm(w_dir)) + 1e-5
+            w_dir = w_dir / wn
+            for di in range(2):
+                dp = w_p + w_dir * (0.08 + pu * (0.48 + di * 0.24)) + up_w * (0.14 * pu - 0.22 * pu * pu + di * 0.08)
+                dsc = (0.45 + 0.40 * pu) * (1.0 - pu * 0.45)
+                draw_fn(meshes[puff_keys_pop[(pi + di) % 3]], mat4_translate(float(dp[0]), max(0.10, float(dp[1])), float(dp[2])) @ mat4_scale(dsc, dsc, dsc), emissive=0.75, alpha=0.86 * (1.0 - pu * 0.75))
+
+        # Pustule Peekers (teasing Phase 2!): periodic twitching Ham-Bear eye/paw or crimson tendril poking out of select pustules!
+        if pi in (0, 1, 5, 10, 11, 22, 23):
+            pk_period = 2.6 if not phase2 else 1.25
+            pk_u = (t / pk_period + pi * 0.37) % 1.0
+            if pk_u < 0.28:
+                pk_ext = float(np.sin((pk_u / 0.28) * np.pi)) * 0.34
+                w_p = (j_m @ np.array([px_p, py_p, pz_p, 1.0], dtype=np.float32))[:3]
+                w_dir = (j_m[:3, :3] @ np.array([px_p, 0.08, pz_p], dtype=np.float32))
+                w_dir = w_dir / (float(np.linalg.norm(w_dir)) + 1e-5)
+                wig = right_w * (float(np.sin(t * 44.0 + pi)) * 0.07)
+                tip_pk = w_p + w_dir * pk_ext + wig
+                draw_fn(meshes["hb_tendril"], make_limb_mat(w_p, tip_pk, 1.0) @ mat4_scale(0.65, 1.0, 0.65), emissive=emissive + 0.35)
+                if hb_real is not None:
+                    if pi % 2 == 0:
+                        draw_fn(hb_real["eye_ring"], mat4_translate(float(tip_pk[0]), float(tip_pk[1]), float(tip_pk[2])) @ mat4_scale(1.25, 1.25, 1.25), emissive=1.25)
+                    else:
+                        draw_fn(hb_real["hand"], mat4_translate(float(tip_pk[0]), float(tip_pk[1]), float(tip_pk[2])) @ mat4_rot_y(t * 14.0) @ mat4_scale(0.75, 0.75, 0.75), emissive=emissive + 0.25)
 
     # Limbs + digging claws + thick mole feet
     draw_limbs(draw_fn, joints, meshes, emissive=emissive)
@@ -753,15 +840,17 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
             for cx in (-0.06, 0.0, 0.06):
                 draw_fn(meshes["claw"], fm @ mat4_translate(cx, -0.02, 0.24) @ mat4_rot_x(1.35), emissive=emissive)
 
-    # 2. Iconic Monty Mole Head: Puffy White Cheeks + Glossy Black Nose + Buck Teeth + Smug ^ ^ Eyes + Whiskers!
-    draw_fn(meshes["head"], h_root, emissive=emissive)
-    draw_fn(meshes["nose"], h_root @ mat4_translate(0.0, 0.20, 0.23), emissive=emissive + 0.08)
+    # 2. Iconic Monty Mole Head w/ eerie Silent Hill snap-twitch (snaps violently then instantly returns to serene ^ ^!)
+    h_tw_v, h_tw_s = _mole_sh_glitch(t, slot_dur=0.28 if not phase2 else 0.20, prob=0.26 if not phase2 else 0.44, seed=73)
+    h_draw = h_root @ mat4_rot_y(h_tw_v * 0.42) @ mat4_rot_z(h_tw_s * 0.24)
+    draw_fn(meshes["head"], h_draw, emissive=emissive)
+    draw_fn(meshes["nose"], h_draw @ mat4_translate(0.0, 0.20, 0.23), emissive=emissive + 0.08)
     for sx in (-1.0, 1.0):
-        draw_fn(meshes["cheek"], h_root @ mat4_translate(sx * 0.115, 0.12, 0.195), emissive=emissive + 0.05)
-        draw_fn(meshes["tooth"], h_root @ mat4_translate(sx * 0.026, 0.035, 0.225), emissive=emissive + 0.10)
-        draw_fn(meshes["squint_eye"], h_root @ mat4_translate(sx * 0.085, 0.265, 0.215) @ mat4_rot_z(sx * 0.34), emissive=emissive)
+        draw_fn(meshes["cheek"], h_draw @ mat4_translate(sx * 0.115, 0.12, 0.195), emissive=emissive + 0.05)
+        draw_fn(meshes["tooth"], h_draw @ mat4_translate(sx * 0.026, 0.035, 0.225), emissive=emissive + 0.10)
+        draw_fn(meshes["squint_eye"], h_draw @ mat4_translate(sx * 0.085, 0.265, 0.215) @ mat4_rot_z(sx * 0.34), emissive=emissive)
         for wy, wa in ((0.145, 0.14), (0.105, -0.10)):
-            draw_fn(meshes["whisker"], h_root @ mat4_translate(sx * 0.22, wy, 0.17) @ mat4_rot_z(sx * wa), emissive=emissive)
+            draw_fn(meshes["whisker"], h_draw @ mat4_translate(sx * 0.22, wy, 0.17) @ mat4_rot_z(sx * wa), emissive=emissive)
 
     springs = _ensure_mole_springs(actor, p_root, u_torso)
 
