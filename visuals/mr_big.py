@@ -394,17 +394,21 @@ def eval_mr_big_pose(state: str, u: float, wph: float, t: float) -> tuple:
             pose.arm_r = ArmPose(mode="fk", swing=0.85, yaw=0.55, roll=0.45, elbow=0.85)
             pose.arm_l = ArmPose(mode="fk", swing=0.85, yaw=-0.55, roll=-0.45, elbow=0.85)
         elif u < 0.88:
-            # SUPERSONIC ZOOM HEADBUTT!! Dead-horizontal rocket launch forward!
+            # HEAD-DOWN FORWARD RAMMING CHARGE!! Bent forward ~45 deg charging headfirst on pumping stubby legs!
             zu = (u - 0.70) / 0.18
-            step_d = 2.23 + heval(zu, [(0.00, 0.0, 0.0), (0.45, 2.65, 16.0), (0.80, 2.85, 0.0), (1.00, 2.65, 0.0)])
-            py_off = heval(zu, [(0.00, 0.18, 0.0), (0.35, 0.68, 0.0), (0.75, 0.56, 0.0), (1.00, 0.28, 0.0)])
-            pose.pelvis_pitch = heval(zu, [(0.00, 1.38, 0.0), (0.72, 1.42, 0.0), (1.00, 0.35, 0.0)])
-            pose.torso_lean = 0.0
-            pose.leg_l_ang, pose.leg_r_ang = -0.65, -0.58
-            pose.knee_l_ang, pose.knee_r_ang = 0.15, 0.15
-            # Arms swept straight back like torpedo fins!
-            pose.arm_r = ArmPose(mode="fk", swing=1.15, yaw=0.18, roll=0.22, elbow=0.12)
-            pose.arm_l = ArmPose(mode="fk", swing=1.15, yaw=-0.18, roll=-0.22, elbow=0.12)
+            step_d = 2.23 + heval(zu, [(0.00, 0.0, 0.0), (0.48, 2.65, 16.0), (0.82, 2.88, 0.0), (1.00, 2.68, 0.0)])
+            sprint_s = float(np.sin(zu * 5.0 * np.pi))
+            py_off = heval(zu, [(0.00, 0.18, 0.0), (0.35, 0.28, 0.0), (0.80, 0.26, 0.0), (1.00, 0.28, 0.0)]) + abs(sprint_s) * 0.05
+            # Bent forward ~45 deg (not totally sideways/horizontal!) with crown & forehead leading the charge!
+            pose.pelvis_pitch = heval(zu, [(0.00, 0.56, 0.0), (0.68, 0.68, 0.0), (1.00, 0.28, 0.0)])
+            pose.torso_lean = 0.24
+            pose.rag_roll = sprint_s * 0.12
+            # Stubby legs furiously pumping underneath while charging forward!
+            pose.leg_l_ang, pose.leg_r_ang = -sprint_s * 0.65, sprint_s * 0.65
+            pose.knee_l_ang, pose.knee_r_ang = 0.38 + max(0.0, -sprint_s * 0.45), 0.38 + max(0.0, sprint_s * 0.45)
+            # Arms swept back behind his chubby body like a charging ram!
+            pose.arm_r = ArmPose(mode="fk", swing=1.08, yaw=0.28, roll=0.35, elbow=0.25)
+            pose.arm_l = ArmPose(mode="fk", swing=1.08, yaw=-0.28, roll=-0.35, elbow=0.25)
             hit_bone = "headbutt"
         else:
             # Comical bouncy recoil hop back onto his stubby feet!
