@@ -56,8 +56,8 @@ MR_MOLE_RIG = RigSpec(
     shin_len=0.42,
     waist_y=0.48,
     neck_y=1.10,
-    height_scale=1.65,
-    root_scale=1.52,
+    height_scale=2.15,
+    root_scale=2.02,
     hand_offset_y=-0.36,
     hand_offset_z=0.05,
     grip_offset_y=-0.35,
@@ -337,9 +337,9 @@ def _draw_cloud_burst(draw_fn, meshes: dict, center: np.ndarray, prog: float, co
         cp = np.array([float(center[0]) + float(np.cos(ang)) * r, max(0.14, float(center[1]) + y), float(center[2]) + float(np.sin(ang)) * r], dtype=np.float32)
         sc = (0.75 + ease * 1.15) * (1.0 - prog * 0.35)
         draw_fn(meshes["cloud_puff"], mat4_translate(float(cp[0]), float(cp[1]), float(cp[2])) @ mat4_rot_y(t * 4.0 + ci) @ mat4_scale(sc, sc * 0.85, sc), emissive=0.45, alpha=alpha)
-        # Sparkling star motes shooting out of the cloud burst!
+        # Sparkling HDR diamond star motes shooting out of the cloud burst!
         sp = cp + np.array([float(np.cos(ang + 0.3)) * 0.35, 0.35 + 0.25 * float(np.sin(t * 22.0 + ci)), float(np.sin(ang + 0.3)) * 0.35], dtype=np.float32)
-        draw_fn(meshes["sparkle_star"], mat4_translate(float(sp[0]), max(0.18, float(sp[1])), float(sp[2])) @ mat4_rot_y(t * 16.0 + ci), emissive=1.65, alpha=min(0.95, alpha + 0.15))
+        draw_fn(meshes["sparkle_star"], mat4_translate(float(sp[0]), max(0.18, float(sp[1])), float(sp[2])) @ mat4_rot_y(t * 16.0 + ci) @ mat4_scale(1.18, 1.18, 1.18), emissive=2.45, alpha=min(0.98, alpha + 0.20))
 
 
 def _mole_hash01(k: int, seed: int = 0) -> float:
@@ -370,13 +370,22 @@ def _rogue_ham_u(t: float, idx: int, is_top: bool) -> float:
 
 
 def _draw_falcon_glint(draw_fn, meshes: dict, pos: np.ndarray, scale: float, t: float, alpha: float = 0.95) -> None:
-    """Crisp Captain-Falcon Forward-Smash 4-point cross-star anticipation glint!"""
+    """Cinema HDR Captain-Falcon 8-point prismatic lens-flare burst + glowing core & halo ring!"""
     if scale <= 0.05 or alpha <= 0.02:
         return
-    gm = mat4_translate(float(pos[0]), max(0.14, float(pos[1])), float(pos[2])) @ mat4_rot_y(t * 2.5) @ mat4_scale(scale, scale, scale)
-    draw_fn(meshes["glint_ray"], gm, emissive=1.85, alpha=alpha)
-    draw_fn(meshes["glint_ray"], gm @ mat4_rot_z(float(np.pi * 0.5)), emissive=1.85, alpha=alpha)
-    draw_fn(meshes["glint_ray"], gm @ mat4_rot_x(float(np.pi * 0.5)), emissive=1.75, alpha=alpha * 0.85)
+    px, py, pz = float(pos[0]), max(0.14, float(pos[1])), float(pos[2])
+    gm = mat4_translate(px, py, pz) @ mat4_rot_y(t * 3.2) @ mat4_scale(scale, scale, scale)
+    # Primary blinding HDR white-gold cross spikes
+    draw_fn(meshes["glint_ray"], gm, emissive=2.85, alpha=alpha)
+    draw_fn(meshes["glint_ray"], gm @ mat4_rot_z(float(np.pi * 0.5)), emissive=2.85, alpha=alpha)
+    draw_fn(meshes["glint_ray"], gm @ mat4_rot_x(float(np.pi * 0.5)), emissive=2.55, alpha=alpha * 0.88)
+    # Counter-rotating 45-deg prismatic secondary star spikes + bright HDR diamond core!
+    gm2 = mat4_translate(px, py, pz) @ mat4_rot_y(-t * 4.6) @ mat4_rot_z(float(np.pi * 0.25)) @ mat4_scale(scale * 0.68, scale * 0.68, scale * 0.68)
+    draw_fn(meshes["glint_ray"], gm2, emissive=2.40, alpha=alpha * 0.82)
+    draw_fn(meshes["glint_ray"], gm2 @ mat4_rot_z(float(np.pi * 0.5)), emissive=2.40, alpha=alpha * 0.82)
+    draw_fn(meshes["sparkle_star"], mat4_translate(px, py, pz) @ mat4_rot_y(t * 12.0) @ mat4_scale(scale * 0.95, scale * 0.95, scale * 0.95), emissive=3.10, alpha=alpha)
+    if scale > 0.65:
+        _draw_pink_ring(draw_fn, meshes, pos, 0.28 + scale * 0.42, emissive=2.35, alpha=alpha * 0.62, rot_x=float(np.pi * 0.5))
 
 
 def _draw_pustule_burst(draw_fn, meshes: dict, center: np.ndarray, prog: float, t: float) -> None:
@@ -990,41 +999,45 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
                     seg_d = float(np.linalg.norm(p_t1 - p_t0))
                     if 0.22 < seg_d < 3.2:
                         fade_tr = ((h_i + 1) / float(len(hist))) * 0.38
-                        draw_fn(meshes["slash_ribbon"], make_limb_mat(p_t0, p_t1, 1.0), emissive=1.42, alpha=fade_tr)
-                        draw_fn(meshes["slash_ribbon"], make_limb_mat(p_m0, p_m1, 1.0) @ mat4_scale(0.65, 1.0, 0.65), emissive=1.28, alpha=fade_tr * 0.58)
+                        draw_fn(meshes["slash_ribbon"], make_limb_mat(p_t0, p_t1, 1.0), emissive=1.85, alpha=fade_tr)
+                        draw_fn(meshes["slash_ribbon"], make_limb_mat(p_m0, p_m1, 1.0) @ mat4_scale(0.65, 1.0, 0.65), emissive=1.55, alpha=fade_tr * 0.58)
+                        # Shimmering HDR diamond micro-sparkle drifting off the blade tip arc!
+                        if h_i == len(hist) - 2:
+                            sp_p = (p_t0 + p_t1) * 0.5
+                            draw_fn(meshes["sparkle_star"], mat4_translate(float(sp_p[0]), max(0.16, float(sp_p[1])), float(sp_p[2])) @ mat4_rot_y(t * 24.0 + hi_idx) @ mat4_scale(0.82, 0.82, 0.82), emissive=2.55, alpha=0.88)
             else:
                 hist.clear()
 
-    # 5. Sakurai Impact Cloud Bursts & Sparkling Pink Shockwave Rings!
+    # 5. Sakurai Impact Cloud Bursts & Sparkling HDR Pink Shockwave Rings!
     if st == "SCISSOR_CLAP" and 0.36 <= u_st <= 0.82:
         cp = (u_st - 0.36) / 0.46
         clap_pt = gnd_ctr + fwd_w * 2.15 + up_w * 1.15
         _draw_cloud_burst(draw_fn, meshes, clap_pt - up_w * 0.95, cp, 8, 2.35, t)
-        _draw_pink_ring(draw_fn, meshes, clap_pt, 0.35 + cp * 2.45, emissive=1.60, alpha=0.85 * (1.0 - cp), rot_x=float(np.pi * 0.5))
+        _draw_pink_ring(draw_fn, meshes, clap_pt, 0.35 + cp * 2.45, emissive=2.35, alpha=0.88 * (1.0 - cp), rot_x=float(np.pi * 0.5))
     elif st == "PAIRED_FLURRY" and 0.66 <= u_st <= 0.98:
         fp = (u_st - 0.66) / 0.32
         _draw_cloud_burst(draw_fn, meshes, gnd_ctr + fwd_w * 2.05, fp, 8, 2.25, t)
-        _draw_pink_ring(draw_fn, meshes, gnd_ctr + fwd_w * 2.05, 0.32 + fp * 2.30, emissive=1.55, alpha=0.82 * (1.0 - fp))
+        _draw_pink_ring(draw_fn, meshes, gnd_ctr + fwd_w * 2.05, 0.32 + fp * 2.30, emissive=2.25, alpha=0.86 * (1.0 - fp))
     elif st == "SPARKLE_DRAG":
         if 0.24 <= u_st <= 0.56:
-            # Twin dust clouds & pink glitter rooster-tail while scraping both blades along the ground!
+            # Twin dust clouds & HDR pink glitter rooster-tail while scraping both blades along the ground!
             for sx in (-0.85, 0.85):
                 dp = gnd_ctr + right_w * sx - fwd_w * 0.35
                 draw_fn(meshes["cloud_puff"], mat4_translate(float(dp[0]), 0.25, float(dp[2])) @ mat4_scale(1.15, 0.95, 1.15), emissive=0.45, alpha=0.68)
-                draw_fn(meshes["sparkle_star"], mat4_translate(float(dp[0]), 0.55 + 0.25 * abs(float(np.sin(t * 24.0 + sx))), float(dp[2])) @ mat4_rot_y(t * 18.0), emissive=1.65, alpha=0.90)
+                draw_fn(meshes["sparkle_star"], mat4_translate(float(dp[0]), 0.55 + 0.25 * abs(float(np.sin(t * 24.0 + sx))), float(dp[2])) @ mat4_rot_y(t * 18.0) @ mat4_scale(1.25, 1.25, 1.25), emissive=2.55, alpha=0.95)
         if 0.54 <= u_st <= 0.92:
             up_p = (u_st - 0.54) / 0.38
             _draw_cloud_burst(draw_fn, meshes, gnd_ctr + fwd_w * 1.45, up_p, 8, 2.40, t)
-            _draw_pink_ring(draw_fn, meshes, gnd_ctr + fwd_w * 1.45 + up_w * (0.45 + up_p * 1.85), 0.40 + up_p * 1.95, emissive=1.60, alpha=0.85 * (1.0 - up_p))
+            _draw_pink_ring(draw_fn, meshes, gnd_ctr + fwd_w * 1.45 + up_w * (0.45 + up_p * 1.85), 0.40 + up_p * 1.95, emissive=2.35, alpha=0.88 * (1.0 - up_p))
     elif st == "BURROW_UPPERCUT" and 0.54 <= u_st <= 0.94:
         ep = (u_st - 0.54) / 0.40
         _draw_cloud_burst(draw_fn, meshes, gnd_ctr, ep, 10, 2.85, t)
-        _draw_pink_ring(draw_fn, meshes, gnd_ctr + up_w * 0.20, 0.45 + ep * 2.85, emissive=1.65, alpha=0.88 * (1.0 - ep))
+        _draw_pink_ring(draw_fn, meshes, gnd_ctr + up_w * 0.20, 0.45 + ep * 2.85, emissive=2.45, alpha=0.90 * (1.0 - ep))
     elif st == "FLEX_SHOCKWAVE" and 0.42 <= u_st <= 0.86:
         fxp = (u_st - 0.42) / 0.44
         _draw_cloud_burst(draw_fn, meshes, gnd_ctr, fxp, 8, 2.55, t)
-        _draw_pink_ring(draw_fn, meshes, gnd_ctr + up_w * 1.10, 0.45 + fxp * 2.95, emissive=1.70, alpha=0.90 * (1.0 - fxp))
-        _draw_pink_ring(draw_fn, meshes, gnd_ctr + up_w * 1.10, 0.25 + fxp * 2.15, emissive=1.55, alpha=0.72 * (1.0 - fxp), rot_x=float(np.pi * 0.5))
+        _draw_pink_ring(draw_fn, meshes, gnd_ctr + up_w * 1.10, 0.45 + fxp * 2.95, emissive=2.55, alpha=0.92 * (1.0 - fxp))
+        _draw_pink_ring(draw_fn, meshes, gnd_ctr + up_w * 1.10, 0.25 + fxp * 2.15, emissive=2.25, alpha=0.78 * (1.0 - fxp), rot_x=float(np.pi * 0.5))
 
     # 6. PHASE 2 SURREAL HAM-BEAR ARMOR: 8 ERRATICALLY-SCATTERED REAL HAM-BEAR TOPS & BOTTOMS ATTACKING INDEPENDENTLY!
     if phase2:

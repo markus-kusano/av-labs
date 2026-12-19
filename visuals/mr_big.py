@@ -261,7 +261,7 @@ def _draw_smash_burst(draw_fn, meshes: dict, center: np.ndarray, prog: float, t:
         sc = (0.70 + ease * 1.05) * (1.0 - prog * 0.35)
         draw_fn(meshes["cloud_puff"], mat4_translate(float(cp[0]), float(cp[1]), float(cp[2])) @ mat4_rot_y(t * 5.0 + ci) @ mat4_scale(sc, sc * 0.85, sc), emissive=0.45, alpha=alpha)
         sp = cp + np.array([float(np.cos(ang + 0.4)) * 0.38, 0.32, float(np.sin(ang + 0.4)) * 0.38], dtype=np.float32)
-        draw_fn(meshes["star_spark"], mat4_translate(float(sp[0]), max(0.16, float(sp[1])), float(sp[2])) @ mat4_rot_y(t * 20.0 + ci), emissive=1.70, alpha=min(0.95, alpha + 0.15))
+        draw_fn(meshes["star_spark"], mat4_translate(float(sp[0]), max(0.16, float(sp[1])), float(sp[2])) @ mat4_rot_y(t * 20.0 + ci), emissive=2.45, alpha=min(0.98, alpha + 0.18))
 
 
 def _draw_world_tear_rifts(draw_fn, meshes: dict, center: np.ndarray, fwd_w: np.ndarray, right_w: np.ndarray, intensity: float, shatter: float, t: float) -> None:
@@ -293,9 +293,9 @@ def _draw_world_tear_rifts(draw_fn, meshes: dict, center: np.ndarray, fwd_w: np.
         p_top = (rm @ np.array([0.0, 0.46, 0.02, 1.0], dtype=np.float32))[:3]
         p_bot = (rm @ np.array([0.0, -0.44, 0.02, 1.0], dtype=np.float32))[:3]
         p_mid = (p_top + p_bot) * 0.5 + right_w * (0.14 * float(np.sin(ri * 3.7)))
-        draw_fn(meshes["rift_crack"], make_limb_mat(p_top, p_mid, 1.0), emissive=1.85, alpha=min(0.95, intensity))
-        draw_fn(meshes["rift_crack"], make_limb_mat(p_mid, p_bot, 1.0), emissive=1.85, alpha=min(0.95, intensity))
-        draw_fn(meshes["rift_flash"], make_limb_mat(p_top, p_mid, 0.72), emissive=2.10, alpha=min(0.92, intensity * 0.88))
+        draw_fn(meshes["rift_crack"], make_limb_mat(p_top, p_mid, 1.0), emissive=2.45, alpha=min(0.95, intensity))
+        draw_fn(meshes["rift_crack"], make_limb_mat(p_mid, p_bot, 1.0), emissive=2.45, alpha=min(0.95, intensity))
+        draw_fn(meshes["rift_flash"], make_limb_mat(p_top, p_mid, 0.72), emissive=2.95, alpha=min(0.95, intensity * 0.92))
         # Secondary spiderweb crack shooting back toward the giant maw
         if ri % 2 == 0:
             p_branch = p_mid + (center - p_mid) * (0.48 + 0.20 * intensity)

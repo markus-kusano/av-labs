@@ -54,8 +54,8 @@ CANDLE_WRAITH_RIG = RigSpec(
     shin_len=0.46,
     waist_y=0.48,
     neck_y=1.08,
-    height_scale=1.70,
-    root_scale=1.04,
+    height_scale=2.45,
+    root_scale=1.62,
     hand_offset_y=-0.36,
     hand_offset_z=0.04,
     grip_offset_y=-0.35,
@@ -856,10 +856,10 @@ def _draw_candle_body(draw_fn, joints: dict, meshes: dict, emissive: float, t: f
         fl_sy = 0.92 + 0.24 * float(np.sin(t * 38.0))
         fl_sx = 0.90 + 0.16 * float(np.cos(t * 31.0))
         fl_m = h_root @ mat4_translate(0.0, 0.80, 0.0) @ mat4_scale(fl_sx, fl_sy, fl_sx) @ mat4_translate(0.0, -0.80, 0.0)
-        draw_fn(meshes["flame_out"], fl_m, emissive=1.15, alpha=0.82)
-        draw_fn(meshes["flame_in"], fl_m, emissive=1.55)
+        draw_fn(meshes["flame_out"], fl_m, emissive=1.85, alpha=0.86)
+        draw_fn(meshes["flame_in"], fl_m, emissive=2.65)
         for sx_e in (-0.042, 0.042):
-            draw_fn(meshes["eye_glow"], h_root @ mat4_translate(sx_e, 0.125, 0.105), emissive=1.35)
+            draw_fn(meshes["eye_glow"], h_root @ mat4_translate(sx_e, 0.125, 0.105), emissive=2.25)
 
 
 def _draw_psychic_ring(draw_fn, meshes: dict, center: np.ndarray, radius: float, emissive: float, alpha: float, rot_x: float = 0.0, rot_y: float = 0.0) -> None:
@@ -873,7 +873,7 @@ def _draw_psychic_ring(draw_fn, meshes: dict, center: np.ndarray, radius: float,
         a1 = ((si + 1) / float(n_seg)) * 2.0 * np.pi
         p0 = (rm @ np.array([float(np.cos(a0)) * radius, 0.0, float(np.sin(a0)) * radius, 1.0], dtype=np.float32))[:3]
         p1 = (rm @ np.array([float(np.cos(a1)) * radius, 0.0, float(np.sin(a1)) * radius, 1.0], dtype=np.float32))[:3]
-        draw_fn(meshes["psychic_ring_seg"], make_limb_mat(p0, p1, 1.0), emissive=emissive, alpha=alpha)
+        draw_fn(meshes["psychic_ring_seg"], make_limb_mat(p0, p1, 1.0), emissive=emissive * 1.48, alpha=alpha)
 
 
 def _eval_flail_ball_pos(st: str, u_val: float, t_val: float, base_w: np.ndarray, fwd_w: np.ndarray, right_w: np.ndarray, up_w: np.ndarray) -> np.ndarray:
