@@ -381,7 +381,7 @@ def build_candle_wraith_meshes(upload_mesh, make_lathe, make_box, make_octa_puff
     whip_seg_link   = upload_mesh(make_lathe([(0.015, 0.0), (0.015, 0.22)], segs=6, color=whip_rope))
 
     # Spindly Pastel-Pink, Cocoa-Brown & White Reindeer Familiar w/ Burning Pastel-Purple Eyes & Golden Bell!
-    deer_coat_col = (0.78, 0.56, 0.56)
+    deer_coat_col = (0.68, 0.44, 0.45)
     deer_cream    = (0.99, 0.96, 0.95)
     deer_body = upload_mesh(make_lathe([
         (0.045, -0.16), (0.082, -0.06), (0.085, 0.08), (0.062, 0.18), (0.020, 0.22),

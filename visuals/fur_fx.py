@@ -182,7 +182,7 @@ FUR_PRESETS = {
         "density": 38.0,
         "curl": 0.12,
         "thickness": 0.90,
-        "rim_col": (0.96, 0.72, 0.72),
+        "rim_col": (0.72, 0.42, 0.44),
     },
 }
 

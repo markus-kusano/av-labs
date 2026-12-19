@@ -212,6 +212,17 @@ if "--out" in sys.argv:
         OUT_MP4 = sys.argv[_oi + 1]
 
 W, H = 960, 720
+if "--4k" in sys.argv:
+    W, H = 3840, 2160
+elif "--1080p" in sys.argv:
+    W, H = 1920, 1080
+for _ri, _rarg in enumerate(sys.argv[1:], 1):
+    if _rarg.startswith("--res="):
+        _rw, _rh = _rarg.split("=", 1)[1].lower().split("x")
+        W, H = int(_rw), int(_rh)
+    elif _rarg == "--res" and _ri + 1 < len(sys.argv):
+        _rw, _rh = sys.argv[_ri + 1].lower().split("x")
+        W, H = int(_rw), int(_rh)
 FPS = 30
 if DEMO_LEVEL:
     DURATION = 130.0
@@ -1822,23 +1833,27 @@ def main():
     mr_big_meshes = build_mr_big_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
     mr_big_meshes["plush_eye_tex"] = tex_plush_eye
     big_demo_actor = {"state": "WAVE_WALK", "u": 0.0, "hit_bone": None}
+    # Aspect-ratio scale factor so HUD elements stay crisp & unstretched in 16:9 widescreen / 4K!
+    _hud_ax = (4.0 / 3.0) / (W / float(H))
     if MOVESET_DEMO:
+        _hw = 0.78 * _hud_ax
         hud_quad = upload_mesh(np.array([
-            -0.78, 0.77, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
-             0.78, 0.77, 0.0,  0, 0, 1,  1, 1,  1, 1, 1,
-             0.78, 0.96, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
-            -0.78, 0.77, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
-             0.78, 0.96, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
-            -0.78, 0.96, 0.0,  0, 0, 1,  0, 0,  1, 1, 1,
+            -_hw, 0.77, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
+             _hw, 0.77, 0.0,  0, 0, 1,  1, 1,  1, 1, 1,
+             _hw, 0.96, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
+            -_hw, 0.77, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
+             _hw, 0.96, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
+            -_hw, 0.96, 0.0,  0, 0, 1,  0, 0,  1, 1, 1,
         ], dtype=np.float32))
         tex_hud = ctx.texture((760, 96), 4, make_hud_hearts_image(100.0, 100.0, 100.0, 100.0, demo_label="2H SHOULDER REST").tobytes())
     else:
+        _hx1 = -0.96 + 0.54 * _hud_ax
         hud_quad = upload_mesh(np.array([
             -0.96, 0.79, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
-            -0.42, 0.79, 0.0,  0, 0, 1,  1, 1,  1, 1, 1,
-            -0.42, 0.95, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
+            _hx1,  0.79, 0.0,  0, 0, 1,  1, 1,  1, 1, 1,
+            _hx1,  0.95, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
             -0.96, 0.79, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
-            -0.42, 0.95, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
+            _hx1,  0.95, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
             -0.96, 0.95, 0.0,  0, 0, 1,  0, 0,  1, 1, 1,
         ], dtype=np.float32))
         tex_hud = ctx.texture((260, 56), 4, make_hud_hearts_image(100.0, 100.0, 100.0, 100.0).tobytes())
@@ -1862,22 +1877,24 @@ def main():
     shockwave_mesh = upload_mesh(make_lathe([
         (0.80, 0.03), (1.00, 0.03), (0.98, 0.00), (0.78, 0.00),
     ], segs=22, color=(1.0, 0.78, 0.94)))
+    _bw = 0.62 * _hud_ax
     boss_hud_quad = upload_mesh(np.array([
-        -0.62, -0.94, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
-         0.62, -0.94, 0.0,  0, 0, 1,  1, 1,  1, 1, 1,
-         0.62, -0.78, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
-        -0.62, -0.94, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
-         0.62, -0.78, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
-        -0.62, -0.78, 0.0,  0, 0, 1,  0, 0,  1, 1, 1,
+        -_bw, -0.94, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
+         _bw, -0.94, 0.0,  0, 0, 1,  1, 1,  1, 1, 1,
+         _bw, -0.78, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
+        -_bw, -0.94, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
+         _bw, -0.78, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
+        -_bw, -0.78, 0.0,  0, 0, 1,  0, 0,  1, 1, 1,
     ], dtype=np.float32))
     tex_boss_hud = ctx.texture((640, 66), 4, make_boss_hud_image("HAM-BEAR, THE TURKEY MAULER", 260.0, 260.0).tobytes())
     tex_boss_hud.filter = (moderngl.LINEAR, moderngl.LINEAR)
+    _ex1 = -0.95 + 0.19 * _hud_ax
     estus_hud_quad = upload_mesh(np.array([
         -0.95, -0.94, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
-        -0.76, -0.94, 0.0,  0, 0, 1,  1, 1,  1, 1, 1,
-        -0.76, -0.66, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
+        _ex1,  -0.94, 0.0,  0, 0, 1,  1, 1,  1, 1, 1,
+        _ex1,  -0.66, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
         -0.95, -0.94, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
-        -0.76, -0.66, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
+        _ex1,  -0.66, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
         -0.95, -0.66, 0.0,  0, 0, 1,  0, 0,  1, 1, 1,
     ], dtype=np.float32))
     tex_estus_hud = ctx.texture((112, 128), 4, make_estus_hotdog_hud_image(5).tobytes())
