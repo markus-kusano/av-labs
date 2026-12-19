@@ -81,6 +81,7 @@ from environment_fx import (
     GodRaySystem,
     GrassField,
     RoseBulbField,
+    ShadowMapRenderer,
     build_rose_bulb_meshes,
     make_leaf_card_texture,
     make_leaf_crown_cluster,
@@ -1239,8 +1240,10 @@ in vec3 in_col;
 
 uniform mat4 u_mvp;
 uniform mat4 u_model;
+uniform mat4 u_light_vp;
 
 out vec3 v_world_pos;
+out vec4 v_light_pos;
 out vec3 v_norm;
 out vec2 v_uv;
 out vec3 v_col;
@@ -1248,6 +1251,7 @@ out vec3 v_col;
 void main() {
     vec4 wp = u_model * vec4(in_pos, 1.0);
     v_world_pos = wp.xyz;
+    v_light_pos = u_light_vp * wp;
     v_norm = normalize(mat3(u_model) * in_norm);
     v_uv = in_uv;
     v_col = in_col;
@@ -1258,12 +1262,15 @@ void main() {
 FRAGMENT_SHADER = """
 #version 330
 in vec3 v_world_pos;
+in vec4 v_light_pos;
 in vec3 v_norm;
 in vec2 v_uv;
 in vec3 v_col;
 
 uniform sampler2D u_tex;
 uniform int u_use_tex;
+uniform sampler2D u_shadow_map;
+uniform int u_use_shadow;
 uniform vec3 u_cam_pos;
 uniform vec3 u_fog_col;
 uniform float u_fog_density;
@@ -1328,14 +1335,32 @@ void main() {
     vec3 N = normalize(v_norm);
     vec3 V = normalize(u_cam_pos - v_world_pos);
     vec3 dir_light = normalize(vec3(0.3, 0.9, 0.4));
-    float diff = max(dot(N, dir_light), 0.0) * 0.46;
+    // 2048x2048 9-tap PCF soft directional shadows from trees, roses, swords, & characters!
+    float sh_fac = 1.0;
+    if (u_use_shadow == 1) {
+        vec3 sp = v_light_pos.xyz / v_light_pos.w;
+        sp = sp * 0.5 + 0.5;
+        if (sp.x > 0.01 && sp.x < 0.99 && sp.y > 0.01 && sp.y < 0.99 && sp.z < 1.0) {
+            float bias = max(0.0014, 0.0032 * (1.0 - max(dot(N, dir_light), 0.0)));
+            float sh = 0.0;
+            vec2 texel = vec2(1.0 / 2048.0);
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    float d = texture(u_shadow_map, sp.xy + vec2(dx, dy) * texel * 1.45).r;
+                    sh += (sp.z - bias > d) ? 0.44 : 1.0;
+                }
+            }
+            sh_fac = sh / 9.0;
+        }
+    }
+    float diff = max(dot(N, dir_light), 0.0) * 0.46 * sh_fac;
     float wrap = clamp(dot(N, dir_light) * 0.5 + 0.5, 0.0, 1.0);
     // Melee/Dark Souls metallic Blinn-Phong sheen + twilight aurora Fresnel rim-light!
     vec3 H = normalize(dir_light + V);
-    float spec = pow(max(dot(N, H), 0.0), 22.0) * 0.22;
+    float spec = pow(max(dot(N, H), 0.0), 22.0) * 0.22 * sh_fac;
     float rim = pow(1.0 - max(dot(N, V), 0.0), 2.8) * smoothstep(-0.15, 0.60, N.y) * 0.32;
     vec3 rim_col = vec3(0.96, 0.60, 0.94);
-    vec3 lit = base * (vec3(0.30, 0.23, 0.36) + vec3(0.75, 0.68, 0.85) * (diff * 0.82 + wrap * 0.14))
+    vec3 lit = base * (vec3(0.30, 0.23, 0.36) + vec3(0.75, 0.68, 0.85) * (diff * 0.82 + wrap * 0.14 * (0.55 + 0.45 * sh_fac)))
              + (base * 0.55 + vec3(0.45)) * spec
              + rim_col * rim;
 
@@ -1513,7 +1538,9 @@ def main():
         mesh_vbos[id(vao)] = vbo
         return vao
     fur_fx = ShellFurRenderer(ctx, mesh_vbos)
-    cur_fur_ctx = {"t": 0.0, "eye": (0.0, 2.0, 5.0), "fog": (0.19, 0.12, 0.25)}
+    shadow_map = ShadowMapRenderer(ctx, mesh_vbos, size=2048)
+    prev_shadow_casters = []
+    cur_fur_ctx = {"t": 0.0, "eye": (0.0, 2.0, 5.0), "fog": (0.19, 0.12, 0.25), "record_shadow": False}
 
     # Textures
     tex_brick = ctx.texture((64, 64), 3, make_dirty_pink_brick_texture().tobytes())
@@ -1844,6 +1871,8 @@ def main():
         else:
             prog["u_use_tex"].value = 0
         vao.render()
+        if cur_fur_ctx["record_shadow"] and not is_hud and not is_trail and not is_glow and alpha > 0.72 and vao is not shadow_mesh:
+            prev_shadow_casters.append((vao, model_mat, tex))
         if fur is not None and not is_hud:
             fur_fx.render_shells(
                 vao, model_mat, proj @ view, fur,
@@ -5550,6 +5579,17 @@ def main():
         cur_fur_ctx["t"] = t
         cur_fur_ctx["eye"] = eye
         cur_fur_ctx["fog"] = fog_col
+
+        # Real 2048x2048 PCF Shadow Map Pass (trees, canopies, roses, swords, & characters!)
+        light_vp = shadow_map.begin((px, py, pz))
+        for _svao, _smat, _stex in prev_shadow_casters:
+            shadow_map.draw_caster(_svao, _smat, tex=_stex)
+        prev_shadow_casters = []
+        prog["u_light_vp"].write(light_vp.T.tobytes())
+        shadow_map.depth_tex.use(2)
+        prog["u_shadow_map"].value = 2
+        prog["u_use_shadow"].value = 1 if i > 0 else 0
+
         fbo.use()
         fbo.clear(fog_col[0], fog_col[1], fog_col[2], 1.0)
 
@@ -5640,6 +5680,7 @@ def main():
         prog["u_light_cols"].write(np.array(light_cols, dtype=np.float32).tobytes())
 
         # 1. Infinite Chunked Rolling Hills + Pink-Water Ponds
+        cur_fur_ctx["record_shadow"] = False
         cur_cx = int(np.floor(px / 16.0))
         cur_cz = int(np.floor(pz / 16.0))
         for dcx in range(-3, 4):
@@ -5649,10 +5690,15 @@ def main():
                     terrain_chunks[key] = upload_mesh(build_terrain_chunk(key[0], key[1]))
                 draw(terrain_chunks[key], mat4_identity(), tex_forest)
 
-        # 1b. RTX 3070 Ti GPU-Instanced Wind Grass + Flowery Carrot-Bulb Rose Landmarks!
+        # 1b. RTX 3070 Ti 140k Instanced Carpet Grass (receiving real shadows!) + Sparse Carrot-Bulb Rose Landmarks!
         _tr0 = (px, py, pz) if show_player else (999.0, 0.0, 999.0)
         _tr1 = (generic_enemies[0]["x"], generic_enemies[0]["y"], generic_enemies[0]["z"]) if generic_enemies else (999.0, 0.0, 999.0)
-        grass_field.render(proj @ view, t, eye, fog_col, prog["u_fog_density"].value, trample0=_tr0, trample1=_tr1)
+        grass_field.render(
+            proj @ view, t, eye, fog_col, prog["u_fog_density"].value,
+            trample0=_tr0, trample1=_tr1,
+            light_vp=light_vp, shadow_tex=(shadow_map.depth_tex if i > 0 else None),
+        )
+        cur_fur_ctx["record_shadow"] = True
         rose_bulbs.draw(draw, rose_bulb_meshes, t, eye)
 
         # Draw small pink-water ponds in nearby pond cells
@@ -6784,12 +6830,11 @@ def main():
                 _draw_enemy_hpbar(_lc["x"], _lc["z"], _lc["hp"], 10.0, bw=1.18, bh=0.068, y_off=0.14)
         fbo.depth_mask = True
 
-        # Volumetric Aurora Light Beams (God Rays) & Floating Fireflies (drawn before HDR Bloom!)
-        god_rays.draw_fireflies(draw, flame_mesh, t, eye)
-        god_rays.render(proj @ view, t, eye, fbo)
+        # Volumetric Aurora Light Beams (72 God Rays), Low Ground Mist, & 650 Pastel Pink/Blue/Green Fireflies!
+        god_rays.render(proj @ view, t, eye, fbo, cam_right=cam_right, cam_up=cam_up)
 
-        # 2-Pass HDR Screen-Space Bloom Composite -> Final Output FBO (so HUD stays razor-sharp!)
-        bloom_fx.composite_to(out_fbo, threshold=0.78, strength=0.38)
+        # 4x MSAA Resolve + 3-Tier Multi-Scale HDR Bloom + ACES Filmic Composite -> Final Output FBO!
+        bloom_fx.composite_to(out_fbo, threshold=0.74, strength=0.44)
 
         ctx.disable(moderngl.DEPTH_TEST)
         draw(hud_quad, mat4_identity(), tex=tex_hud, is_hud=1)

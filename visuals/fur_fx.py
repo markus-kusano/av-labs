@@ -144,19 +144,19 @@ void main() {
 
 FUR_PRESETS = {
     "mole": {
-        "shells": 8,
-        "fur_len": 0.042,
-        "density": 48.0,
+        "shells": 24,
+        "fur_len": 0.048,
+        "density": 64.0,
         "curl": 0.0,
-        "thickness": 0.62,
+        "thickness": 0.68,
         "rim_col": (0.78, 0.88, 1.00),
     },
     "ham_curl": {
-        "shells": 12,
-        "fur_len": 0.088,
-        "density": 13.5,
-        "curl": 2.05,
-        "thickness": 0.88,
+        "shells": 28,
+        "fur_len": 0.095,
+        "density": 14.5,
+        "curl": 2.15,
+        "thickness": 0.90,
         "rim_col": (1.00, 0.84, 0.94),
     },
 }

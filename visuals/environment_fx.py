@@ -1,11 +1,12 @@
-"""RTX 3070 Ti Oblivion/Skyrim-tier Environment FX for Shadow Forest (ModernGL 3.3).
+"""RTX 3070 Ti Offline Cinema Environment FX for Shadow Forest (ModernGL 3.3).
 
 Includes:
-  1. GrassField          - 16,000 GPU-instanced wind-swaying & foot-trampled grass tufts
-  2. GodRaySystem        - Fresnel-faded volumetric aurora light shafts + floating fireflies
-  3. Leaf-Card Foliage   - Procedural 256x256 alpha-cutout leafy frond cards replacing faceted tree blobs
-  4. RoseBulbField       - Procedural Flowery Carrot-Bulb Rose flora (from user's tissue-paper sculpture!)
-  5. BloomPostProcessor  - HDR RGBA16F scene FBO + 2-pass half-res Gaussian bloom composite
+  1. ShadowMapRenderer   - 2048x2048 directional depth shadow map with 9-tap PCF soft shadows
+  2. GrassField          - 140,000 GPU-instanced 5-blade curved grass & undergrowth tufts w/ wind, foot-trample, & shadows
+  3. GodRaySystem        - 72 Fresnel volumetric aurora light shafts + 650 instanced pastel pink/blue/green fireflies + low ground mist
+  4. Leaf-Card Foliage   - Lush 14-card alpha-cutout leafy tree canopies
+  5. RoseBulbField       - Procedural Flowery Carrot-Bulb Rose landmarks (sparse, uncluttered)
+  6. BloomPostProcessor  - 4x MSAA RGBA16F HDR scene FBO + 3-tier multi-scale bloom + ACES filmic tone-mapping
 """
 
 import math
@@ -16,29 +17,150 @@ from PIL import Image, ImageDraw
 from rig import mat4_rot_x, mat4_rot_y, mat4_rot_z, mat4_scale, mat4_translate
 
 
+def _mat4_ortho(l: float, r: float, b: float, t: float, n: float, f: float) -> np.ndarray:
+    m = np.zeros((4, 4), dtype=np.float32)
+    m[0, 0] = 2.0 / (r - l)
+    m[1, 1] = 2.0 / (t - b)
+    m[2, 2] = -2.0 / (f - n)
+    m[0, 3] = -(r + l) / (r - l)
+    m[1, 3] = -(t + b) / (t - b)
+    m[2, 3] = -(f + n) / (f - n)
+    m[3, 3] = 1.0
+    return m
+
+
+def _mat4_look_at_dir(eye: np.ndarray, tgt: np.ndarray) -> np.ndarray:
+    f = tgt - eye
+    f = f / (float(np.linalg.norm(f)) + 1e-6)
+    up = np.array([0.0, 1.0, 0.0], dtype=np.float32)
+    s = np.cross(f, up)
+    s = s / (float(np.linalg.norm(s)) + 1e-6)
+    u = np.cross(s, f)
+    m = np.eye(4, dtype=np.float32)
+    m[0, :3] = s
+    m[1, :3] = u
+    m[2, :3] = -f
+    m[0, 3] = -float(np.dot(s, eye))
+    m[1, 3] = -float(np.dot(u, eye))
+    m[2, 3] = float(np.dot(f, eye))
+    return m
+
+
 # ---------------------------------------------------------------------------
-# 1. GPU-Instanced Wind-Swaying & Foot-Trampled Grass Field
+# 1. Real Dynamic 2048x2048 PCF Soft Shadow Map Renderer
+# ---------------------------------------------------------------------------
+
+SHADOW_VERT = """
+#version 330
+in vec3 in_pos;
+in vec2 in_uv;
+uniform mat4 u_light_mvp;
+out vec2 v_uv;
+void main() {
+    v_uv = in_uv;
+    gl_Position = u_light_mvp * vec4(in_pos, 1.0);
+}
+"""
+
+SHADOW_FRAG = """
+#version 330
+in vec2 v_uv;
+uniform sampler2D u_tex;
+uniform int u_use_tex;
+void main() {
+    if (u_use_tex == 1) {
+        if (texture(u_tex, v_uv).a < 0.35) discard;
+    }
+}
+"""
+
+
+class ShadowMapRenderer:
+    """2048x2048 directional shadow map tracking the player clearing."""
+
+    def __init__(self, ctx: moderngl.Context, mesh_vbos: dict, size: int = 2048):
+        self.ctx = ctx
+        self.mesh_vbos = mesh_vbos
+        self.size = size
+        self.depth_tex = ctx.depth_texture((size, size))
+        self.depth_tex.filter = (moderngl.LINEAR, moderngl.LINEAR)
+        self.depth_tex.repeat_x = False
+        self.depth_tex.repeat_y = False
+        self.depth_tex.compare_func = ""
+        self.fbo = ctx.framebuffer(depth_attachment=self.depth_tex)
+        self.prog = ctx.program(vertex_shader=SHADOW_VERT, fragment_shader=SHADOW_FRAG)
+        self._vao_cache = {}
+        self.light_vp = np.eye(4, dtype=np.float32)
+
+    def _get_vao(self, base_vao):
+        key = id(base_vao)
+        vao = self._vao_cache.get(key)
+        if vao is None:
+            vbo = self.mesh_vbos.get(key)
+            if vbo is None:
+                return None
+            vao = self.ctx.vertex_array(self.prog, [(vbo, "3f 12x 2f 12x", "in_pos", "in_uv")])
+            self._vao_cache[key] = vao
+        return vao
+
+    def begin(self, focus_pos) -> np.ndarray:
+        fx, fy, fz = float(focus_pos[0]), float(focus_pos[1]), float(focus_pos[2])
+        # Snap shadow frustum to texel grid to prevent shadow-edge shimmering!
+        texel = 48.0 / float(self.size)
+        fx = round(fx / texel) * texel
+        fz = round(fz / texel) * texel
+        ldir = np.array([0.30, 0.90, 0.40], dtype=np.float32)
+        ldir = ldir / float(np.linalg.norm(ldir))
+        tgt = np.array([fx, fy, fz], dtype=np.float32)
+        leye = tgt + ldir * 32.0
+        lview = _mat4_look_at_dir(leye, tgt)
+        lproj = _mat4_ortho(-24.0, 24.0, -24.0, 24.0, 2.0, 72.0)
+        self.light_vp = lproj @ lview
+        self.fbo.use()
+        self.fbo.clear(depth=1.0)
+        self.ctx.enable(moderngl.DEPTH_TEST)
+        self.fbo.depth_mask = True
+        return self.light_vp
+
+    def draw_caster(self, base_vao, model_mat: np.ndarray, tex=None) -> None:
+        svao = self._get_vao(base_vao)
+        if svao is None:
+            return
+        lmvp = self.light_vp @ model_mat
+        self.prog["u_light_mvp"].write(lmvp.T.tobytes())
+        if tex is not None:
+            tex.use(0)
+            self.prog["u_tex"].value = 0
+            self.prog["u_use_tex"].value = 1
+        else:
+            self.prog["u_use_tex"].value = 0
+        svao.render()
+
+
+# ---------------------------------------------------------------------------
+# 2. 140,000 GPU-Instanced 5-Blade Wind-Swaying & Shadow-Receiving Carpet Grass
 # ---------------------------------------------------------------------------
 
 GRASS_VERT = """
 #version 330
 in vec3 in_pos;
 in vec3 in_col;
-in float in_h;          // 0 at root -> 1 at tip
+in float in_h;
 
-// Per-instance attributes (divisor = 1)
 in vec3 inst_pos;
 in float inst_scale;
 in float inst_rot;
 in float inst_phase;
 
 uniform mat4 u_vp;
+uniform mat4 u_light_vp;
 uniform float u_time;
-uniform vec3 u_trample0; // Mr. Teehee world pos
-uniform vec3 u_trample1; // Active enemy world pos
+uniform vec3 u_trample0;
+uniform vec3 u_trample1;
 
 out vec3 v_col;
 out vec3 v_world_pos;
+out vec4 v_light_pos;
 out float v_h;
 
 void main() {
@@ -46,32 +168,34 @@ void main() {
     float s = sin(inst_rot);
     vec3 lp = vec3(in_pos.x * c - in_pos.z * s, in_pos.y, in_pos.x * s + in_pos.z * c) * inst_scale;
 
-    // Rolling Oblivion/Skyrim wind gust wave across the forest floor
-    float gust = sin(u_time * 2.1 + inst_pos.x * 0.28 + inst_pos.z * 0.22 + inst_phase)
-               + 0.45 * sin(u_time * 3.9 + inst_pos.x * 0.65 - inst_pos.z * 0.48);
+    // Multi-octave rolling wind gusts across the meadow carpet
+    float gust = sin(u_time * 2.15 + inst_pos.x * 0.26 + inst_pos.z * 0.21 + inst_phase)
+               + 0.48 * sin(u_time * 4.1 + inst_pos.x * 0.62 - inst_pos.z * 0.46)
+               + 0.22 * cos(u_time * 6.5 + inst_phase * 2.0);
     float bend = in_h * in_h;
-    lp.x += gust * 0.14 * inst_scale * bend;
-    lp.z += gust * 0.08 * inst_scale * bend;
+    lp.x += gust * 0.15 * inst_scale * bend;
+    lp.z += gust * 0.09 * inst_scale * bend;
 
     vec3 wp = inst_pos + lp;
 
-    // Real-time character foot-trample bending!
+    // Real-time character foot-trample parting!
     vec2 d0 = wp.xz - u_trample0.xz;
     float l0 = length(d0);
-    if (l0 < 1.35 && l0 > 0.001) {
-        float push0 = pow(1.0 - l0 / 1.35, 1.5) * 0.65 * bend;
+    if (l0 < 1.45 && l0 > 0.001) {
+        float push0 = pow(1.0 - l0 / 1.45, 1.45) * 0.68 * bend;
         wp.xz += (d0 / l0) * push0;
-        wp.y -= push0 * 0.42;
+        wp.y -= push0 * 0.44;
     }
     vec2 d1 = wp.xz - u_trample1.xz;
     float l1 = length(d1);
-    if (l1 < 1.55 && l1 > 0.001) {
-        float push1 = pow(1.0 - l1 / 1.55, 1.5) * 0.72 * bend;
+    if (l1 < 1.65 && l1 > 0.001) {
+        float push1 = pow(1.0 - l1 / 1.65, 1.45) * 0.74 * bend;
         wp.xz += (d1 / l1) * push1;
-        wp.y -= push1 * 0.45;
+        wp.y -= push1 * 0.46;
     }
 
     v_world_pos = wp;
+    v_light_pos = u_light_vp * vec4(wp, 1.0);
     v_col = in_col;
     v_h = in_h;
     gl_Position = u_vp * vec4(wp, 1.0);
@@ -82,85 +206,110 @@ GRASS_FRAG = """
 #version 330
 in vec3 v_col;
 in vec3 v_world_pos;
+in vec4 v_light_pos;
 in float v_h;
 
 uniform vec3 u_cam_pos;
 uniform vec3 u_fog_col;
 uniform float u_fog_density;
+uniform sampler2D u_shadow_map;
+uniform int u_use_shadow;
 
 out vec4 f_color;
 
+float sample_shadow(vec4 lpos) {
+    if (u_use_shadow == 0) return 1.0;
+    vec3 proj = lpos.xyz / lpos.w;
+    proj = proj * 0.5 + 0.5;
+    if (proj.x < 0.01 || proj.x > 0.99 || proj.y < 0.01 || proj.y > 0.99 || proj.z > 1.0) return 1.0;
+    float sh = 0.0;
+    vec2 texel = vec2(1.0 / 2048.0);
+    for (int dx = -1; dx <= 1; dx++) {
+        for (int dy = -1; dy <= 1; dy++) {
+            float d = texture(u_shadow_map, proj.xy + vec2(dx, dy) * texel * 1.35).r;
+            sh += (proj.z - 0.0022 > d) ? 0.48 : 1.0;
+        }
+    }
+    return sh / 9.0;
+}
+
 void main() {
-    // Soft twilight ambient + aurora pink/lavender rim highlight on grass tips!
-    vec3 tip_glow = vec3(0.96, 0.56, 0.88) * (v_h * v_h * 0.34);
-    vec3 lit = v_col * (0.48 + 0.62 * v_h) + tip_glow;
+    float sh = sample_shadow(v_light_pos);
+    // Deep mossy root AO -> lush lit emerald-sage -> pastel aurora tip shimmer!
+    float ao = mix(0.28, 1.08, pow(v_h, 0.75));
+    vec3 tip_glow = vec3(0.98, 0.58, 0.90) * (v_h * v_h * 0.36 * sh);
+    vec3 lit = v_col * ao * (0.45 + 0.65 * sh) + tip_glow;
 
     float cam_dist = length(u_cam_pos - v_world_pos);
     float fog_f = clamp(1.0 - exp(-pow(cam_dist * u_fog_density, 2.0)), 0.0, 0.94);
     vec3 col = mix(lit, u_fog_col, fog_f);
-    // Smooth distance fade so far grass dissolves softly into the moss
-    float dist_fade = 1.0 - smoothstep(26.0, 40.0, cam_dist);
+    float dist_fade = 1.0 - smoothstep(28.0, 44.0, cam_dist);
     if (dist_fade < 0.02) discard;
-    f_color = vec4(col, dist_fade);
+    f_color = vec4(max(col, vec3(0.0)), dist_fade);
 }
 """
 
 
 class GrassField:
-    """16,000 GPU-instanced curved grass tufts with wind waves + character foot-trampling."""
+    """140,000 GPU-instanced 5-blade curved grass & undergrowth tufts with real shadow reception!"""
 
-    def __init__(self, ctx: moderngl.Context, terrain_h_fn, is_pond_fn=None, seed: int = 777):
+    def __init__(self, ctx: moderngl.Context, terrain_h_fn, is_pond_fn=None, seed: int = 777, target_count: int = 140000):
         self.ctx = ctx
         self.prog = ctx.program(vertex_shader=GRASS_VERT, fragment_shader=GRASS_FRAG)
 
-        # Build a 3-blade crossed curved grass tuft (base dark mossy plum-green -> sage tip!)
+        # Build a lush 5-blade multi-height curved grass & undergrowth tuft!
         verts = []
-        base_c = (0.14, 0.22, 0.20)
-        mid_c  = (0.26, 0.44, 0.34)
-        tip_c  = (0.56, 0.72, 0.58)
-        for bi in range(3):
-            ang = bi * (math.pi / 3.0) + 0.22
+        base_c = (0.12, 0.20, 0.19)
+        mid_c  = (0.24, 0.44, 0.34)
+        tip_c  = (0.56, 0.76, 0.60)
+        tip_l  = (0.68, 0.66, 0.84)  # occasional soft lavender-tipped blade
+        blade_specs = [
+            (0.00, 0.00, 0.00, 0.044, 0.50, 0.09, tip_c),
+            (1.26, 0.05, 0.03, 0.040, 0.46, 0.10, tip_c),
+            (2.51, -0.05, 0.04, 0.038, 0.56, 0.12, tip_l),
+            (3.77, 0.03, -0.05, 0.036, 0.32, 0.07, tip_c),
+            (5.03, -0.04, -0.04, 0.036, 0.36, 0.08, tip_c),
+        ]
+        for ang, ox, oz, w0, h_max, lean, tc in blade_specs:
             ca, sa = math.cos(ang), math.sin(ang)
-            lean = 0.08 + 0.04 * (bi % 2)
-            # 2-segment tapered curved blade (base -> mid -> tip)
-            w0, w1 = 0.042, 0.022
-            y1, y2 = 0.24, 0.52
-            p0l = (-w0 * ca, 0.0, -w0 * sa)
-            p0r = ( w0 * ca, 0.0,  w0 * sa)
-            p1l = (-w1 * ca + lean * 0.4 * sa, y1, -w1 * sa + lean * 0.4 * ca)
-            p1r = ( w1 * ca + lean * 0.4 * sa, y1,  w1 * sa + lean * 0.4 * ca)
-            p2  = (lean * sa, y2, lean * ca)
+            w1 = w0 * 0.52
+            y1 = h_max * 0.48
+            p0l = (ox - w0 * ca, 0.0, oz - w0 * sa)
+            p0r = (ox + w0 * ca, 0.0, oz + w0 * sa)
+            p1l = (ox - w1 * ca + lean * 0.42 * sa, y1, oz - w1 * sa + lean * 0.42 * ca)
+            p1r = (ox + w1 * ca + lean * 0.42 * sa, y1, oz + w1 * sa + lean * 0.42 * ca)
+            p2  = (ox + lean * sa, h_max, oz + lean * ca)
             for p, c, h in (
                 (p0l, base_c, 0.0), (p0r, base_c, 0.0), (p1r, mid_c, 0.5),
                 (p0l, base_c, 0.0), (p1r, mid_c, 0.5),  (p1l, mid_c, 0.5),
-                (p1l, mid_c, 0.5),  (p1r, mid_c, 0.5),  (p2, tip_c, 1.0),
+                (p1l, mid_c, 0.5),  (p1r, mid_c, 0.5),  (p2, tc, 1.0),
             ):
                 verts.extend([p[0], p[1], p[2], c[0], c[1], c[2], h])
 
         self.vbo_blade = ctx.buffer(np.array(verts, dtype=np.float32).tobytes())
 
-        # Scatter ~16,000 grass tufts across the Shadow Forest corridor (skipping ponds)
+        # Vectorized scatter of 140,000 grass tufts across the Shadow Forest corridor!
         rng = np.random.default_rng(seed)
-        inst_data = []
-        target_count = 16000
-        xs = rng.uniform(-26.0, 26.0, size=target_count * 2)
-        zs = rng.uniform(-160.0, 14.0, size=target_count * 2)
-        for x, z in zip(xs, zs):
-            if len(inst_data) >= target_count:
-                break
-            # Slightly thinner right down the center of the worn dirt trail so the path reads cleanly
-            if abs(x) < 1.15 and rng.random() < 0.65:
-                continue
-            if is_pond_fn is not None and is_pond_fn(float(x), float(z)):
-                continue
-            y = float(terrain_h_fn(float(x), float(z))) - 0.02
-            sc = float(rng.uniform(0.68, 1.45))
-            rot = float(rng.uniform(0.0, 2.0 * math.pi))
-            ph = float(rng.uniform(0.0, 6.28))
-            inst_data.append((x, y, z, sc, rot, ph))
+        n_try = int(target_count * 1.25)
+        xs = rng.uniform(-28.0, 28.0, size=n_try).astype(np.float32)
+        zs = rng.uniform(-165.0, 16.0, size=n_try).astype(np.float32)
+        # Gentle worn trail thinning right at x=0
+        keep = ~((np.abs(xs) < 1.05) & (rng.random(n_try) < 0.55))
+        xs, zs = xs[keep], zs[keep]
+        if is_pond_fn is not None:
+            p_mask = np.array([not is_pond_fn(float(x), float(z)) for x, z in zip(xs, zs)], dtype=bool)
+            xs, zs = xs[p_mask], zs[p_mask]
+        xs = xs[:target_count]
+        zs = zs[:target_count]
+        n_ok = len(xs)
+        ys = np.array([float(terrain_h_fn(float(x), float(z))) - 0.02 for x, z in zip(xs, zs)], dtype=np.float32)
+        scs = rng.uniform(0.62, 1.48, size=n_ok).astype(np.float32)
+        rots = rng.uniform(0.0, 2.0 * math.pi, size=n_ok).astype(np.float32)
+        phs = rng.uniform(0.0, 6.28, size=n_ok).astype(np.float32)
 
-        self.count = len(inst_data)
-        self.vbo_inst = ctx.buffer(np.array(inst_data, dtype=np.float32).tobytes())
+        inst_arr = np.column_stack([xs, ys, zs, scs, rots, phs]).astype(np.float32)
+        self.count = n_ok
+        self.vbo_inst = ctx.buffer(inst_arr.tobytes())
         self.vao = ctx.vertex_array(
             self.prog,
             [
@@ -169,7 +318,9 @@ class GrassField:
             ],
         )
 
-    def render(self, vp_mat: np.ndarray, t: float, cam_pos: np.ndarray, fog_col: tuple, fog_density: float, trample0=(999.0, 0.0, 999.0), trample1=(999.0, 0.0, 999.0)) -> None:
+    def render(self, vp_mat: np.ndarray, t: float, cam_pos, fog_col: tuple, fog_density: float,
+               trample0=(999.0, 0.0, 999.0), trample1=(999.0, 0.0, 999.0),
+               light_vp: np.ndarray = None, shadow_tex=None) -> None:
         self.prog["u_vp"].write(vp_mat.T.tobytes())
         self.prog["u_time"].value = float(t)
         self.prog["u_cam_pos"].write(np.array(cam_pos, dtype=np.float32).tobytes())
@@ -177,18 +328,26 @@ class GrassField:
         self.prog["u_fog_density"].value = float(fog_density)
         self.prog["u_trample0"].write(np.array(trample0, dtype=np.float32).tobytes())
         self.prog["u_trample1"].write(np.array(trample1, dtype=np.float32).tobytes())
+        if light_vp is not None and shadow_tex is not None:
+            self.prog["u_light_vp"].write(light_vp.T.tobytes())
+            shadow_tex.use(2)
+            self.prog["u_shadow_map"].value = 2
+            self.prog["u_use_shadow"].value = 1
+        else:
+            self.prog["u_light_vp"].write(np.eye(4, dtype=np.float32).T.tobytes())
+            self.prog["u_use_shadow"].value = 0
         self.vao.render(instances=self.count)
 
 
 # ---------------------------------------------------------------------------
-# 2. Volumetric Aurora Light Beams (God Rays) + Drifting Fireflies
+# 3. Dense Volumetric Aurora God Rays + 650 Instanced Pastel Pink/Blue/Green Fireflies + Low Ground Mist
 # ---------------------------------------------------------------------------
 
 GODRAY_VERT = """
 #version 330
 in vec3 in_pos;
 in vec3 in_norm;
-in float in_v; // 0 at top canopy -> 1 at forest floor
+in float in_v;
 
 uniform mat4 u_vp;
 uniform mat4 u_model;
@@ -222,184 +381,315 @@ out vec4 f_color;
 
 void main() {
     vec3 V = normalize(u_cam_pos - v_world_pos);
-    // Soft Fresnel edge fade so the light cone NEVER has hard geometric edges!
-    float edge = pow(abs(dot(normalize(v_norm), V)), 2.0);
-    // Fade gently at both canopy top and forest floor
-    float v_fade = smoothstep(0.0, 0.25, v_v) * smoothstep(1.0, 0.62, v_v);
-    // Subtle shimmering aurora curtain ripple along the shaft
-    float shimmer = 0.78 + 0.22 * sin(u_time * 1.15 + u_phase + v_v * 4.5);
+    float edge = pow(abs(dot(normalize(v_norm), V)), 2.1);
+    float v_fade = smoothstep(0.0, 0.24, v_v) * smoothstep(1.0, 0.58, v_v);
+    float shimmer = 0.72 + 0.28 * sin(u_time * 1.35 + u_phase + v_v * 5.2 + v_world_pos.x * 0.4);
     float cam_dist = length(u_cam_pos - v_world_pos);
-    float dist_fade = smoothstep(3.0, 7.5, cam_dist) * (1.0 - smoothstep(28.0, 52.0, cam_dist));
+    float dist_fade = smoothstep(2.8, 7.5, cam_dist) * (1.0 - smoothstep(30.0, 56.0, cam_dist));
     float a = edge * v_fade * shimmer * dist_fade * u_alpha;
-    if (a < 0.004) discard;
-    f_color = vec4(u_col * 1.35, a);
+    if (a < 0.003) discard;
+    f_color = vec4(u_col * 1.45, a);
+}
+"""
+
+FIREFLY_VERT = """
+#version 330
+in vec2 in_quad;
+
+in vec3 inst_pos;
+in vec3 inst_col;
+in float inst_phase;
+in float inst_size;
+
+uniform mat4 u_vp;
+uniform vec3 u_cam_right;
+uniform vec3 u_cam_up;
+uniform float u_time;
+
+out vec2 v_uv;
+out vec3 v_col;
+out float v_pulse;
+
+void main() {
+    vec3 wp = inst_pos;
+    wp.x += sin(u_time * 0.85 + inst_phase) * 0.72;
+    wp.y += sin(u_time * 1.55 + inst_phase * 1.7) * 0.42;
+    wp.z += cos(u_time * 0.74 + inst_phase * 1.3) * 0.72;
+    float pulse = 0.45 + 0.55 * sin(u_time * 3.6 + inst_phase * 2.5);
+    float r = inst_size * (0.72 + 0.48 * pulse);
+    vec3 pos = wp + u_cam_right * (in_quad.x * r) + u_cam_up * (in_quad.y * r);
+    v_uv = in_quad;
+    v_col = inst_col;
+    v_pulse = pulse;
+    gl_Position = u_vp * vec4(pos, 1.0);
+}
+"""
+
+FIREFLY_FRAG = """
+#version 330
+in vec2 v_uv;
+in vec3 v_col;
+in float v_pulse;
+
+out vec4 f_color;
+
+void main() {
+    float d = length(v_uv);
+    if (d > 1.0) discard;
+    // Rich pastel pink/blue/green bokeh aura with soft inner core (preserves pastel hues through ACES bloom!)
+    float core = exp(-d * d * 6.5);
+    float halo = pow(1.0 - d, 2.0) * 0.72;
+    vec3 col = mix(v_col, vec3(1.0), core * 0.18) * (1.30 + 0.45 * v_pulse);
+    float a = (core + halo) * (0.62 + 0.38 * v_pulse);
+    f_color = vec4(col, a);
+}
+"""
+
+MIST_VERT = """
+#version 330
+in vec2 in_quad;
+
+in vec3 inst_pos;
+in float inst_rad;
+in float inst_phase;
+
+uniform mat4 u_vp;
+uniform float u_time;
+
+out vec2 v_uv;
+out vec3 v_world_pos;
+out float v_phase;
+
+void main() {
+    vec3 wp = inst_pos;
+    wp.x += sin(u_time * 0.22 + inst_phase) * 1.8;
+    wp.z += cos(u_time * 0.18 + inst_phase) * 1.4;
+    wp.x += in_quad.x * inst_rad;
+    wp.z += in_quad.y * inst_rad;
+    v_uv = in_quad;
+    v_world_pos = wp;
+    v_phase = inst_phase;
+    gl_Position = u_vp * vec4(wp, 1.0);
+}
+"""
+
+MIST_FRAG = """
+#version 330
+in vec2 v_uv;
+in vec3 v_world_pos;
+in float v_phase;
+
+uniform vec3 u_cam_pos;
+uniform float u_time;
+
+out vec4 f_color;
+
+void main() {
+    float d = length(v_uv);
+    if (d > 1.0) discard;
+    float radial = pow(1.0 - d, 2.4);
+    float wisp = 0.65 + 0.35 * sin(v_world_pos.x * 0.55 + u_time * 0.45 + v_phase) * cos(v_world_pos.z * 0.50 - u_time * 0.35);
+    float cam_dist = length(u_cam_pos - v_world_pos);
+    float dist_fade = smoothstep(3.5, 9.0, cam_dist) * (1.0 - smoothstep(26.0, 48.0, cam_dist));
+    float a = radial * wisp * dist_fade * 0.13;
+    if (a < 0.003) discard;
+    vec3 mist_col = vec3(0.42, 0.28, 0.52);
+    f_color = vec4(mist_col, a);
 }
 """
 
 
 class GodRaySystem:
-    """Volumetric Fresnel-faded aurora light beams + drifting glowing fireflies."""
+    """72 Volumetric Aurora God Rays + 650 Instanced Pastel Pink/Blue/Green Fireflies + Low Ground Mist."""
 
     def __init__(self, ctx: moderngl.Context, terrain_h_fn, seed: int = 909):
         self.ctx = ctx
         self.prog = ctx.program(vertex_shader=GODRAY_VERT, fragment_shader=GODRAY_FRAG)
+        self.ff_prog = ctx.program(vertex_shader=FIREFLY_VERT, fragment_shader=FIREFLY_FRAG)
+        self.mist_prog = ctx.program(vertex_shader=MIST_VERT, fragment_shader=MIST_FRAG)
 
-        # Open tapered cone (top radius 0.65 -> bottom radius 2.4, height 13.0)
-        segs = 18
-        r_top, r_bot, h_top, h_bot = 0.65, 2.55, 13.0, -0.5
+        # Open tapered god-ray cone
+        segs = 20
+        r_top, r_bot, h_top, h_bot = 0.62, 2.65, 13.5, -0.5
         verts = []
         for si in range(segs):
             a0 = (si / segs) * 2.0 * math.pi
             a1 = ((si + 1) / segs) * 2.0 * math.pi
             c0, s0 = math.cos(a0), math.sin(a0)
             c1, s1 = math.cos(a1), math.sin(a1)
-            t0 = (c0 * r_top, h_top, s0 * r_top)
-            t1 = (c1 * r_top, h_top, s1 * r_top)
-            b0 = (c0 * r_bot, h_bot, s0 * r_bot)
-            b1 = (c1 * r_bot, h_bot, s1 * r_bot)
-            n0 = (c0, 0.14, s0)
-            n1 = (c1, 0.14, s1)
-            for p, n, v in (
-                (t0, n0, 0.0), (b0, n0, 1.0), (b1, n1, 1.0),
-                (t0, n0, 0.0), (b1, n1, 1.0), (t1, n1, 0.0),
-            ):
+            t0, t1 = (c0 * r_top, h_top, s0 * r_top), (c1 * r_top, h_top, s1 * r_top)
+            b0, b1 = (c0 * r_bot, h_bot, s0 * r_bot), (c1 * r_bot, h_bot, s1 * r_bot)
+            n0, n1 = (c0, 0.14, s0), (c1, 0.14, s1)
+            for p, n, v in ((t0, n0, 0.0), (b0, n0, 1.0), (b1, n1, 1.0), (t0, n0, 0.0), (b1, n1, 1.0), (t1, n1, 0.0)):
                 verts.extend([p[0], p[1], p[2], n[0], n[1], n[2], v])
         self.vbo = ctx.buffer(np.array(verts, dtype=np.float32).tobytes())
         self.vao = ctx.vertex_array(self.prog, [(self.vbo, "3f 3f 1f", "in_pos", "in_norm", "in_v")])
 
         rng = np.random.default_rng(seed)
         self.shafts = []
-        palette = [
-            (1.00, 0.56, 0.86),  # aurora pink
-            (0.84, 0.52, 1.00),  # aurora violet
+        ray_palette = [
+            (1.00, 0.52, 0.86),  # aurora pink
+            (0.76, 0.56, 1.00),  # aurora violet
+            (0.68, 0.86, 1.00),  # soft aurora sky-blue
             (1.00, 0.78, 0.92),  # warm pastel rose
         ]
-        for k in range(28):
-            z = -6.0 - k * 5.6 + float(rng.uniform(-1.8, 1.8))
-            x = float(rng.uniform(-14.0, 14.0))
-            if abs(x) < 2.2:
-                x += 3.2 if x >= 0 else -3.2
+        for k in range(72):
+            z = 4.0 - k * 2.35 + float(rng.uniform(-1.2, 1.2))
+            x = float(rng.uniform(-18.0, 18.0))
+            if abs(x) < 1.8:
+                x += 2.8 if x >= 0 else -2.8
             y = float(terrain_h_fn(x, z))
-            col = palette[k % len(palette)]
-            sc = float(rng.uniform(0.85, 1.35))
+            col = ray_palette[k % len(ray_palette)]
+            sc = float(rng.uniform(0.65, 1.45))
             ph = float(rng.uniform(0.0, 6.28))
             self.shafts.append((x, y, z, sc, col, ph))
 
-        # Floating aurora dust motes / fireflies
-        self.fireflies = []
-        for k in range(180):
-            fx = float(rng.uniform(-16.0, 16.0))
-            fz = float(rng.uniform(-155.0, 10.0))
-            fy = float(terrain_h_fn(fx, fz)) + float(rng.uniform(0.45, 3.8))
+        # 650 GPU-Instanced Pastel Pink, Pastel Blue, & Pastel Green Fireflies!
+        quad = ctx.buffer(np.array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1], dtype=np.float32).tobytes())
+        ff_palette = [
+            (1.00, 0.38, 0.78),  # vibrant pastel pink
+            (0.36, 0.78, 1.00),  # vibrant pastel blue
+            (0.38, 1.00, 0.66),  # vibrant pastel green
+        ]
+        ff_data = []
+        for k in range(650):
+            fx = float(rng.uniform(-22.0, 22.0))
+            fz = float(rng.uniform(-162.0, 14.0))
+            fy = float(terrain_h_fn(fx, fz)) + float(rng.uniform(0.32, 4.4))
+            c = ff_palette[k % 3]
             fph = float(rng.uniform(0.0, 6.28))
-            fcol = palette[k % len(palette)]
-            self.fireflies.append((fx, fy, fz, fph, fcol))
+            fsz = float(rng.uniform(0.075, 0.165))
+            ff_data.append((fx, fy, fz, c[0], c[1], c[2], fph, fsz))
+        self.ff_count = len(ff_data)
+        self.ff_vbo = ctx.buffer(np.array(ff_data, dtype=np.float32).tobytes())
+        self.ff_vao = ctx.vertex_array(
+            self.ff_prog,
+            [
+                (quad, "2f", "in_quad"),
+                (self.ff_vbo, "3f 3f 1f 1f/i", "inst_pos", "inst_col", "inst_phase", "inst_size"),
+            ],
+        )
 
-    def render(self, vp_mat: np.ndarray, t: float, cam_pos: np.ndarray, fbo) -> None:
-        # Additive soft volumetric light beams (no depth write!)
+        # 64 Low-Lying Drifting Silent-Hill Ground Mist Ribbons!
+        mist_data = []
+        for k in range(64):
+            mx = float(rng.uniform(-20.0, 20.0))
+            mz = float(rng.uniform(-158.0, 10.0))
+            my = float(terrain_h_fn(mx, mz)) + float(rng.uniform(0.28, 0.82))
+            mrad = float(rng.uniform(4.2, 8.8))
+            mph = float(rng.uniform(0.0, 6.28))
+            mist_data.append((mx, my, mz, mrad, mph))
+        self.mist_count = len(mist_data)
+        self.mist_vbo = ctx.buffer(np.array(mist_data, dtype=np.float32).tobytes())
+        self.mist_vao = ctx.vertex_array(
+            self.mist_prog,
+            [
+                (quad, "2f", "in_quad"),
+                (self.mist_vbo, "3f 1f 1f/i", "inst_pos", "inst_rad", "inst_phase"),
+            ],
+        )
+
+    def render(self, vp_mat: np.ndarray, t: float, cam_pos, fbo, cam_right=None, cam_up=None) -> None:
         fbo.depth_mask = False
+
+        # 1. Low-lying drifting ground mist (soft alpha blend)
+        self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
+        self.mist_prog["u_vp"].write(vp_mat.T.tobytes())
+        self.mist_prog["u_cam_pos"].write(np.array(cam_pos, dtype=np.float32).tobytes())
+        self.mist_prog["u_time"].value = float(t)
+        self.mist_vao.render(instances=self.mist_count)
+
+        # 2. Additive Volumetric Aurora God Rays
         self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE
         self.prog["u_vp"].write(vp_mat.T.tobytes())
         self.prog["u_cam_pos"].write(np.array(cam_pos, dtype=np.float32).tobytes())
         self.prog["u_time"].value = float(t)
         cx, cz = float(cam_pos[0]), float(cam_pos[2])
         for x, y, z, sc, col, ph in self.shafts:
-            if abs(z - cz) > 48.0 or abs(x - cx) > 36.0:
+            if abs(z - cz) > 52.0 or abs(x - cx) > 38.0:
                 continue
             drift = math.sin(t * 0.25 + ph) * 0.45
-            m = (
-                mat4_translate(x + drift, y, z)
-                @ mat4_rot_z(-0.24)
-                @ mat4_rot_x(0.16)
-                @ mat4_scale(sc, 1.0, sc)
-            )
+            m = mat4_translate(x + drift, y, z) @ mat4_rot_z(-0.24) @ mat4_rot_x(0.16) @ mat4_scale(sc, 1.0, sc)
             self.prog["u_model"].write(m.T.tobytes())
             self.prog["u_col"].write(np.array(col, dtype=np.float32).tobytes())
             self.prog["u_phase"].value = ph
-            self.prog["u_alpha"].value = 0.145
+            self.prog["u_alpha"].value = 0.13
             self.vao.render()
+
+        # 3. 650 GPU-Instanced Pastel Pink, Blue, & Green Fireflies!
+        if cam_right is not None and cam_up is not None:
+            self.ff_prog["u_vp"].write(vp_mat.T.tobytes())
+            self.ff_prog["u_cam_right"].write(np.array(cam_right, dtype=np.float32).tobytes())
+            self.ff_prog["u_cam_up"].write(np.array(cam_up, dtype=np.float32).tobytes())
+            self.ff_prog["u_time"].value = float(t)
+            self.ff_vao.render(instances=self.ff_count)
+
         self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
         fbo.depth_mask = True
 
-    def draw_fireflies(self, draw_fn, puff_mesh, t: float, cam_pos: np.ndarray) -> None:
-        cx, cz = float(cam_pos[0]), float(cam_pos[2])
-        for fx, fy, fz, fph, fcol in self.fireflies:
-            if abs(fz - cz) > 34.0 or abs(fx - cx) > 26.0:
-                continue
-            wx = fx + math.sin(t * 0.85 + fph) * 0.55
-            wy = fy + math.sin(t * 1.45 + fph * 1.7) * 0.35
-            wz = fz + math.cos(t * 0.72 + fph) * 0.55
-            pulse = 0.55 + 0.45 * math.sin(t * 3.4 + fph * 2.3)
-            sc = 0.22 * (0.7 + 0.45 * pulse)
-            draw_fn(puff_mesh, mat4_translate(wx, wy, wz) @ mat4_scale(sc, sc, sc), emissive=1.85 * pulse, alpha=0.72 * pulse, is_glow=1, glow_col=fcol)
+    def draw_fireflies(self, draw_fn, puff_mesh, t: float, cam_pos) -> None:
+        # Kept as no-op shim for compatibility; fireflies now render via 650-instance GPU bokeh pass in render()!
+        pass
 
 
 # ---------------------------------------------------------------------------
-# 3. Revamped Alpha-Card Leafy Tree Canopies (Oblivion / Skyrim Foliage!)
+# 4. Lush 14-Card Alpha-Cutout Leafy Tree Canopies
 # ---------------------------------------------------------------------------
 
 def make_leaf_card_texture(size: int = 256, seed: int = 314) -> Image.Image:
-    """Procedural 256x256 RGBA overlapping leafy frond cluster with aurora rim highlights."""
+    """Procedural 256x256 RGBA dense overlapping leafy frond cluster with aurora rim highlights."""
     im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     rng = np.random.default_rng(seed)
 
-    # Subtle dark central twig skeleton
     cx, cy = size * 0.5, size * 0.52
-    for _ in range(5):
+    for _ in range(7):
         ang = float(rng.uniform(0.0, 2.0 * math.pi))
-        r = size * float(rng.uniform(0.24, 0.38))
-        d.line([(cx, cy), (cx + math.cos(ang) * r, cy + math.sin(ang) * r)], fill=(48, 28, 46, 220), width=4)
+        r = size * float(rng.uniform(0.24, 0.42))
+        d.line([(cx, cy), (cx + math.cos(ang) * r, cy + math.sin(ang) * r)], fill=(44, 24, 44, 230), width=4)
 
-    # Layer 48 overlapping teardrop/oval leaves (dark shadow core -> pastel cherry/rose outer leaves!)
     palettes = [
-        (92, 46, 86, 255),     # deep plum shadow leaf
-        (146, 76, 128, 255),   # twilight mauve leaf
-        (218, 126, 174, 255),  # pastel cherry blossom
-        (246, 168, 206, 255),  # soft sakura pink
-        (255, 208, 232, 255),  # aurora backlit tip leaf
+        (82, 38, 78, 255),
+        (138, 68, 122, 255),
+        (214, 120, 172, 255),
+        (246, 166, 206, 255),
+        (255, 212, 236, 255),
     ]
-    for k in range(52):
-        # Outer leaves brighter & catching the pink aurora!
-        dist_f = float(rng.uniform(0.04, 0.40))
+    for _ in range(76):
+        dist_f = float(rng.uniform(0.03, 0.42))
         ang = float(rng.uniform(0.0, 2.0 * math.pi))
         lx = cx + math.cos(ang) * dist_f * size
         ly = cy + math.sin(ang) * dist_f * size
-        lw = size * float(rng.uniform(0.065, 0.115))
-        lh = size * float(rng.uniform(0.040, 0.075))
-        p_idx = min(len(palettes) - 1, int(dist_f / 0.40 * len(palettes)) + (1 if rng.random() < 0.25 else 0))
+        lw = size * float(rng.uniform(0.060, 0.112))
+        lh = size * float(rng.uniform(0.038, 0.072))
+        p_idx = min(len(palettes) - 1, int(dist_f / 0.42 * len(palettes)) + (1 if rng.random() < 0.25 else 0))
         col = palettes[p_idx]
-        # Draw rotated leaf on small stamp
         leaf = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
         ld = ImageDraw.Draw(leaf)
         ld.ellipse([32 - lw * 0.9, 32 - lh * 0.9, 32 + lw * 0.9, 32 + lh * 0.9], fill=col)
-        # Delicate central leaf vein highlight
-        ld.line([(32 - lw * 0.6, 32), (32 + lw * 0.6, 32)], fill=(255, 228, 242, 110), width=1)
+        ld.line([(32 - lw * 0.6, 32), (32 + lw * 0.6, 32)], fill=(255, 232, 246, 120), width=1)
         rot_l = leaf.rotate(float(rng.uniform(0.0, 360.0)), resample=Image.BILINEAR)
         im.alpha_composite(rot_l, (int(lx - 32), int(ly - 32)))
     return im
 
 
-def make_leaf_crown_cluster(radius: float = 1.25, col=(1.0, 0.94, 0.98), seed: int = 101) -> np.ndarray:
-    """Multi-angled crossed alpha-cutout leafy frond cards forming a lush airy canopy cluster!"""
+def make_leaf_crown_cluster(radius: float = 1.32, col=(1.0, 0.94, 0.98), seed: int = 101) -> np.ndarray:
+    """Lush 14-card criss-crossing alpha-cutout leafy foliage dome!"""
     rng = np.random.default_rng(seed)
     verts = []
 
     def add_card(cx, cy, cz, w, h, yaw, pitch, tint):
         cyaw, syaw = math.cos(yaw), math.sin(yaw)
         cp, sp = math.cos(pitch), math.sin(pitch)
-        # Local card corners
         pts = [(-w, -h, 0.0), (w, -h, 0.0), (w, h, 0.0), (-w, h, 0.0)]
         uvs = [(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)]
         wpts = []
         for x, y, z in pts:
-            # rot_x(pitch) then rot_y(yaw)
             y1 = y * cp - z * sp
             z1 = y * sp + z * cp
             x2 = x * cyaw + z1 * syaw
             z2 = -x * syaw + z1 * cyaw
             wpts.append((cx + x2, cy + y1, cz + z2))
-        # Outward-upward normal for soft canopy shading
         nx, ny, nz = float(cx * 0.4), max(0.35, float(cy * 0.6 + 0.55)), float(cz * 0.4)
         nl = math.sqrt(nx * nx + ny * ny + nz * nz) + 1e-6
         nx, ny, nz = nx / nl, ny / nl, nz / nl
@@ -410,43 +700,37 @@ def make_leaf_crown_cluster(radius: float = 1.25, col=(1.0, 0.94, 0.98), seed: i
                 u, v = uvs[idx]
                 verts.extend([p[0], p[1], p[2], nx, ny, nz, u, v, c[0], c[1], c[2]])
 
-    # 7 criss-crossing leafy cards arranged in an airy organic dome
-    for ci in range(7):
-        ang = (ci / 7.0) * 2.0 * math.pi + float(rng.uniform(-0.25, 0.25))
-        r = radius * (0.28 if ci < 5 else 0.08)
+    for ci in range(14):
+        ang = (ci / 14.0) * 2.0 * math.pi + float(rng.uniform(-0.22, 0.22))
+        r = radius * (0.34 if ci < 10 else 0.12)
         ox = math.cos(ang) * r
         oz = math.sin(ang) * r
-        oy = float(rng.uniform(-0.18, 0.28)) * radius
-        cw = radius * float(rng.uniform(0.72, 0.96))
-        ch = radius * float(rng.uniform(0.68, 0.90))
-        pitch = float(rng.uniform(-0.55, 0.55)) if ci < 5 else float(rng.uniform(1.15, 1.45))
-        tint = float(rng.uniform(0.84, 1.06))
+        oy = float(rng.uniform(-0.24, 0.34)) * radius
+        cw = radius * float(rng.uniform(0.68, 0.96))
+        ch = radius * float(rng.uniform(0.64, 0.90))
+        pitch = float(rng.uniform(-0.62, 0.62)) if ci < 10 else float(rng.uniform(1.05, 1.48))
+        tint = float(rng.uniform(0.82, 1.08))
         add_card(ox, oy, oz, cw, ch, ang + 0.5, pitch, tint)
 
     return np.array(verts, dtype=np.float32)
 
 
 # ---------------------------------------------------------------------------
-# 4. Flowery Carrot-Bulb Rose Plant (from user's tissue-paper sculpture!)
+# 5. Flowery Carrot-Bulb Rose Landmarks (Sparse, Uncluttered)
 # ---------------------------------------------------------------------------
 
 def _make_ruffled_petal_mesh(length: float, width: float, curl: float, col_base: tuple, col_tip: tuple) -> np.ndarray:
-    """Sculpts a broad, gracefully ruffled outer rose petal (matches the splayed tissue-paper wings!)."""
-    segs_u = 6  # along length
-    segs_v = 4  # across width
+    segs_u, segs_v = 6, 4
     grid = []
     for iu in range(segs_u + 1):
         u = iu / segs_u
-        # Broad fan-shaped petal profile tapering into the pinched carrot neck
         w_u = width * (0.16 + 0.95 * math.sin(u * math.pi * 0.86) ** 0.72)
         z_u = u * length
-        # Gentle upward lift then graceful outward droop at the ruffled tip
         y_arch = math.sin(u * math.pi * 0.75) * (length * 0.34) - (u * u) * curl
         row = []
         for iv in range(segs_v + 1):
-            v = (iv / segs_v) * 2.0 - 1.0  # -1..+1
+            v = (iv / segs_v) * 2.0 - 1.0
             x = v * w_u * 0.5
-            # Cupping + tissue-paper ruffle waves along the outer edge!
             cup = (v * v) * 0.055 * (1.0 - 0.5 * u)
             ruffle = math.sin(v * 4.2 + u * 3.0) * 0.032 * (u ** 1.3)
             y = y_arch + cup + ruffle
@@ -461,15 +745,12 @@ def _make_ruffled_petal_mesh(length: float, width: float, curl: float, col_base:
     verts = []
     for iu in range(segs_u):
         for iv in range(segs_v):
-            p00 = grid[iu][iv]
-            p10 = grid[iu + 1][iv]
-            p11 = grid[iu + 1][iv + 1]
-            p01 = grid[iu][iv + 1]
+            p00, p10 = grid[iu][iv], grid[iu + 1][iv]
+            p11, p01 = grid[iu + 1][iv + 1], grid[iu][iv + 1]
             e1 = np.array([p10[0] - p00[0], p10[1] - p00[1], p10[2] - p00[2]])
             e2 = np.array([p01[0] - p00[0], p01[1] - p00[1], p01[2] - p00[2]])
             n = np.cross(e2, e1)
-            nl = float(np.linalg.norm(n)) + 1e-6
-            n = n / nl
+            n = n / (float(np.linalg.norm(n)) + 1e-6)
             for tri in ((p00, p10, p11), (p00, p11, p01), (p00, p11, p10), (p00, p01, p11)):
                 for p in tri:
                     verts.extend([p[0], p[1], p[2], float(n[0]), float(n[1]), float(n[2]), 0.5, 0.5, p[3][0], p[3][1], p[3][2]])
@@ -477,34 +758,26 @@ def _make_ruffled_petal_mesh(length: float, width: float, curl: float, col_base:
 
 
 def build_rose_bulb_meshes(upload_mesh, make_lathe) -> dict:
-    """Builds the Flowery Carrot-Bulb Rose plant modeled directly from the tissue-paper sculpture!"""
-    # 1. Grounded bulbous carrot/radish root base narrowing into a pinched twisted neck!
-    bulb_col  = (0.95, 0.78, 0.72)  # warm blush-cream / pale peach carrot-bulb
-    neck_col  = (0.86, 0.62, 0.66)
+    bulb_col = (0.95, 0.78, 0.72)
+    neck_col = (0.86, 0.62, 0.66)
     bulb = upload_mesh(make_lathe([
         (0.06, -0.04), (0.22, 0.04), (0.27, 0.14), (0.24, 0.26),
         (0.16, 0.37), (0.10, 0.46), (0.09, 0.54), (0.12, 0.60),
     ], segs=10, color=bulb_col, rx_scale=1.04, rz_scale=0.96))
-    # Subtle twisted papery collar wrapping the pinched neck
     neck_wrap = upload_mesh(make_lathe([
         (0.14, 0.36), (0.11, 0.46), (0.13, 0.56),
     ], segs=7, color=neck_col))
-
-    # 2. Wide splayed ruffled outer petals (4-6 big tissue-paper wings!)
     outer_petal = upload_mesh(_make_ruffled_petal_mesh(
         length=0.68, width=0.56, curl=0.14,
         col_base=(0.98, 0.64, 0.78), col_tip=(1.00, 0.84, 0.92),
     ))
-    # 3. Mid-tier cupped rose petals rising upward around the spiral bud
     mid_petal = upload_mesh(_make_ruffled_petal_mesh(
         length=0.44, width=0.38, curl=-0.16,
         col_base=(0.95, 0.42, 0.64), col_tip=(1.00, 0.72, 0.84),
     ))
-    # 4. Tight inner spiral pink rose-bud core rising out of the center!
     rose_core = upload_mesh(make_lathe([
         (0.06, 0.00), (0.15, 0.09), (0.16, 0.20), (0.11, 0.30), (0.04, 0.36), (0.01, 0.38),
     ], segs=8, color=(0.96, 0.34, 0.58), rx_scale=1.05, rz_scale=0.95))
-
     return {
         "bulb": bulb, "neck_wrap": neck_wrap,
         "outer_petal": outer_petal, "mid_petal": mid_petal, "rose_core": rose_core,
@@ -512,57 +785,50 @@ def build_rose_bulb_meshes(upload_mesh, make_lathe) -> dict:
 
 
 class RoseBulbField:
-    """Scatters blooming Flowery Carrot-Bulb Rose landmarks along the Shadow Forest trail & clearings."""
+    """Scatters sparse Flowery Carrot-Bulb Rose landmarks beside the trail."""
 
     def __init__(self, terrain_h_fn, is_pond_fn=None, seed: int = 4242):
         rng = np.random.default_rng(seed)
         self.plants = []
-        # Place sparse landmark blooms beside the trail so the meadow stays clean & uncluttered!
-        for z in np.arange(4.0, -150.0, -9.5):
+        for z in np.arange(4.0, -155.0, -9.5):
             for side in (-1.0, 1.0):
                 if rng.random() < 0.45:
                     continue
-                x = side * float(rng.uniform(2.6, 11.5))
+                x = side * float(rng.uniform(2.8, 11.5))
                 pz = float(z + rng.uniform(-2.0, 2.0))
                 if is_pond_fn is not None and is_pond_fn(x, pz):
                     continue
                 y = float(terrain_h_fn(x, pz))
-                # Mix of knee-high landmark blooms (1.1-1.6x) and smaller baby bulbs!
-                sc = float(rng.uniform(0.72, 1.55))
+                sc = float(rng.uniform(0.75, 1.55))
                 yaw = float(rng.uniform(0.0, 2.0 * math.pi))
                 ph = float(rng.uniform(0.0, 6.28))
                 self.plants.append((x, y, pz, sc, yaw, ph))
 
-    def draw(self, draw_fn, meshes: dict, t: float, cam_pos: np.ndarray) -> None:
+    def draw(self, draw_fn, meshes: dict, t: float, cam_pos) -> None:
         cx, cz = float(cam_pos[0]), float(cam_pos[2])
         for x, y, z, sc, yaw, ph in self.plants:
-            if abs(z - cz) > 36.0 or abs(x - cx) > 28.0:
+            if abs(z - cz) > 38.0 or abs(x - cx) > 30.0:
                 continue
             sway_x = math.sin(t * 1.4 + ph) * 0.06
             sway_z = math.cos(t * 1.1 + ph) * 0.05
             base_m = mat4_translate(x, y, z) @ mat4_rot_y(yaw) @ mat4_rot_x(sway_x) @ mat4_rot_z(sway_z) @ mat4_scale(sc, sc, sc)
             draw_fn(meshes["bulb"], base_m, emissive=0.06)
             draw_fn(meshes["neck_wrap"], base_m, emissive=0.08)
-
-            # Crown blossom seated at the pinched neck (y = 0.56)
             bloom_m = base_m @ mat4_translate(0.0, 0.55, 0.0)
             breathe = 1.0 + 0.05 * math.sin(t * 1.8 + ph)
-            # 5 wide splayed ruffled outer petals (exact tissue-paper wing silhouette!)
             for pi in range(5):
                 ang = (pi / 5.0) * 2.0 * math.pi + 0.2
                 pm = bloom_m @ mat4_rot_y(ang) @ mat4_rot_x(0.18 + 0.06 * math.sin(t * 2.0 + ph + pi)) @ mat4_scale(breathe, 1.0, breathe)
                 draw_fn(meshes["outer_petal"], pm, emissive=0.22)
-            # 4 mid-tier cupped pink rose petals rising around the center
             for mi in range(4):
                 ang = (mi / 4.0) * 2.0 * math.pi + 0.65
                 mm = bloom_m @ mat4_translate(0.0, 0.05, 0.0) @ mat4_rot_y(ang) @ mat4_rot_x(-0.55) @ mat4_scale(breathe, breathe, breathe)
                 draw_fn(meshes["mid_petal"], mm, emissive=0.28)
-            # Spiral rose-bud core glowing softly in the center
             draw_fn(meshes["rose_core"], bloom_m @ mat4_translate(0.0, 0.06, 0.0) @ mat4_rot_y(t * 0.25 + ph), emissive=0.38)
 
 
 # ---------------------------------------------------------------------------
-# 5. 2-Pass HDR Screen-Space Bloom (Oblivion Dreamy Glow!)
+# 6. 4x MSAA HDR Scene FBO + 3-Tier Multi-Scale Bloom + ACES Filmic Tone-Map
 # ---------------------------------------------------------------------------
 
 QUAD_VERT = """
@@ -584,7 +850,7 @@ out vec4 f_color;
 void main() {
     vec3 c = texture(u_scene, v_uv).rgb;
     float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    float soft = smoothstep(u_threshold - 0.14, u_threshold + 0.22, lum);
+    float soft = smoothstep(u_threshold - 0.16, u_threshold + 0.24, lum);
     f_color = vec4(c * soft, 1.0);
 }
 """
@@ -599,7 +865,7 @@ void main() {
     const float w[5] = float[](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
     vec3 res = texture(u_tex, v_uv).rgb * w[0];
     for (int i = 1; i < 5; i++) {
-        vec2 off = u_dir * float(i) * 1.45;
+        vec2 off = u_dir * float(i) * 1.55;
         res += texture(u_tex, v_uv + off).rgb * w[i];
         res += texture(u_tex, v_uv - off).rgb * w[i];
     }
@@ -611,43 +877,71 @@ BLOOM_COMP_FRAG = """
 #version 330
 in vec2 v_uv;
 uniform sampler2D u_scene;
-uniform sampler2D u_bloom;
+uniform sampler2D u_bloom1;
+uniform sampler2D u_bloom2;
+uniform sampler2D u_bloom3;
 uniform float u_strength;
 out vec4 f_color;
+
+vec3 aces_tonemap(vec3 x) {
+    const float a = 2.51;
+    const float b = 0.03;
+    const float c = 2.43;
+    const float d = 0.59;
+    const float e = 0.14;
+    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+}
+
 void main() {
     vec3 base = texture(u_scene, v_uv).rgb;
-    vec3 glow = texture(u_bloom, v_uv).rgb;
+    vec3 g1 = texture(u_bloom1, v_uv).rgb;
+    vec3 g2 = texture(u_bloom2, v_uv).rgb;
+    vec3 g3 = texture(u_bloom3, v_uv).rgb;
+    vec3 glow = g1 * 0.45 + g2 * 0.35 + g3 * 0.28;
     vec3 col = base + glow * u_strength;
-    // Gentle filmic shoulder so bright aurora & bloom never harshly clip
-    col = col / (1.0 + max(vec3(0.0), col - vec3(0.88)) * 0.65);
-    f_color = vec4(clamp(col, 0.0, 1.0), 1.0);
+    // Gentle ACES filmic roll-off blended with vibrant pastel preservation
+    vec3 aces = aces_tonemap(col * 1.08);
+    col = mix(clamp(col, 0.0, 1.0), aces, 0.58);
+    // Subtle cinematic edge vignette
+    vec2 vig_uv = v_uv * 2.0 - 1.0;
+    float vig = 1.0 - dot(vig_uv, vig_uv) * 0.10;
+    f_color = vec4(clamp(col * vig, 0.0, 1.0), 1.0);
 }
 """
 
 
 class BloomPostProcessor:
-    """HDR RGBA16F scene FBO + half-res 2-pass Gaussian bloom -> composite to output FBO."""
+    """4x MSAA HDR RGBA16F scene FBO + 3-tier multi-scale bloom + ACES filmic composite."""
 
-    def __init__(self, ctx: moderngl.Context, w: int, h: int):
+    def __init__(self, ctx: moderngl.Context, w: int, h: int, samples: int = 4):
         self.ctx = ctx
         self.w, self.h = w, h
-        self.bw, self.bh = max(1, w // 2), max(1, h // 2)
 
+        # Hardware 4x MSAA HDR renderbuffer FBO for razor-sharp grass, fur, & leaves!
+        self.msaa_color = ctx.renderbuffer((w, h), 4, samples=samples, dtype="f2")
+        self.msaa_depth = ctx.depth_renderbuffer((w, h), samples=samples)
+        self.scene_fbo = ctx.framebuffer(color_attachments=[self.msaa_color], depth_attachment=self.msaa_depth)
+
+        # Single-sample resolved HDR texture FBO
         self.scene_tex = ctx.texture((w, h), 4, dtype="f2")
         self.scene_tex.filter = (moderngl.LINEAR, moderngl.LINEAR)
         self.scene_tex.repeat_x = False
         self.scene_tex.repeat_y = False
-        self.scene_depth = ctx.depth_renderbuffer((w, h))
-        self.scene_fbo = ctx.framebuffer(color_attachments=[self.scene_tex], depth_attachment=self.scene_depth)
+        self.resolve_fbo = ctx.framebuffer(color_attachments=[self.scene_tex])
 
-        self.bloom_a = ctx.texture((self.bw, self.bh), 4, dtype="f2")
-        self.bloom_b = ctx.texture((self.bw, self.bh), 4, dtype="f2")
-        for bt in (self.bloom_a, self.bloom_b):
-            bt.filter = (moderngl.LINEAR, moderngl.LINEAR)
-            bt.repeat_x = False
-            bt.repeat_y = False
-        self.fbo_a = ctx.framebuffer(color_attachments=[self.bloom_a])
-        self.fbo_b = ctx.framebuffer(color_attachments=[self.bloom_b])
+        # 3-tier multi-scale bloom pyramid (1/2, 1/4, 1/8)
+        self.tiers = []
+        for div in (2, 4, 8):
+            tw, th = max(1, w // div), max(1, h // div)
+            ta = ctx.texture((tw, th), 4, dtype="f2")
+            tb = ctx.texture((tw, th), 4, dtype="f2")
+            for bt in (ta, tb):
+                bt.filter = (moderngl.LINEAR, moderngl.LINEAR)
+                bt.repeat_x = False
+                bt.repeat_y = False
+            fa = ctx.framebuffer(color_attachments=[ta])
+            fb = ctx.framebuffer(color_attachments=[tb])
+            self.tiers.append((tw, th, ta, tb, fa, fb))
 
         self.p_ext = ctx.program(vertex_shader=QUAD_VERT, fragment_shader=BLOOM_EXTRACT_FRAG)
         self.p_blur = ctx.program(vertex_shader=QUAD_VERT, fragment_shader=BLOOM_BLUR_FRAG)
@@ -658,37 +952,54 @@ class BloomPostProcessor:
         self.vao_blur = ctx.vertex_array(self.p_blur, [(qv, "2f", "in_pos")])
         self.vao_comp = ctx.vertex_array(self.p_comp, [(qv, "2f", "in_pos")])
 
-    def composite_to(self, dst_fbo, threshold: float = 0.76, strength: float = 0.40) -> None:
+    def composite_to(self, dst_fbo, threshold: float = 0.74, strength: float = 0.44) -> None:
+        # Resolve 4x MSAA HDR FBO -> single-sample HDR scene texture!
+        self.ctx.copy_framebuffer(self.resolve_fbo, self.scene_fbo)
+
         self.ctx.disable(moderngl.DEPTH_TEST)
         self.ctx.disable(moderngl.BLEND)
 
-        # 1. Extract bright emissives & aurora highlights to half-res FBO A
-        self.fbo_a.use()
+        # Tier 0: Extract bright HDR highlights
+        tw0, th0, ta0, tb0, fa0, fb0 = self.tiers[0]
+        fa0.use()
         self.scene_tex.use(0)
         self.p_ext["u_scene"].value = 0
         self.p_ext["u_threshold"].value = float(threshold)
         self.vao_ext.render()
 
-        # 2. Separable 2-pass Gaussian blur (Horizontal -> Vertical, 2 iterations for dreamy Oblivion radius)
-        for _ in range(2):
-            self.fbo_b.use()
-            self.bloom_a.use(0)
-            self.p_blur["u_tex"].value = 0
-            self.p_blur["u_dir"].value = (1.0 / self.bw, 0.0)
-            self.vao_blur.render()
+        # Blur each tier & downsample to the next for wide Oblivion-tier multi-scale bloom!
+        prev_tex = ta0
+        for idx, (tw, th, ta, tb, fa, fb) in enumerate(self.tiers):
+            if idx > 0:
+                fa.use()
+                prev_tex.use(0)
+                self.p_blur["u_tex"].value = 0
+                self.p_blur["u_dir"].value = (1.0 / tw, 0.0)
+                self.vao_blur.render()
+            for _ in range(2):
+                fb.use()
+                ta.use(0)
+                self.p_blur["u_tex"].value = 0
+                self.p_blur["u_dir"].value = (1.0 / tw, 0.0)
+                self.vao_blur.render()
 
-            self.fbo_a.use()
-            self.bloom_b.use(0)
-            self.p_blur["u_tex"].value = 0
-            self.p_blur["u_dir"].value = (0.0, 1.0 / self.bh)
-            self.vao_blur.render()
+                fa.use()
+                tb.use(0)
+                self.p_blur["u_tex"].value = 0
+                self.p_blur["u_dir"].value = (0.0, 1.0 / th)
+                self.vao_blur.render()
+            prev_tex = ta
 
-        # 3. Composite HDR scene + dreamy bloom onto final output FBO (ready for crisp HUD overlay!)
+        # Composite HDR scene + 3-tier bloom + ACES filmic tone-map -> dst_fbo
         dst_fbo.use()
         self.scene_tex.use(0)
-        self.bloom_a.use(1)
+        self.tiers[0][2].use(1)
+        self.tiers[1][2].use(2)
+        self.tiers[2][2].use(3)
         self.p_comp["u_scene"].value = 0
-        self.p_comp["u_bloom"].value = 1
+        self.p_comp["u_bloom1"].value = 1
+        self.p_comp["u_bloom2"].value = 2
+        self.p_comp["u_bloom3"].value = 3
         self.p_comp["u_strength"].value = float(strength)
         self.vao_comp.render()
 
