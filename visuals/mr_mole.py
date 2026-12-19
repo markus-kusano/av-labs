@@ -74,38 +74,38 @@ MR_MOLE_RIG = RigSpec(
 
 MR_MOLE_MOVES = {
     "SCISSOR_CLAP": {
-        "enabled": True, "dur": 1.68, "demo_dur": 2.05, "track_end": 0.34, "track_speed": 6.2,
-        "active": (0.36, 0.58), "threat_range": 4.45, "is_heavy": True, "dmg": 24, "hyper_armor": True,
+        "enabled": True, "dur": 1.68, "demo_dur": 2.05, "track_end": 0.40, "track_speed": 8.2,
+        "active": (0.36, 0.58), "threat_range": 4.65, "is_heavy": True, "dmg": 24, "hyper_armor": True,
         "category": "dual_heavy",
         "dust_events": (
             {"u0": 0.40, "u1": 0.54, "socket": "hand_r", "count": 8, "spread": 0.48, "vx": 3.8, "vy": (1.0, 2.8), "life": 0.65, "shake": 0.36},
         ),
         "chains": (
-            {"at_u": 0.64, "max_dist": 4.50, "prob": 0.50, "next": "PAIRED_FLURRY"},
+            {"at_u": 0.64, "max_dist": 4.75, "prob": 0.50, "next": "PAIRED_FLURRY"},
         ),
     },
     "PAIRED_FLURRY": {
-        "enabled": True, "dur": 2.05, "demo_dur": 2.40, "track_end": 0.72, "track_speed": 6.8,
-        "active": (0.20, 0.80), "threat_range": 4.35, "is_heavy": True, "dmg": 19, "hyper_armor": True,
+        "enabled": True, "dur": 2.15, "demo_dur": 2.45, "track_end": 0.80, "track_speed": 8.6,
+        "active": (0.16, 0.86), "threat_range": 4.65, "is_heavy": True, "dmg": 19, "hyper_armor": True,
         "category": "dual_fast",
         "dust_events": (
-            {"u0": 0.22, "u1": 0.32, "socket": "hand_r", "count": 5, "spread": 0.36, "vx": 2.8, "vy": (0.8, 2.0), "life": 0.50, "shake": 0.20},
-            {"u0": 0.68, "u1": 0.80, "socket": "hand_l", "count": 8, "spread": 0.48, "vx": 3.8, "vy": (1.1, 2.8), "life": 0.65, "shake": 0.34},
+            {"u0": 0.58, "u1": 0.68, "socket": "hand_r", "count": 6, "spread": 0.40, "vx": 3.2, "vy": (0.9, 2.2), "life": 0.52, "shake": 0.24},
+            {"u0": 0.74, "u1": 0.86, "socket": "hand_l", "count": 8, "spread": 0.48, "vx": 3.8, "vy": (1.1, 2.8), "life": 0.65, "shake": 0.34},
         ),
     },
     "SPARKLE_DRAG": {
-        "enabled": True, "dur": 1.85, "demo_dur": 2.20, "track_end": 0.46, "track_speed": 5.8,
-        "active": (0.34, 0.70), "threat_range": 4.75, "is_heavy": True, "dmg": 26,
+        "enabled": True, "dur": 1.92, "demo_dur": 2.25, "track_end": 0.62, "track_speed": 8.4,
+        "active": (0.28, 0.74), "threat_range": 4.85, "is_heavy": True, "dmg": 25,
         "hyper_armor": True, "launcher": True,
         "category": "dual_charge",
         "dust_events": (
-            {"u0": 0.32, "u1": 0.52, "socket": "hand_r", "count": 6, "spread": 0.40, "vx": 3.2, "vy": (0.8, 2.2), "life": 0.55, "shake": 0.24},
-            {"u0": 0.54, "u1": 0.68, "socket": "hand_l", "count": 8, "spread": 0.46, "vx": 3.6, "vy": (1.2, 3.0), "life": 0.68, "shake": 0.36},
+            {"u0": 0.32, "u1": 0.46, "socket": "hand_r", "count": 6, "spread": 0.42, "vx": 3.2, "vy": (0.9, 2.4), "life": 0.55, "shake": 0.24},
+            {"u0": 0.56, "u1": 0.70, "socket": "hand_l", "count": 8, "spread": 0.48, "vx": 3.8, "vy": (1.2, 3.0), "life": 0.68, "shake": 0.36},
         ),
     },
     "BURROW_UPPERCUT": {
-        "enabled": True, "dur": 2.15, "demo_dur": 2.55, "track_end": 0.54, "track_speed": 6.4,
-        "active": (0.56, 0.80), "threat_range": 4.95, "is_heavy": True, "dmg": 28,
+        "enabled": True, "dur": 2.15, "demo_dur": 2.55, "track_end": 0.60, "track_speed": 8.5,
+        "active": (0.56, 0.80), "threat_range": 5.05, "is_heavy": True, "dmg": 28,
         "hyper_armor": True, "launcher": True,
         "category": "surreal_mole",
         "dust_events": (
@@ -460,18 +460,18 @@ def eval_mr_mole_pose(state: str, u: float, wph: float, t: float) -> tuple:
         return pose, py_off, step_d, hit_bone
 
     if state == "SCISSOR_CLAP":
-        # Radahn dual-greatsword shear clap: deep chest-puff windup -> explosive full-body lunge -> visible Sakurai recoil snap-back!
+        # Radahn dual-greatsword shear clap: deep chest-puff windup -> blades snap ALL THE WAY across centerline (no dead-zone!) -> recoil!
         pose.foot_lunge = True
-        step_d = heval(u, [(0.00, 0.0, 0.0), (0.28, -0.45, 0.0), (0.40, 1.48, 8.0), (0.50, 1.65, 0.0), (0.62, 1.45, 0.0), (1.00, 1.20, 0.0)])
+        step_d = heval(u, [(0.00, 0.0, 0.0), (0.28, -0.38, 0.0), (0.40, 0.88, 6.0), (0.50, 0.98, 0.0), (0.62, 0.84, 0.0), (1.00, 0.70, 0.0)])
         py_off = heval(u, [(0.00, 0.56, 0.0), (0.28, 0.42, 0.0), (0.40, 0.36, -4.0), (0.52, 0.50, 0.0), (0.64, 0.46, 0.0), (1.00, 0.56, 0.0)])
-        pose.torso_lean = heval(u, [(0.00, 0.04, 0.0), (0.28, -0.36, 0.0), (0.40, 0.54, 6.0), (0.52, 0.28, 0.0), (0.64, 0.38, 0.0), (1.00, 0.04, 0.0)])
+        pose.torso_lean = heval(u, [(0.00, 0.04, 0.0), (0.28, -0.36, 0.0), (0.40, 0.52, 6.0), (0.52, 0.28, 0.0), (0.64, 0.36, 0.0), (1.00, 0.04, 0.0)])
         pose.rag_roll = heval(u, [(0.00, 0.0, 0.0), (0.28, -0.10, 0.0), (0.40, 0.14, 0.0), (0.54, -0.06, 0.0), (1.00, 0.0, 0.0)])
         pose.leg_l_ang = heval(u, [(0.00, -0.10, 0.0), (0.28, 0.28, 0.0), (0.40, -0.58, 0.0), (0.60, -0.46, 0.0), (1.00, -0.10, 0.0)])
         pose.leg_r_ang = heval(u, [(0.00, 0.10, 0.0), (0.28, -0.35, 0.0), (0.40, 0.56, 0.0), (0.60, 0.44, 0.0), (1.00, 0.10, 0.0)])
         pose.knee_l_ang = heval(u, [(0.00, 0.22, 0.0), (0.28, 0.52, 0.0), (0.40, 0.62, 0.0), (0.54, 0.42, 0.0), (1.00, 0.22, 0.0)])
         pose.knee_r_ang = heval(u, [(0.00, 0.22, 0.0), (0.28, 0.46, 0.0), (0.40, 0.52, 0.0), (0.54, 0.36, 0.0), (1.00, 0.22, 0.0)])
-        # Outward (+1.45) -> snap shut inward (-0.38) -> elastic recoil bounce (-0.18 -> -0.28)!
-        yw = heval(u, [(0.00, 0.28, 0.0), (0.28, 1.46, 0.0), (0.40, -0.38, -14.0), (0.50, -0.16, 0.0), (0.62, -0.26, 0.0), (1.00, 0.28, 0.0)])
+        # Outward (+1.48) -> deep centerline-overlapping snap (-0.58) -> elastic recoil (-0.24 -> -0.34)!
+        yw = heval(u, [(0.00, 0.28, 0.0), (0.28, 1.48, 0.0), (0.40, -0.58, -15.0), (0.50, -0.24, 0.0), (0.62, -0.34, 0.0), (1.00, 0.28, 0.0)])
         sw = heval(u, [(0.00, 0.26, 0.0), (0.28, -0.42, 0.0), (0.40, -0.34, 0.0), (0.52, -0.22, 0.0), (1.00, 0.26, 0.0)])
         el = heval(u, [(0.00, 0.44, 0.0), (0.28, 0.14, 0.0), (0.40, 0.14, 0.0), (0.52, 0.34, 0.0), (1.00, 0.44, 0.0)])
         pose.arm_r = ArmPose(mode="fk", swing=sw, yaw=yw, roll=0.18, elbow=el)
@@ -481,108 +481,116 @@ def eval_mr_mole_pose(state: str, u: float, wph: float, t: float) -> tuple:
         return pose, py_off, step_d, hit_bone
 
     if state == "PAIRED_FLURRY":
-        # Full-Body Kinetic Polyrhythmic 4-Hit Flurry (1 ... 2 .. 3 .... 4!) w/ deep lunges, banking, leap, and Sakurai impact recoil!
+        # 100% Single-Arm Polyrhythmic 4-Hit Ballet (ZERO symmetric railroading!):
+        #   Hit 1 (0.12-0.28): Wide RIGHT horizontal cleave across centerline
+        #   Hit 2 (0.30-0.46): Syncopated LEFT horizontal cleave across centerline
+        #   Hit 3 (0.50-0.66): Leaping RIGHT overhead guillotine chop straight down centerline
+        #   Hit 4 (0.68-0.86): Delayed syncopated LEFT crushing slam catching early rolls!
         pose.foot_lunge = True
         step_d = heval(u, [
-            (0.00, 0.00, 0.0), (0.12, -0.24, 0.0), (0.24, 0.78, 5.5), (0.30, 0.68, 0.0),
-            (0.42, 1.48, 5.5), (0.48, 1.38, 0.0), (0.60, 1.98, 4.5),
-            (0.70, 2.15, 2.0), (0.78, 2.75, 6.5), (0.86, 2.60, 0.0), (1.00, 2.35, 0.0),
+            (0.00, 0.00, 0.0), (0.12, -0.20, 0.0), (0.24, 0.48, 4.0), (0.30, 0.42, 0.0),
+            (0.42, 0.92, 4.0), (0.48, 0.86, 0.0), (0.62, 1.38, 4.5),
+            (0.70, 1.32, 0.0), (0.80, 1.82, 5.0), (0.88, 1.72, 0.0), (1.00, 1.50, 0.0),
         ])
-        # Dynamic hip height: dips into each lunge -> springs up on Hit 3 -> leaps high on Hit 4 -> crushes down w/ rebound!
         py_off = heval(u, [
             (0.00, 0.56, 0.0), (0.12, 0.42, 0.0), (0.22, 0.38, 0.0), (0.30, 0.50, 0.0),
-            (0.42, 0.37, 0.0), (0.50, 0.36, 0.0), (0.60, 0.72, 4.0),
-            (0.70, 0.96, 0.0), (0.78, 0.34, -12.0), (0.86, 0.48, 0.0), (0.92, 0.42, 0.0), (1.00, 0.56, 0.0),
+            (0.42, 0.37, 0.0), (0.52, 0.82, 4.0), (0.62, 0.36, -10.0),
+            (0.70, 0.72, 4.0), (0.80, 0.34, -12.0), (0.88, 0.48, 0.0), (1.00, 0.56, 0.0),
         ])
-        # Whole-body violent twist & recoil on every single beat!
         pose.torso_twist = heval(u, [
             (0.00, 0.0, 0.0), (0.12, -0.96, 0.0), (0.22, 0.94, 12.0), (0.29, 0.68, 0.0),
-            (0.34, 0.98, 0.0), (0.43, -0.96, -12.0), (0.49, -0.68, 0.0),
-            (0.60, 0.62, 6.0), (0.70, 0.0, 0.0), (1.00, 0.0, 0.0),
+            (0.34, 0.98, 0.0), (0.43, -0.96, -12.0), (0.52, -0.58, 0.0),
+            (0.62, 0.68, 8.0), (0.72, 0.58, 0.0), (0.80, -0.68, -8.0), (1.00, 0.0, 0.0),
         ])
         pose.torso_lean = heval(u, [
             (0.00, 0.04, 0.0), (0.12, 0.12, 0.0), (0.22, 0.40, 0.0), (0.30, 0.16, 0.0),
-            (0.43, 0.42, 0.0), (0.50, 0.46, 0.0), (0.60, -0.32, 0.0),
-            (0.70, -0.44, 0.0), (0.78, 0.64, 10.0), (0.86, 0.40, 0.0), (0.92, 0.50, 0.0), (1.00, 0.04, 0.0),
+            (0.43, 0.42, 0.0), (0.52, -0.34, 0.0), (0.62, 0.54, 8.0),
+            (0.72, -0.30, 0.0), (0.80, 0.62, 10.0), (0.88, 0.38, 0.0), (1.00, 0.04, 0.0),
         ])
-        # Dramatic lateral shoulder banking (rag_roll) leaning into each cleave!
         pose.rag_roll = heval(u, [
             (0.00, 0.0, 0.0), (0.12, -0.24, 0.0), (0.22, 0.28, 0.0), (0.34, 0.26, 0.0),
-            (0.43, -0.28, 0.0), (0.60, 0.24, 0.0), (0.70, 0.0, 0.0), (1.00, 0.0, 0.0),
+            (0.43, -0.28, 0.0), (0.62, 0.26, 0.0), (0.80, -0.26, 0.0), (1.00, 0.0, 0.0),
         ])
         pose.head_yaw = -pose.torso_twist * 0.65
-        # Athletic alternating lunging strides across all 4 hits!
         pose.leg_l_ang = heval(u, [
             (0.00, -0.10, 0.0), (0.12, -0.42, 0.0), (0.22, 0.56, 0.0),
-            (0.43, -0.54, 0.0), (0.60, 0.46, 0.0), (0.70, -0.28, 0.0),
-            (0.78, -0.58, 0.0), (1.00, -0.10, 0.0),
+            (0.43, -0.54, 0.0), (0.62, 0.52, 0.0), (0.80, -0.58, 0.0), (1.00, -0.10, 0.0),
         ])
         pose.leg_r_ang = heval(u, [
             (0.00, 0.10, 0.0), (0.12, 0.44, 0.0), (0.22, -0.52, 0.0),
-            (0.43, 0.58, 0.0), (0.60, -0.42, 0.0), (0.70, 0.32, 0.0),
-            (0.78, 0.56, 0.0), (1.00, 0.10, 0.0),
+            (0.43, 0.58, 0.0), (0.62, -0.50, 0.0), (0.80, 0.56, 0.0), (1.00, 0.10, 0.0),
         ])
-        pose.knee_l_ang = heval(u, [(0.00, 0.22, 0.0), (0.22, 0.58, 0.0), (0.43, 0.48, 0.0), (0.70, 0.72, 0.0), (0.78, 0.68, 0.0), (1.00, 0.22, 0.0)])
-        pose.knee_r_ang = heval(u, [(0.00, 0.22, 0.0), (0.22, 0.48, 0.0), (0.43, 0.60, 0.0), (0.70, 0.68, 0.0), (0.78, 0.62, 0.0), (1.00, 0.22, 0.0)])
+        pose.knee_l_ang = heval(u, [(0.00, 0.22, 0.0), (0.22, 0.58, 0.0), (0.43, 0.48, 0.0), (0.62, 0.64, 0.0), (0.80, 0.68, 0.0), (1.00, 0.22, 0.0)])
+        pose.knee_r_ang = heval(u, [(0.00, 0.22, 0.0), (0.22, 0.48, 0.0), (0.43, 0.60, 0.0), (0.62, 0.60, 0.0), (0.80, 0.62, 0.0), (1.00, 0.22, 0.0)])
+        # Staggered single-arm choreography: Right chops on Hit 3 while Left coils high, then Left slams on Hit 4!
         sw_r = heval(u, [
             (0.00, 0.26, 0.0), (0.12, -0.48, 0.0), (0.22, -0.36, 0.0), (0.29, -0.44, 0.0),
-            (0.38, 0.28, 0.0), (0.50, 0.22, 0.0), (0.60, -1.72, -12.0),
-            (0.70, -2.02, 0.0), (0.78, -0.22, 12.0), (0.86, -0.36, 0.0), (1.00, 0.26, 0.0),
+            (0.40, 0.30, 0.0), (0.52, -2.02, 0.0), (0.62, -0.20, 12.0), (0.72, 0.24, 0.0), (1.00, 0.26, 0.0),
         ])
         sw_l = heval(u, [
             (0.00, 0.26, 0.0), (0.22, 0.30, 0.0), (0.34, -0.48, 0.0),
-            (0.43, -0.36, 0.0), (0.49, -0.44, 0.0), (0.58, 0.18, 0.0),
-            (0.70, -2.02, 0.0), (0.78, -0.22, 12.0), (0.86, -0.36, 0.0), (1.00, 0.26, 0.0),
+            (0.43, -0.36, 0.0), (0.58, -1.65, 0.0), (0.70, -2.08, 0.0),
+            (0.80, -0.20, 12.0), (0.88, -0.34, 0.0), (1.00, 0.26, 0.0),
         ])
         yw_r = heval(u, [
-            (0.00, 0.28, 0.0), (0.12, 1.32, 0.0), (0.22, -0.72, -12.0), (0.29, -0.42, 0.0),
-            (0.38, 0.72, 0.0), (0.60, 0.26, 0.0), (0.70, 0.10, 0.0),
-            (0.84, 0.10, 0.0), (1.00, 0.28, 0.0),
+            (0.00, 0.28, 0.0), (0.12, 1.35, 0.0), (0.22, -0.76, -12.0), (0.29, -0.42, 0.0),
+            (0.40, 0.78, 0.0), (0.52, 0.35, 0.0), (0.62, -0.18, 0.0), (0.78, 0.62, 0.0), (1.00, 0.28, 0.0),
         ])
         yw_l = heval(u, [
-            (0.00, -0.28, 0.0), (0.22, -0.72, 0.0), (0.34, -1.32, 0.0),
-            (0.43, 0.72, 12.0), (0.49, 0.42, 0.0), (0.58, -0.48, 0.0),
-            (0.70, -0.10, 0.0), (0.84, -0.10, 0.0), (1.00, -0.28, 0.0),
+            (0.00, -0.28, 0.0), (0.22, -0.78, 0.0), (0.34, -1.35, 0.0),
+            (0.43, 0.76, 12.0), (0.58, -0.55, 0.0), (0.70, -0.35, 0.0),
+            (0.80, 0.18, 0.0), (1.00, -0.28, 0.0),
         ])
         pose.arm_r = ArmPose(mode="fk", swing=sw_r, yaw=yw_r, roll=0.18, elbow=0.14)
         pose.arm_l = ArmPose(mode="fk", swing=sw_l, yaw=yw_l, roll=-0.18, elbow=0.14)
-        if 0.16 <= u <= 0.84:
-            hit_bone = "dual_swords"
+        if (0.16 <= u <= 0.29) or (0.54 <= u <= 0.68):
+            hit_bone = "sword_r"
+        elif (0.34 <= u <= 0.48) or (0.72 <= u <= 0.86):
+            hit_bone = "sword_l"
         return pose, py_off, step_d, hit_bone
 
     if state == "SPARKLE_DRAG":
-        # Ringed Knight Paired Greatswords: deep sprinter crouch pumping strides -> explosive skyward spring-launch + landing bounce!
+        # Staggered Twin Rising Stabs (replaces railroaded double-drag!):
+        #   Beat 1 (0.24-0.48): Scrapes RIGHT blade low -> drives upward centerline stab!
+        #   Beat 2 (0.48-0.74): Twists hips across -> leaps into soaring LEFT follow-up rising stab!
         pose.foot_lunge = True
-        step_d = heval(u, [(0.00, 0.0, 0.0), (0.20, -0.30, 0.0), (0.52, 2.25, 6.5), (0.64, 2.65, 0.0), (0.76, 2.50, 0.0), (1.00, 2.25, 0.0)])
-        py_off = heval(u, [(0.00, 0.56, 0.0), (0.28, 0.36, 0.0), (0.50, 0.38, 0.0), (0.62, 1.06, 8.0), (0.76, 0.40, -6.0), (0.86, 0.50, 0.0), (1.00, 0.56, 0.0)])
-        pose.torso_lean = heval(u, [(0.00, 0.04, 0.0), (0.28, 0.52, 0.0), (0.50, 0.48, 0.0), (0.62, -0.44, -8.0), (0.76, 0.24, 0.0), (1.00, 0.04, 0.0)])
-        run_s = float(np.sin(u * 26.0)) * (1.0 if 0.22 <= u <= 0.52 else 0.0)
-        pose.rag_roll = run_s * 0.16
-        pose.leg_l_ang = -0.45 + run_s * 0.55 if u < 0.55 else (-0.28 if u < 0.72 else -0.42)
-        pose.leg_r_ang = 0.45 - run_s * 0.55 if u < 0.55 else (0.32 if u < 0.72 else 0.44)
-        pose.knee_l_ang = 0.58 if u < 0.55 else (0.72 if u < 0.70 else 0.56)
-        pose.knee_r_ang = 0.52 if u < 0.55 else (0.65 if u < 0.70 else 0.48)
-        sw = heval(u, [(0.00, 0.26, 0.0), (0.24, -0.04, 0.0), (0.50, -0.04, 0.0), (0.62, -1.92, -15.0), (0.74, -1.55, 0.0), (1.00, 0.26, 0.0)])
-        pose.arm_r = ArmPose(mode="fk", swing=sw, yaw=0.26, roll=0.30, elbow=0.14)
-        pose.arm_l = ArmPose(mode="fk", swing=sw, yaw=-0.26, roll=-0.30, elbow=0.14)
-        if 0.34 <= u <= 0.70:
-            hit_bone = "dual_swords"
+        step_d = heval(u, [(0.00, 0.0, 0.0), (0.20, -0.25, 0.0), (0.42, 0.95, 5.2), (0.50, 0.88, 0.0), (0.64, 1.65, 5.5), (0.78, 1.52, 0.0), (1.00, 1.35, 0.0)])
+        py_off = heval(u, [(0.00, 0.56, 0.0), (0.24, 0.36, 0.0), (0.42, 0.68, 4.0), (0.50, 0.42, 0.0), (0.64, 1.02, 7.0), (0.78, 0.40, -6.0), (1.00, 0.56, 0.0)])
+        pose.torso_lean = heval(u, [(0.00, 0.04, 0.0), (0.24, 0.48, 0.0), (0.42, -0.24, 0.0), (0.50, 0.32, 0.0), (0.64, -0.44, -8.0), (0.78, 0.22, 0.0), (1.00, 0.04, 0.0)])
+        pose.torso_twist = heval(u, [(0.00, 0.0, 0.0), (0.24, -0.68, 0.0), (0.42, 0.74, 8.0), (0.50, 0.65, 0.0), (0.64, -0.82, -10.0), (1.00, 0.0, 0.0)])
+        pose.rag_roll = heval(u, [(0.00, 0.0, 0.0), (0.24, -0.20, 0.0), (0.42, 0.24, 0.0), (0.64, -0.28, 0.0), (1.00, 0.0, 0.0)])
+        pose.head_yaw = -pose.torso_twist * 0.65
+        pose.leg_l_ang = heval(u, [(0.00, -0.10, 0.0), (0.24, -0.46, 0.0), (0.42, 0.52, 0.0), (0.64, -0.52, 0.0), (1.00, -0.10, 0.0)])
+        pose.leg_r_ang = heval(u, [(0.00, 0.10, 0.0), (0.24, 0.46, 0.0), (0.42, -0.48, 0.0), (0.64, 0.54, 0.0), (1.00, 0.10, 0.0)])
+        pose.knee_l_ang = heval(u, [(0.00, 0.22, 0.0), (0.24, 0.62, 0.0), (0.42, 0.46, 0.0), (0.64, 0.68, 0.0), (1.00, 0.22, 0.0)])
+        pose.knee_r_ang = heval(u, [(0.00, 0.22, 0.0), (0.24, 0.56, 0.0), (0.42, 0.54, 0.0), (0.64, 0.62, 0.0), (1.00, 0.22, 0.0)])
+        # Staggered rising stabs crossing centerline (-0.22 R / +0.22 L)!
+        sw_r = heval(u, [(0.00, 0.26, 0.0), (0.24, 0.06, 0.0), (0.42, -1.78, -14.0), (0.56, -0.45, 0.0), (0.72, 0.22, 0.0), (1.00, 0.26, 0.0)])
+        sw_l = heval(u, [(0.00, 0.26, 0.0), (0.42, 0.24, 0.0), (0.50, 0.06, 0.0), (0.64, -1.96, -15.0), (0.78, -1.52, 0.0), (1.00, 0.26, 0.0)])
+        yw_r = heval(u, [(0.00, 0.28, 0.0), (0.24, 0.55, 0.0), (0.42, -0.22, 0.0), (0.64, 0.68, 0.0), (1.00, 0.28, 0.0)])
+        yw_l = heval(u, [(0.00, -0.28, 0.0), (0.42, -0.68, 0.0), (0.50, -0.55, 0.0), (0.64, 0.22, 0.0), (1.00, -0.28, 0.0)])
+        pose.arm_r = ArmPose(mode="fk", swing=sw_r, yaw=yw_r, roll=0.22, elbow=0.14)
+        pose.arm_l = ArmPose(mode="fk", swing=sw_l, yaw=yw_l, roll=-0.22, elbow=0.14)
+        if 0.28 <= u <= 0.50:
+            hit_bone = "sword_r"
+        elif 0.52 <= u <= 0.74:
+            hit_bone = "sword_l"
         return pose, py_off, step_d, hit_bone
 
     if state == "BURROW_UPPERCUT":
-        # Surreal Monty Mole Burrow: dives nose-first into dirt -> races underground -> erupts spinning both greatswords OUTWARD!
+        # Surreal Monty Mole Burrow: erupts spinning with RIGHT sword thrusting straight up like a drill & LEFT sword sweeping wide!
         pose.foot_lunge = True
-        step_d = heval(u, [(0.00, 0.0, 0.0), (0.22, 0.25, 0.0), (0.54, 2.65, 6.5), (0.74, 2.85, 0.0), (1.00, 2.65, 0.0)])
+        step_d = heval(u, [(0.00, 0.0, 0.0), (0.22, 0.20, 0.0), (0.54, 1.85, 5.5), (0.74, 2.05, 0.0), (1.00, 1.85, 0.0)])
         py_off = heval(u, [
             (0.00, 0.56, 0.0), (0.14, 0.85, 0.0), (0.24, -1.65, -14.0),
             (0.52, -1.65, 0.0), (0.64, 1.62, 16.0), (0.78, 0.46, 0.0), (1.00, 0.56, 0.0),
         ])
         pose.pelvis_pitch = heval(u, [(0.00, 0.0, 0.0), (0.16, 1.35, 0.0), (0.26, 0.0, 0.0), (1.00, 0.0, 0.0)])
         pose.spin_yaw = heval(u, [(0.00, 0.0, 0.0), (0.52, 0.0, 0.0), (0.76, 12.56, 0.0), (1.00, 12.56, 0.0)])
-        sw = heval(u, [(0.00, 0.26, 0.0), (0.54, -1.75, 0.0), (0.76, -1.55, 0.0), (1.00, 0.26, 0.0)])
-        # Outward (+0.65 / -0.65) so swords flare wide like helicopter blades, never crossing!
-        pose.arm_r = ArmPose(mode="fk", swing=sw, yaw=0.65, roll=0.38, elbow=0.14)
-        pose.arm_l = ArmPose(mode="fk", swing=sw, yaw=-0.65, roll=-0.38, elbow=0.14)
+        sw_r = heval(u, [(0.00, 0.26, 0.0), (0.54, -2.18, 0.0), (0.76, -1.95, 0.0), (1.00, 0.26, 0.0)])
+        sw_l = heval(u, [(0.00, 0.26, 0.0), (0.54, -0.38, 0.0), (0.76, -0.32, 0.0), (1.00, 0.26, 0.0)])
+        pose.arm_r = ArmPose(mode="fk", swing=sw_r, yaw=0.14, roll=0.16, elbow=0.08)
+        pose.arm_l = ArmPose(mode="fk", swing=sw_l, yaw=-1.18, roll=-0.42, elbow=0.14)
         if 0.56 <= u <= 0.80:
             hit_bone = "dual_swords"
         return pose, py_off, step_d, hit_bone
@@ -1097,6 +1105,8 @@ MR_MOLE_SPEC = ActorSpec(
     walk_state="STRUT_WALK",
     flinch_state="FLINCH",
     hit_capsules={
+        "sword_r":     ("hand_r", (0.0, 0.0, 0.0), "pelvis", (0.0, 0.90, 3.85), 0.55),
+        "sword_l":     ("hand_l", (0.0, 0.0, 0.0), "pelvis", (0.0, 0.90, 3.85), 0.55),
         "dual_swords": ("hand_r", (0.0, 0.0, 0.0), "pelvis", (0.0, 0.85, 3.85), 0.65),
         "flex":        ("pelvis", (0.0, 0.20, 0.0), "pelvis", (0.0, 1.25, 0.0), 2.15),
         "ham_lash":    ("torso",  (0.0, 0.55, 0.0), "pelvis", (0.0, 0.65, 4.45), 0.58),
@@ -1110,9 +1120,9 @@ MR_MOLE_SPEC = ActorSpec(
     walk_speed_far=2.55,
     walk_speed_mid=1.95,
     walk_phase_rate=5.2,
-    turn_rate=4.6,
-    preferred_min=2.25,
-    preferred_max=3.75,
+    turn_rate=5.8,
+    preferred_min=3.15,
+    preferred_max=4.65,
     strafe_speed=1.05,
     initial_py_off=0.56,
     initial_atk_cd=0.80,
