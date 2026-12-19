@@ -89,7 +89,15 @@ from environment_fx import (
     make_leaf_card_texture,
     make_leaf_crown_cluster,
 )
-from fur_fx import ShellFurRenderer, make_sherpa_curl_texture, make_statue_stone_texture
+from fur_fx import (
+    ShellFurRenderer,
+    make_burlap_sack_texture,
+    make_filigree_armor_texture,
+    make_sherpa_curl_texture,
+    make_statue_stone_texture,
+    make_velvet_fur_texture,
+    make_wood_bark_texture,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = REPO_ROOT / "out"
@@ -1637,14 +1645,26 @@ def main():
     eldritch_finger = upload_mesh(make_box(0.024, 0.11, 0.024, (0.82, 0.68, 0.75)))
 
     # Gothic Pastel-Pink Black Knight Armor Mr. Teehee (keeping signature Granny Cherry Crochet Hat!)
-    tex_armor = ctx.texture((64, 64), 3, make_gothic_armor_texture().tobytes())
-    tex_armor.filter = (moderngl.NEAREST, moderngl.NEAREST)
+    tex_armor = ctx.texture((256, 256), 3, make_filigree_armor_texture(256, seed=909).tobytes())
+    tex_armor.filter = (moderngl.LINEAR, moderngl.LINEAR)
     tex_armor.repeat_x = True
     tex_armor.repeat_y = True
     tex_chain = ctx.texture((64, 64), 3, make_gothic_chainmail_texture().tobytes())
     tex_chain.filter = (moderngl.NEAREST, moderngl.NEAREST)
     tex_chain.repeat_x = True
     tex_chain.repeat_y = True
+    tex_wood = ctx.texture((256, 256), 3, make_wood_bark_texture(256, seed=313).tobytes())
+    tex_wood.filter = (moderngl.LINEAR, moderngl.LINEAR)
+    tex_wood.repeat_x = True
+    tex_wood.repeat_y = True
+    tex_burlap = ctx.texture((256, 256), 3, make_burlap_sack_texture(256, seed=414).tobytes())
+    tex_burlap.filter = (moderngl.LINEAR, moderngl.LINEAR)
+    tex_burlap.repeat_x = True
+    tex_burlap.repeat_y = True
+    tex_velvet = ctx.texture((256, 256), 3, make_velvet_fur_texture(256, seed=818).tobytes())
+    tex_velvet.filter = (moderngl.LINEAR, moderngl.LINEAR)
+    tex_velvet.repeat_x = True
+    tex_velvet.repeat_y = True
 
     lower_skirt = upload_mesh(make_lathe([
         (0.185, 0.20), (0.165, 0.32), (0.125, 0.44),
@@ -1694,19 +1714,24 @@ def main():
     gauntlet_hand = upload_mesh(make_lathe([
         (0.052, 0.03), (0.068, -0.02), (0.064, -0.075), (0.038, -0.115),
     ], segs=8, color=(0.96, 0.66, 0.84), rx_scale=1.08, rz_scale=1.28))
-    # Sculpted 2-bone Gothic Armored Legs (Athletic quad swell + knee poleyn + calf greave + sabaton boots!)
+    # Sculpted 2-bone Gothic Armored Legs (Athletic quad swell + winged knee poleyn + fluted shin greave + sabaton boots!)
     thigh_mesh = upload_mesh(make_lathe([
         (0.094, 0.00), (0.098, -0.12), (0.084, -0.28), (0.068, -0.43),
-    ], segs=8, color=(0.94, 0.72, 0.86), rx_scale=0.96, rz_scale=1.10))
+    ], segs=8, color=(0.98, 0.80, 0.92), rx_scale=0.96, rz_scale=1.10, uv_u_repeat=2.0))
     knee_joint = upload_mesh(make_lathe([
         (0.015, 0.088), (0.076, 0.030), (0.082, -0.015), (0.015, -0.078),
-    ], segs=8, color=(1.00, 0.64, 0.84), rx_scale=0.95, rz_scale=1.22))
+    ], segs=8, color=(1.00, 0.72, 0.88), rx_scale=0.95, rz_scale=1.22, uv_u_repeat=2.0))
     shin_boot_mesh = upload_mesh(make_lathe([
         (0.070, 0.00), (0.086, -0.12), (0.078, -0.24), (0.058, -0.37), (0.070, -0.45),
-    ], segs=8, color=(0.88, 0.62, 0.78), rx_scale=0.96, rz_scale=1.08))
+    ], segs=8, color=(0.94, 0.74, 0.88), rx_scale=0.96, rz_scale=1.08, uv_u_repeat=2.0))
     sabaton_boot = upload_mesh(make_lathe([
         (0.055, -0.06), (0.076, 0.02), (0.072, 0.14), (0.052, 0.22), (0.012, 0.26),
-    ], segs=8, color=(0.84, 0.56, 0.74), rx_scale=1.05, rz_scale=0.72))
+    ], segs=8, color=(0.92, 0.68, 0.84), rx_scale=1.05, rz_scale=0.72, uv_u_repeat=2.0))
+    # 3D Gothic winged knee-cop & fluted shin greave crest for Mr. Teehee's legs!
+    teehee_knee_cop = upload_mesh(make_lathe([
+        (0.008, 0.105), (0.062, 0.048), (0.088, 0.00), (0.068, -0.052), (0.010, -0.095),
+    ], segs=6, color=(1.00, 0.86, 0.95), rx_scale=1.28, rz_scale=0.58, uv_u_repeat=2.0))
+    teehee_greave_ridge = upload_mesh(make_box(0.036, 0.34, 0.048, (1.00, 0.84, 0.94)))
 
     shield_body = upload_mesh(make_box(0.44, 0.52, 0.07, (1.0, 0.96, 0.98)))
     hat_cherry = upload_mesh(make_octa_puff(0.055, (0.94, 0.22, 0.42)))
@@ -1755,9 +1780,12 @@ def main():
     tex_statue_stone.repeat_y = True
     candle_wraith_meshes["stone_tex"] = tex_statue_stone
     candle_wraith_meshes["sherpa_tex"] = tex_sherpa
+    candle_wraith_meshes["burlap_tex"] = tex_burlap
+    candle_wraith_meshes["wood_tex"] = tex_wood
     candle_demo_actor = {"state": "CREEP_WALK", "u": 0.0, "hit_bone": None, "combat_time": 0.0, "frenzied": False}
     mr_mole_meshes = build_mr_mole_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
     mr_mole_meshes["hb_real"] = ham_bear_meshes
+    mr_mole_meshes["velvet_tex"] = tex_velvet
     mole_demo_actor = {"state": "STRUT_WALK", "u": 0.0, "hit_bone": None, "hp": 360, "max_hp": 360, "phase2": False}
     mr_big_meshes = build_mr_big_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
     big_demo_actor = {"state": "WAVE_WALK", "u": 0.0, "hit_bone": None}
@@ -5811,13 +5839,13 @@ def main():
                 wind_p = t * 1.75 + tx * 0.25 + tz * 0.20
                 wind_sway = np.sin(wind_p) * 0.042 + np.sin(wind_p * 2.2) * 0.016
                 tr_mat = mat4_translate(tx, ty, tz) @ mat4_rot_y(rot_t) @ mat4_rot_x(lean_x) @ mat4_rot_z(lean_z) @ mat4_scale(sc_t, sc_t, sc_t)
-                # Tall twisting spindly trunk
-                draw(trunk_mesh, tr_mat)
+                # Tall twisting spindly trunk (with gnarled wood-bark texture!)
+                draw(trunk_mesh, tr_mat, tex=tex_wood)
                 # 4 gnarled buttress roots gripping the shadowy forest floor!
                 for r_i in range(4):
                     r_ang = r_i * (0.5 * np.pi) + cell_hash(gx, gz, 210 + r_i) * 0.65
                     r_mat = tr_mat @ mat4_translate(0.0, 0.35, 0.0) @ mat4_rot_y(r_ang) @ mat4_rot_x(1.22)
-                    draw(root_mesh, r_mat)
+                    draw(root_mesh, r_mat, tex=tex_wood)
                 # Spindly high gothic branches, skeletal sub-twigs, & wispy high pastel-pink blossom canopies!
                 arch = SPOOKY_ARCHETYPES[int(cell_hash(gx, gz, 206) * 3.0) % 3]
                 for b_idx, (by_a, byaw_d, bpitch, bsc, has_tw, p_idx, lsc) in enumerate(arch):
@@ -5835,10 +5863,10 @@ def main():
                         @ mat4_rot_x(bpitch + b_sw * 0.6)
                         @ mat4_scale(bsc, bsc, bsc)
                     )
-                    draw(branch_mesh, b_mat)
+                    draw(branch_mesh, b_mat, tex=tex_wood)
                     if has_tw:
                         tw_mat = b_mat @ mat4_translate(0.0, 1.55, 0.0) @ mat4_rot_y(0.85 if b_idx % 2 == 0 else -0.85) @ mat4_rot_x(0.58)
-                        draw(twig_mesh, tw_mat)
+                        draw(twig_mesh, tw_mat, tex=tex_wood)
                         # Smaller secondary wispy blossom tuft at the twig tip!
                         l_br2 = 1.0 + np.sin(b_phase * 1.4) * 0.04
                         draw(leaf_puffs_all[(p_idx + 1) % 4], tw_mat @ mat4_translate(0.0, 1.48, 0.0) @ mat4_scale(lsc * 0.62 * l_br2, lsc * 0.50, lsc * 0.62 * l_br2), tex=tex_leaves, emissive=0.05)
@@ -6297,15 +6325,20 @@ def main():
             draw(glow_quad, mat4_translate(lan_w[0], lan_w[1], lan_w[2]) @ bb_rot_l @ mat4_scale(0.62, 0.62, 1.0), alpha=0.45, is_glow=1, glow_col=(1.0, 0.72, 0.28))
             fbo.depth_mask = True
 
-            # Articulated 2-bone Arms & Legs via rig.draw_limbs() + Sculpted Gauntlets & Sabaton Boots + Greatsword!
-            draw_limbs(draw, tj, {
+            # Articulated 2-bone Arms & Legs via rig.draw_limbs() with ornate Gothic filigree armor texture + 3D knee-cops & greave ridges!
+            def _teehee_armor_draw(mesh, model_mat, **kw):
+                kw.setdefault("tex", tex_armor)
+                draw(mesh, model_mat, **kw)
+            draw_limbs(_teehee_armor_draw, tj, {
                 "upper_arm": upper_arm_mesh, "elbow": elbow_joint, "forearm": forearm_mesh,
                 "thigh": thigh_mesh, "knee": knee_joint, "shin": shin_boot_mesh,
             }, emissive=body_em)
             for _hk in ("l", "r"):
-                draw(gauntlet_hand, tj[f"hand_{_hk}"] @ mat4_translate(0.0, 0.02, 0.02), emissive=body_em)
+                draw(gauntlet_hand, tj[f"hand_{_hk}"] @ mat4_translate(0.0, 0.02, 0.02), tex=tex_armor, emissive=body_em)
             for _fk in ("l", "r"):
-                draw(sabaton_boot, tj[f"foot_{_fk}"] @ mat4_translate(0.0, 0.035, 0.02) @ mat4_rot_x(np.pi * 0.5), emissive=body_em)
+                draw(teehee_knee_cop, tj[f"knee_{_fk}"] @ mat4_translate(0.0, 0.00, 0.072), tex=tex_armor, emissive=body_em + 0.06)
+                draw(teehee_greave_ridge, tj[f"knee_{_fk}"] @ mat4_translate(0.0, -0.22, 0.068), tex=tex_armor, emissive=body_em + 0.04)
+                draw(sabaton_boot, tj[f"foot_{_fk}"] @ mat4_translate(0.0, 0.035, 0.02) @ mat4_rot_x(np.pi * 0.5), tex=tex_armor, emissive=body_em)
             if sword_in_hand:
                 sw_mat = tj["weapon_r"]
                 sw_em = max(body_em * 0.6, p_glint)

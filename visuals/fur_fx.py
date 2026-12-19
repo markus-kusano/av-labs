@@ -145,12 +145,12 @@ void main() {
 
 FUR_PRESETS = {
     "mole": {
-        "shells": 24,
-        "fur_len": 0.048,
-        "density": 64.0,
+        "shells": 28,
+        "fur_len": 0.062,
+        "density": 34.0,
         "curl": 0.0,
-        "thickness": 0.68,
-        "rim_col": (0.78, 0.88, 1.00),
+        "thickness": 0.92,
+        "rim_col": (0.80, 0.90, 1.00),
     },
     "ham_curl": {
         "shells": 28,
@@ -397,4 +397,102 @@ def make_statue_stone_texture(size: int = 256, seed: int = 707) -> Image.Image:
         r = int(rng.integers(1, 4))
         c = (158, 190, 176) if rng.random() < 0.22 else (142, 136, 158)
         d.ellipse([px - r, py - r, px + r, py + r], fill=c)
+    return im
+
+
+def make_burlap_sack_texture(size: int = 256, seed: int = 612) -> Image.Image:
+    """Woven flax burlap / canvas sack texture with cross-hatch threads & stitched seams."""
+    im = Image.new("RGB", (size, size), (192, 172, 156))
+    d = ImageDraw.Draw(im)
+    rng = np.random.default_rng(seed)
+    # Tight woven horizontal & vertical burlap weft/warp threads
+    for y in range(0, size, 6):
+        sh = int(rng.integers(-14, 14))
+        c = (min(255, max(90, 186 + sh)), min(255, max(80, 166 + sh)), min(255, max(80, 150 + sh)))
+        d.line([(0, y), (size, y)], fill=c, width=3)
+        d.line([(0, y + 3), (size, y + 3)], fill=(142, 122, 112), width=1)
+    for x in range(0, size, 6):
+        sh = int(rng.integers(-14, 14))
+        c = (min(255, max(90, 198 + sh)), min(255, max(80, 178 + sh)), min(255, max(80, 162 + sh)))
+        d.line([(x, 0), (x, size)], fill=c, width=2)
+    # Soft pastel-lavender/rose patchwork wear smudges + bold stitched seam line
+    for _ in range(28):
+        px, py = int(rng.integers(0, size)), int(rng.integers(0, size))
+        rx, ry = int(rng.integers(10, 28)), int(rng.integers(8, 22))
+        d.ellipse([px - rx, py - ry, px + rx, py + ry], fill=(176, 152, 156))
+    for sy in range(8, size, 16):
+        d.line([(size // 2 - 4, sy), (size // 2 + 4, sy + 6)], fill=(108, 86, 82), width=2)
+    return im
+
+
+def make_wood_bark_texture(size: int = 256, seed: int = 808) -> Image.Image:
+    """Rich gnarled wood-bark texture with organic vertical fissures, knots, & pastel moss highlights."""
+    im = Image.new("RGB", (size, size), (104, 78, 92))
+    d = ImageDraw.Draw(im)
+    rng = np.random.default_rng(seed)
+    # Vertical meandering bark ridges & deep shadow grooves
+    for bx in range(0, size, 8):
+        pts_d, pts_l = [], []
+        x_cur = float(bx)
+        for by in range(0, size + 16, 16):
+            x_cur += float(rng.uniform(-3.2, 3.2))
+            pts_d.append((x_cur, by))
+            pts_l.append((x_cur + 3.5, by))
+        d.line(pts_d, fill=(58, 40, 56), width=int(rng.integers(2, 5)))
+        d.line(pts_l, fill=(146, 116, 128), width=int(rng.integers(1, 3)))
+    # 5 organic gnarled wood knots
+    for _ in range(5):
+        kx, ky = int(rng.integers(20, size - 20)), int(rng.integers(20, size - 20))
+        kr = int(rng.integers(8, 16))
+        d.ellipse([kx - kr, ky - kr * 1.4, kx + kr, ky + kr * 1.4], fill=(64, 44, 58), outline=(144, 112, 124), width=2)
+        d.ellipse([kx - kr // 2, ky - kr // 2, kx + kr // 2, ky + kr // 2], fill=(44, 28, 42))
+    # Tiny pastel-mint lichen flecks clinging to bark crevices
+    for _ in range(60):
+        lx, ly = int(rng.integers(0, size)), int(rng.integers(0, size))
+        r = int(rng.integers(2, 5))
+        d.ellipse([lx - r, ly - r, lx + r, ly + r], fill=(138, 178, 154))
+    return im
+
+
+def make_velvet_fur_texture(size: int = 256, seed: int = 919) -> Image.Image:
+    """Dense micro-velvet undercoat fur-grain texture so Mr. Mole looks ultra-plush with zero gaps."""
+    rng = np.random.default_rng(seed)
+    base = np.full((size, size, 3), 218, dtype=np.int32)
+    noise = rng.integers(-24, 24, size=(size, size, 1))
+    im = Image.fromarray(np.clip(base + noise, 165, 252).astype(np.uint8), "RGB")
+    d = ImageDraw.Draw(im)
+    for _ in range(900):
+        x, y = int(rng.integers(0, size)), int(rng.integers(0, size))
+        sh = int(rng.integers(178, 248))
+        d.line([(x, y), (x + int(rng.integers(-2, 3)), y + int(rng.integers(4, 10)))], fill=(sh, sh, min(255, sh + 8)), width=2)
+    return im
+
+
+def make_filigree_armor_texture(size: int = 256, seed: int = 333) -> Image.Image:
+    """Ornate Dark Souls pastel rose-steel Gothic filigree plate armor texture (rivets, bevels, & scroll engravings!)."""
+    im = Image.new("RGB", (size, size), (242, 198, 224))
+    d = ImageDraw.Draw(im)
+    # Horizontal brushed metallic plate bands & specular gradient sheen
+    for y in range(size):
+        band = math.sin((y / float(size)) * math.pi * 6.0) * 14.0
+        r = int(min(255, max(160, 238 + band)))
+        g = int(min(255, max(130, 192 + band * 0.9)))
+        b = int(min(255, max(150, 220 + band)))
+        d.line([(0, y), (size, y)], fill=(r, g, b))
+    # Overlapping Gothic articulated plate seams (dark rose-plum groove + bright pearl-gold highlight edge!)
+    for py in (32, 88, 144, 200):
+        d.line([(0, py), (size, py)], fill=(156, 98, 134), width=3)
+        d.line([(0, py + 3), (size, py + 3)], fill=(255, 236, 248), width=2)
+        # Hammered rose-gold rivets along each plate seam
+        for rx in range(16, size, 32):
+            d.ellipse([rx - 4, py - 10, rx + 4, py - 2], fill=(255, 238, 206), outline=(164, 108, 138), width=1)
+    # Delicate Gothic floral diamond filigree scrollwork across the plates!
+    for cy in (60, 116, 172, 228):
+        for cx in range(32, size, 64):
+            pts = [(cx, cy - 16), (cx + 18, cy), (cx, cy + 16), (cx - 18, cy), (cx, cy - 16)]
+            d.line(pts, fill=(255, 232, 246), width=2)
+            d.ellipse([cx - 6, cy - 6, cx + 6, cy + 6], outline=(196, 128, 168), width=2)
+    # Vertical center spine ridge line
+    d.line([(size // 2, 0), (size // 2, size)], fill=(255, 242, 250), width=3)
+    d.line([(size // 2 + 3, 0), (size // 2 + 3, size)], fill=(172, 112, 148), width=2)
     return im

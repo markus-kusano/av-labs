@@ -270,8 +270,8 @@ def build_candle_wraith_meshes(upload_mesh, make_lathe, make_box, make_octa_puff
         (0.004, -0.055), (0.030, 0.0), (0.004, 0.055),
     ], segs=4, color=(0.86, 0.62, 1.00), rx_scale=1.15, rz_scale=0.35))
     wax_drip = upload_mesh(make_lathe([
-        (0.018, 0.00), (0.012, -0.07), (0.014, -0.14), (0.020, -0.19), (0.006, -0.22),
-    ], segs=6, color=(0.98, 0.70, 0.78)))
+        (0.018, 0.00), (0.013, -0.07), (0.015, -0.14), (0.022, -0.19), (0.006, -0.23),
+    ], segs=6, color=(0.92, 0.24, 0.34)))
     relic_shard_p = upload_mesh(make_lathe([
         (0.004, -0.12), (0.044, -0.02), (0.036, 0.05), (0.004, 0.13),
     ], segs=4, color=(1.00, 0.68, 0.90), rx_scale=1.20, rz_scale=0.45))
@@ -387,7 +387,10 @@ def build_candle_wraith_meshes(upload_mesh, make_lathe, make_box, make_octa_puff
     deer_neck = upload_mesh(make_lathe([(0.038, 0.0), (0.030, 0.18), (0.028, 0.28)], segs=7, color=pewter_hi))
     deer_head = upload_mesh(make_lathe([(0.025, -0.06), (0.052, 0.0), (0.038, 0.10), (0.016, 0.16)], segs=7, color=pewter_hi))
     deer_leg = upload_mesh(make_lathe([(0.020, 0.0), (0.014, -0.30), (0.018, -0.52)], segs=6, color=pewter_mid))
-    deer_antler = upload_mesh(make_lathe([(0.008, 0.0), (0.006, 0.12), (0.003, 0.20)], segs=5, color=pewter_dark))
+    deer_antler = upload_mesh(make_lathe([(0.010, 0.0), (0.008, 0.14), (0.004, 0.26)], segs=5, color=(0.86, 0.78, 0.72)))
+    deer_tine = upload_mesh(make_lathe([(0.007, 0.0), (0.005, 0.07), (0.002, 0.13)], segs=5, color=(0.92, 0.86, 0.80)))
+    deer_nose = upload_mesh(make_octa_puff(0.022, (1.00, 0.38, 0.54)))
+    deer_eye  = upload_mesh(make_octa_puff(0.011, (0.06, 0.05, 0.09)))
     deer_bell = upload_mesh(make_lathe([(0.028, -0.035), (0.022, 0.0), (0.010, 0.028)], segs=7, color=bell_gold))
 
     # 5. Sack-Twin Props: Surreal Basketball-Cupped Vertical Stick + Heavy Present Sack w/ Teddy Bear!
@@ -433,7 +436,8 @@ def build_candle_wraith_meshes(upload_mesh, make_lathe, make_box, make_octa_puff
         "whip_cord_thick": whip_cord_thick, "whip_cord_mid": whip_cord_mid,
         "whip_cord_thin": whip_cord_thin, "whip_shard": whip_shard, "whip_seg_link": whip_seg_link,
         "deer_body": deer_body, "deer_neck": deer_neck, "deer_head": deer_head,
-        "deer_leg": deer_leg, "deer_antler": deer_antler, "deer_bell": deer_bell,
+        "deer_leg": deer_leg, "deer_antler": deer_antler, "deer_tine": deer_tine,
+        "deer_nose": deer_nose, "deer_eye": deer_eye, "deer_bell": deer_bell,
         "palm_stick": palm_stick, "stick_knob": stick_knob,
         "present_sack": present_sack, "gift_box": gift_box,
         "teddy_head": teddy_head, "teddy_ear": teddy_ear, "teddy_snout": teddy_snout,
@@ -929,12 +933,12 @@ def _draw_candle_body(draw_fn, joints: dict, meshes: dict, emissive: float, t: f
     draw_fn(meshes["candle_body"], h_root, emissive=emissive + (0.32 if frenzied else 0.08))
     draw_fn(meshes["candle_wick"], h_root, emissive=emissive + (0.65 if frenzied else 0.05))
 
-    # 2. Translucent Dripping Melted Wax Streams running down from the candle cap onto his fur collar!
-    wax_em = emissive + (0.75 if frenzied else 0.18)
+    # 2. Reddish Coral-Crimson Dripping Melted Wax Streams running down from the candle cap!
+    wax_em = emissive + (0.28 if frenzied else 0.12)
     for wi, (wa, wsc) in enumerate(((0.15, 1.05), (1.15, 0.85), (-0.95, 1.18), (2.25, 0.92), (-2.15, 0.78))):
         w_pulse = 1.0 + 0.06 * float(np.sin(t * 3.0 + wi * 1.4))
         wm = h_root @ mat4_rot_y(wa) @ mat4_translate(0.0, 0.44, 0.105) @ mat4_scale(1.0, wsc * w_pulse, 1.0)
-        draw_fn(meshes["wax_drip"], wm, emissive=wax_em, alpha=0.86)
+        draw_fn(meshes["wax_drip"], wm, emissive=wax_em, alpha=0.94)
 
     # 3. Orbiting Floating Pastel Stained-Glass Sentinel Shards hovering silently around his shoulders!
     shard_keys = ("relic_shard_p", "relic_shard_b", "relic_shard_g")
@@ -1344,13 +1348,21 @@ def draw_candle_whip(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: 
         d_bob = abs(float(np.sin(t * (9.0 if frenzied else 4.8)))) * 0.045
         d_m = p_root @ mat4_translate(-0.28, -0.32 + d_bob, 0.10 + deer_dart)
         d_em = emissive + (0.12 if frenzied else 0.0)
-    draw_fn(meshes["deer_body"], d_m @ mat4_rot_x(float(np.pi * 0.5)), emissive=d_em)
+    draw_fn(meshes["deer_body"], d_m @ mat4_rot_x(float(np.pi * 0.5)), emissive=d_em, fur="mole")
     dn_m = d_m @ mat4_translate(0.0, 0.06, 0.16) @ mat4_rot_x(0.28)
-    draw_fn(meshes["deer_neck"], dn_m, emissive=emissive)
+    draw_fn(meshes["deer_neck"], dn_m, emissive=emissive, fur="mole")
     dh_m = dn_m @ mat4_translate(0.0, 0.27, 0.02) @ mat4_rot_x(float(np.pi * 0.42))
-    draw_fn(meshes["deer_head"], dh_m, emissive=emissive)
+    draw_fn(meshes["deer_head"], dh_m, emissive=emissive, fur="mole")
+    # Glowing pastel-ruby Rudolph nose + glossy dark eyes!
+    draw_fn(meshes["deer_nose"], dh_m @ mat4_translate(0.0, 0.16, 0.01), emissive=1.35 if frenzied else 0.75)
+    for sx_de in (-0.032, 0.032):
+        draw_fn(meshes["deer_eye"], dh_m @ mat4_translate(sx_de, 0.06, -0.025), emissive=emissive)
+    # Sculpted branching multi-tine antlers!
     for sa in (-1.0, 1.0):
-        draw_fn(meshes["deer_antler"], dn_m @ mat4_translate(sa * 0.03, 0.30, -0.02) @ mat4_rot_z(-sa * 0.45) @ mat4_rot_x(-0.25), emissive=emissive)
+        ant_m = dn_m @ mat4_translate(sa * 0.032, 0.30, -0.02) @ mat4_rot_z(-sa * 0.48) @ mat4_rot_x(-0.22)
+        draw_fn(meshes["deer_antler"], ant_m, emissive=emissive + 0.08)
+        draw_fn(meshes["deer_tine"], ant_m @ mat4_translate(0.0, 0.10, 0.0) @ mat4_rot_z(sa * 0.62) @ mat4_rot_x(0.35), emissive=emissive + 0.08)
+        draw_fn(meshes["deer_tine"], ant_m @ mat4_translate(0.0, 0.17, 0.0) @ mat4_rot_z(-sa * 0.52) @ mat4_rot_x(-0.28), emissive=emissive + 0.08)
     # Little golden bell swaying furiously under the reindeer's chin!
     bell_sw = float(np.sin(t * (28.0 if st == "DEER_ORBIT" else (18.0 if frenzied else 7.0)))) * 0.42
     draw_fn(meshes["deer_bell"], dn_m @ mat4_translate(0.0, 0.16, 0.06) @ mat4_rot_z(bell_sw), emissive=emissive + (0.75 if st == "DEER_ORBIT" else (0.55 if frenzied else 0.25)))
@@ -1397,7 +1409,7 @@ def draw_candle_sack(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: 
         # Surreal vertical balance straight UP from his cupped open bottom palm!
         st_m = st_base
     draw_fn(meshes["stick_knob"], st_m, emissive=emissive + 0.06)
-    draw_fn(meshes["palm_stick"], st_m, emissive=emissive + (0.32 if _stick_pop > 1.0 else 0.04))
+    draw_fn(meshes["palm_stick"], st_m, tex=meshes.get("wood_tex"), emissive=emissive + (0.32 if _stick_pop > 1.0 else 0.04))
 
     # Mewtwo-style pastel-purple psychic VFX for stick moves (consistent with Flail twin!)
     fwd_s = p_root[:3, 2]
@@ -1459,7 +1471,7 @@ def draw_candle_sack(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: 
     hl = joints["hand_l"]
     _bag_pop = 1.28 if (st in ("SACK_SLAM", "SACK_SWEEP") and 0.44 <= u_st <= 0.68) else 1.0
     bag_m = hl @ mat4_translate(0.0, -0.02, 0.04) @ mat4_scale(_bag_pop, _bag_pop, _bag_pop)
-    draw_fn(meshes["present_sack"], bag_m, emissive=emissive + (0.18 if _bag_pop > 1.0 else 0.0))
+    draw_fn(meshes["present_sack"], bag_m, tex=meshes.get("burlap_tex"), emissive=emissive + (0.18 if _bag_pop > 1.0 else 0.0))
     draw_fn(meshes["gift_box"], bag_m @ mat4_translate(-0.12, -0.22, 0.14) @ mat4_rot_z(0.28), emissive=emissive + 0.05)
 
     # Mewtwo purple psychic VFX for SACK_SLAM & SACK_SWEEP!
