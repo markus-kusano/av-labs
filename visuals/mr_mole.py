@@ -154,11 +154,12 @@ def build_mr_mole_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> d
     mole_gold   = (0.56, 0.65, 0.78)
     mole_hi     = (0.68, 0.76, 0.88)
     mole_shade  = (0.40, 0.47, 0.59)
+    mole_belly  = (0.84, 0.89, 0.96)
     mole_cream  = (0.97, 0.94, 0.88)
     cheek_white = (0.99, 0.98, 0.97)
     nose_black  = (0.08, 0.07, 0.10)
     claw_black  = (0.14, 0.12, 0.16)
-    paw_pad     = (0.96, 0.78, 0.66)
+    paw_pad     = (0.84, 0.89, 0.96)
 
     # Dark Souls Pastel-Pink "Fishnet" & Rose-Steel Greatsword palette
     pink_steel  = (0.96, 0.74, 0.86)
@@ -184,6 +185,19 @@ def build_mr_mole_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> d
     torso_upper = upload_mesh(make_lathe([
         (0.19, 0.46), (0.27, 0.64), (0.36, 0.84), (0.37, 0.96), (0.26, 1.06), (0.18, 1.12),
     ], segs=12, color=mole_hi, rx_scale=1.22, rz_scale=0.88))
+    # Smooth lighter pastel ice-blue circular belly patch (classic Monty Mole texture!) + stubby bobbing tail!
+    belly_circle = upload_mesh(make_lathe([
+        (0.06, -0.22), (0.18, -0.14), (0.24, -0.02), (0.23, 0.12), (0.15, 0.22), (0.04, 0.27),
+    ], segs=12, color=mole_belly, rx_scale=1.08, rz_scale=0.38))
+    mole_tail = upload_mesh(make_lathe([
+        (0.085, 0.0), (0.068, -0.12), (0.036, -0.24), (0.008, -0.32),
+    ], segs=8, color=mole_gold))
+    squint_eye_p2 = upload_mesh(make_box(0.078, 0.022, 0.022, (1.00, 0.55, 0.86)))
+    slash_ribbon = upload_mesh(make_lathe([
+        (0.068, 0.0), (0.078, -0.5), (0.068, -1.0),
+    ], segs=5, color=(1.00, 0.76, 0.94), rx_scale=1.4, rz_scale=0.32))
+    spore_mote_g = upload_mesh(make_octa_puff(0.045, (0.68, 0.98, 0.72)))
+    spore_mote_p = upload_mesh(make_octa_puff(0.045, (1.00, 0.62, 0.88)))
 
     # Glossy pulsing pastel-pink & crimson-red pustules covering his smooth muscular body!
     pustule_pink = upload_mesh(make_lathe([
@@ -268,7 +282,9 @@ def build_mr_mole_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> d
     ], segs=6, color=hb_flesh))
 
     return {
-        "pelvis": pelvis, "torso_upper": torso_upper,
+        "pelvis": pelvis, "torso_upper": torso_upper, "belly_circle": belly_circle, "mole_tail": mole_tail,
+        "squint_eye_p2": squint_eye_p2, "slash_ribbon": slash_ribbon,
+        "spore_mote_g": spore_mote_g, "spore_mote_p": spore_mote_p,
         "pustule_pink": pustule_pink, "pustule_red": pustule_red, "pustule_tip": pustule_tip,
         "puff_blood": puff_blood, "puff_green": puff_green, "puff_yellow": puff_yellow,
         "head": head, "cheek": cheek, "nose": nose, "tooth": tooth, "squint_eye": squint_eye, "whisker": whisker,
@@ -773,6 +789,25 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
     fever_em = 0.14 * wave_amp * (0.5 + 0.5 * float(np.sin(t * 9.5)))
     draw_fn(meshes["pelvis"], p_root @ mat4_scale(pel_sx, 1.0, pel_sz), emissive=emissive + fever_em)
     draw_fn(meshes["torso_upper"], u_torso @ mat4_scale(tor_sx, tor_sy, tor_sz), emissive=emissive + fever_em)
+    # Flush lighter pastel ice-blue circular belly patch breathing with the peristaltic wave!
+    draw_fn(meshes["belly_circle"], u_torso @ mat4_scale(tor_sx, tor_sy, tor_sz) @ mat4_translate(0.0, 0.64, 0.22), emissive=emissive + 0.06 + fever_em * 0.5)
+    # Stubby bobbing Monty Mole tail behind his pelvis!
+    tail_wag = float(np.sin(t * (9.5 if st == "STRUT_WALK" else 5.0))) * 0.34
+    draw_fn(meshes["mole_tail"], p_root @ mat4_translate(0.0, 0.14, -0.22) @ mat4_rot_y(tail_wag) @ mat4_rot_x(-0.88), emissive=emissive)
+
+    # Phase 2 Escalation: continuous drifting pastel-green & hot-pink spore mist rising off his boiling body!
+    if phase2:
+        for spi in range(6):
+            sp_ph = (t * 0.85 + spi * 0.17) % 1.0
+            sp_ang = t * 1.4 + spi * 1.05
+            sp_r = 0.52 + 0.24 * float(np.sin(t * 3.0 + spi))
+            sp_pos = np.array([
+                float(p_root[0, 3]) + float(np.cos(sp_ang)) * sp_r,
+                max(0.20, float(p_root[1, 3]) - 0.10 + sp_ph * 2.15),
+                float(p_root[2, 3]) + float(np.sin(sp_ang)) * sp_r,
+            ], dtype=np.float32)
+            sp_sc = 0.75 + 0.55 * float(np.sin(sp_ph * np.pi))
+            draw_fn(meshes["spore_mote_g" if spi % 2 == 0 else "spore_mote_p"], mat4_translate(float(sp_pos[0]), float(sp_pos[1]), float(sp_pos[2])) @ mat4_scale(sp_sc, sp_sc, sp_sc), emissive=1.35, alpha=0.80 * (1.0 - sp_ph))
 
     # Silent Hill / PS1 Chromatic Glitch-Ghost silhouettes flickering briefly around his body!
     gl_val, gl_shud = _mole_sh_glitch(t, slot_dur=0.26 if not phase2 else 0.19, prob=0.34 if not phase2 else 0.52, seed=41)
@@ -877,10 +912,11 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
         if ft_k in joints:
             fm = joints[ft_k]
             draw_fn(meshes["foot"], fm @ mat4_translate(0.0, -0.02, 0.06), emissive=emissive)
+            draw_fn(meshes["foot_pad"], fm @ mat4_translate(0.0, 0.025, 0.11) @ mat4_scale(0.95, 0.55, 1.25), emissive=emissive + 0.06)
             for cx in (-0.06, 0.0, 0.06):
                 draw_fn(meshes["claw"], fm @ mat4_translate(cx, -0.02, 0.24) @ mat4_rot_x(1.35), emissive=emissive)
 
-    # 2. Iconic Monty Mole Head w/ eerie Silent Hill snap-twitch (snaps violently then instantly returns to serene ^ ^!)
+    # 2. Iconic Monty Mole Head w/ eerie Silent Hill snap-twitch + Phase 2 hot-pink glowing ^ ^ eyes!
     h_tw_v, h_tw_s = _mole_sh_glitch(t, slot_dur=0.28 if not phase2 else 0.20, prob=0.26 if not phase2 else 0.44, seed=73)
     h_draw = h_root @ mat4_rot_y(h_tw_v * 0.42) @ mat4_rot_z(h_tw_s * 0.24)
     draw_fn(meshes["head"], h_draw, emissive=emissive)
@@ -888,7 +924,7 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
     for sx in (-1.0, 1.0):
         draw_fn(meshes["cheek"], h_draw @ mat4_translate(sx * 0.115, 0.12, 0.195), emissive=emissive + 0.05)
         draw_fn(meshes["tooth"], h_draw @ mat4_translate(sx * 0.026, 0.035, 0.225), emissive=emissive + 0.10)
-        draw_fn(meshes["squint_eye"], h_draw @ mat4_translate(sx * 0.085, 0.265, 0.215) @ mat4_rot_z(sx * 0.34), emissive=emissive)
+        draw_fn(meshes["squint_eye_p2" if phase2 else "squint_eye"], h_draw @ mat4_translate(sx * 0.085, 0.265, 0.215) @ mat4_rot_z(sx * 0.34), emissive=1.55 if phase2 else emissive)
         for wy, wa in ((0.145, 0.14), (0.105, -0.10)):
             draw_fn(meshes["whisker"], h_draw @ mat4_translate(sx * 0.22, wy, 0.17) @ mat4_rot_z(sx * wa), emissive=emissive)
 
@@ -932,6 +968,30 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
             sh_y = 0.55 + ((int(t * 3.0 + hi_idx) * 37) % 100) * 0.011
             sh_pos = (sm @ np.array([0.0, sh_y, 0.04, 1.0], dtype=np.float32))[:3]
             _draw_falcon_glint(draw_fn, meshes, sh_pos, 0.52 * sh_env, t, alpha=0.85 * sh_env)
+
+        # Melee Marth-style translucent pastel-pink sword swing ribbon trails!
+        if actor is not None:
+            tr_k = "_sw_tr_r" if hi_idx == 0 else "_sw_tr_l"
+            hist = actor.get(tr_k)
+            if hist is None:
+                hist = []
+                actor[tr_k] = hist
+            tip_now = (sm @ np.array([0.0, 1.72, 0.0, 1.0], dtype=np.float32))[:3]
+            mid_now = (sm @ np.array([0.0, 1.05, 0.0, 1.0], dtype=np.float32))[:3]
+            if is_sw_active and not is_burrow_dive:
+                hist.append((tip_now, mid_now))
+                if len(hist) > 5:
+                    hist.pop(0)
+                for h_i in range(len(hist) - 1):
+                    p_t0, p_m0 = hist[h_i]
+                    p_t1, p_m1 = hist[h_i + 1]
+                    seg_d = float(np.linalg.norm(p_t1 - p_t0))
+                    if 0.14 < seg_d < 3.2:
+                        fade_tr = ((h_i + 1) / float(len(hist))) * 0.62
+                        draw_fn(meshes["slash_ribbon"], make_limb_mat(p_t0, p_t1, 1.0), emissive=1.55, alpha=fade_tr)
+                        draw_fn(meshes["pink_ring_seg"], make_limb_mat(p_m0, p_m1, 1.0), emissive=1.35, alpha=fade_tr * 0.72)
+            else:
+                hist.clear()
 
     # 5. Sakurai Impact Cloud Bursts & Sparkling Pink Shockwave Rings!
     if st == "SCISSOR_CLAP" and 0.36 <= u_st <= 0.82:
