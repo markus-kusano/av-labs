@@ -82,6 +82,7 @@ from environment_fx import (
     GrassField,
     RoseBulbField,
     ShadowMapRenderer,
+    WaterRenderer,
     build_rose_bulb_meshes,
     make_leaf_card_texture,
     make_leaf_crown_cluster,
@@ -1589,10 +1590,11 @@ def main():
         pond = get_pond_in_cell(pcx, pcz)
         if pond is None:
             return False
-        return float(np.hypot(px_q - pond[0], pz_q - pond[1])) < (pond[3] + 0.65)
+        return float(np.hypot(px_q - pond[0], pz_q - pond[1])) < (pond[2] + 0.55)
 
     grass_field = GrassField(ctx, terrain_h, is_pond_fn=_is_in_pond, seed=777)
     god_rays = GodRaySystem(ctx, terrain_h, seed=909)
+    water_fx = WaterRenderer(ctx)
     rose_bulb_meshes = build_rose_bulb_meshes(upload_mesh, make_lathe)
     rose_bulbs = RoseBulbField(terrain_h, is_pond_fn=_is_in_pond, seed=4242)
     tex_bush_leaves = ctx.texture((64, 64), 3, make_pastel_green_bush_texture().tobytes())
@@ -5706,7 +5708,7 @@ def main():
         cur_fur_ctx["record_shadow"] = True
         rose_bulbs.draw(draw, rose_bulb_meshes, t, eye)
 
-        # Draw small pink-water ponds in nearby pond cells
+        # Draw shimmering reflective pastel-pink ponds in nearby pond cells!
         p_cx = int(np.floor(px / POND_CELL))
         p_cz = int(np.floor(pz / POND_CELL))
         for dcx in range(-2, 3):
@@ -5714,10 +5716,12 @@ def main():
                 pkey = (p_cx + dcx, p_cz + dcz)
                 pond = get_pond_in_cell(pkey[0], pkey[1])
                 if pond is not None:
-                    if pkey not in water_discs:
-                        water_discs[pkey] = upload_mesh(make_water_disc(pond[0], pond[1], pond[2] + 0.45, pond[3]))
-                    w_bob = np.sin(t * 2.4 + pkey[0]) * 0.025
-                    draw(water_discs[pkey], mat4_translate(0, w_bob, 0), tex_water, emissive=0.32, alpha=0.82)
+                    water_fx.render_pond(
+                        proj @ view,
+                        (pond[0], pond[3], pond[1]),
+                        pond[2] + 0.45,
+                        t, eye, fog_col, prog["u_fog_density"].value,
+                    )
 
         # 2. Surreal Disappearing Hallway (sinks & shrinks into nothing as Teehee walks away!)
         if hall_fade > 0.01:

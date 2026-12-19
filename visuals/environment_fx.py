@@ -1005,3 +1005,136 @@ class BloomPostProcessor:
 
         self.ctx.enable(moderngl.BLEND)
         self.ctx.enable(moderngl.DEPTH_TEST)
+
+
+# ---------------------------------------------------------------------------
+# 7. Reflective Shimmering Pastel Pond Water (Dual-Wave Normals + Aurora Fresnel + Shore Foam!)
+# ---------------------------------------------------------------------------
+
+WATER_VERT = """
+#version 330
+in vec2 in_pos; // unit disc [-1..1]
+
+uniform mat4 u_vp;
+uniform vec3 u_center;
+uniform float u_radius;
+uniform float u_time;
+
+out vec2 v_local;
+out vec3 v_world_pos;
+
+void main() {
+    vec2 lp = in_pos * u_radius;
+    // Gentle organic surface breathing & wave swell
+    float swell = sin(u_time * 1.9 + lp.x * 1.3 + lp.y * 1.1) * 0.022
+                + cos(u_time * 2.7 - lp.x * 1.7 + lp.y * 1.5) * 0.014;
+    float edge_damp = 1.0 - smoothstep(0.65, 1.0, length(in_pos));
+    vec3 wp = vec3(u_center.x + lp.x, u_center.y + swell * edge_damp, u_center.z + lp.y);
+    v_local = in_pos;
+    v_world_pos = wp;
+    gl_Position = u_vp * vec4(wp, 1.0);
+}
+"""
+
+WATER_FRAG = """
+#version 330
+in vec2 v_local;
+in vec3 v_world_pos;
+
+uniform vec3 u_cam_pos;
+uniform vec3 u_fog_col;
+uniform float u_fog_density;
+uniform float u_time;
+
+out vec4 f_color;
+
+float wave_h(vec2 p, float t) {
+    float h = 0.0;
+    h += sin(p.x * 2.8 + t * 1.9 + sin(p.y * 1.9 - t * 1.1) * 0.8) * 0.35;
+    h += cos(p.y * 3.6 - t * 2.3 + cos(p.x * 2.2 + t * 1.3) * 0.7) * 0.30;
+    h += sin((p.x + p.y) * 5.2 + t * 3.1) * 0.18;
+    h += cos((p.x - p.y) * 6.8 - t * 2.8) * 0.14;
+    return h;
+}
+
+void main() {
+    float r = length(v_local);
+    if (r > 1.0) discard;
+
+    // Analytic finite-difference animated ripple normal
+    vec2 wp = v_world_pos.xz;
+    float eps = 0.08;
+    float h0 = wave_h(wp, u_time);
+    float hx = wave_h(wp + vec2(eps, 0.0), u_time);
+    float hz = wave_h(wp + vec2(0.0, eps), u_time);
+    vec3 N = normalize(vec3((h0 - hx) * 0.65, 1.0, (h0 - hz) * 0.65));
+
+    vec3 V = normalize(u_cam_pos - v_world_pos);
+    float ndv = max(dot(N, V), 0.0);
+    float fresnel = pow(1.0 - ndv, 2.8);
+
+    // Deep dreamy rose-amethyst pond interior -> bright reflected pastel aurora curtains!
+    vec3 deep_col = vec3(0.46, 0.22, 0.56);
+    vec3 mid_col  = vec3(0.92, 0.52, 0.78);
+    float depth_t = smoothstep(0.95, 0.18, r);
+    vec3 body_col = mix(mid_col, deep_col, depth_t * 0.68);
+
+    // Reflected swirling pastel pink/lavender/mint aurora sky on the ripples
+    vec3 R = reflect(-V, N);
+    float aur_band = 0.5 + 0.5 * sin(R.x * 5.5 + u_time * 0.75 + h0 * 2.4);
+    vec3 sky_refl = mix(vec3(1.00, 0.60, 0.88), vec3(0.76, 0.86, 1.00), aur_band * 0.55);
+    vec3 col = mix(body_col, sky_refl, clamp(0.26 + fresnel * 0.72, 0.0, 0.94));
+
+    // Shimmering HDR crystalline specular glints dancing across wave crests!
+    vec3 L1 = normalize(vec3(0.30, 0.88, 0.40));
+    vec3 L2 = normalize(vec3(-0.45, 0.75, -0.35));
+    float spec1 = pow(max(dot(N, normalize(L1 + V)), 0.0), 72.0);
+    float spec2 = pow(max(dot(N, normalize(L2 + V)), 0.0), 48.0);
+    col += vec3(1.00, 0.92, 0.98) * (spec1 * 1.95 + spec2 * 0.95);
+
+    // Subtle concentric shore-edge pastel cream-pink foam ring!
+    float foam_wave = sin(r * 28.0 - u_time * 2.4 + h0 * 2.5) * 0.5 + 0.5;
+    float shore_foam = smoothstep(0.74, 0.93, r) * (0.45 + 0.55 * foam_wave);
+    col = mix(col, vec3(1.00, 0.90, 0.96), shore_foam * 0.58);
+
+    // Distance fog + smooth feathered shoreline alpha
+    float cam_dist = length(u_cam_pos - v_world_pos);
+    float fog_f = clamp(1.0 - exp(-pow(cam_dist * u_fog_density, 2.0)), 0.0, 0.92);
+    col = mix(col, u_fog_col, fog_f);
+    float edge_alpha = smoothstep(1.0, 0.76, r) * (0.78 + 0.18 * fresnel + 0.12 * shore_foam);
+    f_color = vec4(max(col, vec3(0.0)), clamp(edge_alpha, 0.0, 0.96));
+}
+"""
+
+
+class WaterRenderer:
+    """Reflective shimmering pastel pond water with dual-wave ripples, aurora Fresnel, HDR glints, & shore foam."""
+
+    def __init__(self, ctx: moderngl.Context, rings: int = 12, segs: int = 36):
+        self.ctx = ctx
+        self.prog = ctx.program(vertex_shader=WATER_VERT, fragment_shader=WATER_FRAG)
+        verts = []
+        for ir in range(rings):
+            r0 = ir / float(rings)
+            r1 = (ir + 1) / float(rings)
+            for si in range(segs):
+                a0 = (si / float(segs)) * 2.0 * math.pi
+                a1 = ((si + 1) / float(segs)) * 2.0 * math.pi
+                p00 = (math.cos(a0) * r0, math.sin(a0) * r0)
+                p10 = (math.cos(a0) * r1, math.sin(a0) * r1)
+                p11 = (math.cos(a1) * r1, math.sin(a1) * r1)
+                p01 = (math.cos(a1) * r0, math.sin(a1) * r0)
+                for p in (p00, p10, p11, p00, p11, p01):
+                    verts.extend([p[0], p[1]])
+        self.vbo = ctx.buffer(np.array(verts, dtype=np.float32).tobytes())
+        self.vao = ctx.vertex_array(self.prog, [(self.vbo, "2f", "in_pos")])
+
+    def render_pond(self, vp_mat: np.ndarray, center: tuple, radius: float, t: float, cam_pos, fog_col: tuple, fog_density: float) -> None:
+        self.prog["u_vp"].write(vp_mat.T.tobytes())
+        self.prog["u_center"].write(np.array(center, dtype=np.float32).tobytes())
+        self.prog["u_radius"].value = float(radius)
+        self.prog["u_time"].value = float(t)
+        self.prog["u_cam_pos"].write(np.array(cam_pos, dtype=np.float32).tobytes())
+        self.prog["u_fog_col"].write(np.array(fog_col, dtype=np.float32).tobytes())
+        self.prog["u_fog_density"].value = float(fog_density)
+        self.vao.render()

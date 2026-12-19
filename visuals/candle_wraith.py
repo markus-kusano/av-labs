@@ -886,22 +886,16 @@ def _draw_candle_body(draw_fn, joints: dict, meshes: dict, emissive: float, t: f
         ry = -0.45 + (ri % 3) * 0.32
         rm = p_root @ mat4_rot_y(r_ang) @ mat4_translate(0.0, ry, 0.155)
         draw_fn(meshes["rune_sigil"], rm, emissive=rune_em, alpha=0.92)
-    draw_fn(meshes["robe_hem"], p_root, tex=_sherpa, emissive=em_b, fur="statue_fur")
+    draw_fn(meshes["robe_hem"], p_root, tex=_stone, emissive=em_b)
     draw_fn(meshes["torso_upper"], u_torso, tex=_stone, emissive=em_b)
-    # Dressed-up plush multi-shell fur winter jacket & high fur shoulder collar!
-    draw_fn(meshes["fur_jacket"], u_torso, tex=_sherpa, emissive=em_b, fur="statue_fur")
-    draw_fn(meshes["fur_collar"], u_torso, tex=_sherpa, emissive=em_b + 0.04, fur="statue_fur")
-    draw_fn(meshes["coat_trim"], u_torso @ mat4_translate(0.0, 0.25, 0.16), tex=_sherpa, emissive=em_b, fur="statue_fur")
+    draw_fn(meshes["coat_trim"], u_torso @ mat4_translate(0.0, 0.25, 0.145), tex=_stone, emissive=em_b)
     draw_fn(meshes["belt"], p_root, emissive=em_b)
-    draw_fn(meshes["buckle"], p_root @ mat4_translate(0.0, 0.49, 0.165), emissive=em_b + 0.10)
+    draw_fn(meshes["buckle"], p_root @ mat4_translate(0.0, 0.49, 0.155), emissive=em_b + 0.10)
 
-    # Spindly Slenderman arms coated in weathered statue stone + plush fur wrist cuffs!
+    # Spindly Slenderman arms coated in weathered carved statue stone!
     def _stone_limb_draw(mesh, model, emissive=0.0, alpha=1.0, **kw):
         draw_fn(mesh, model, tex=_stone, emissive=emissive, alpha=alpha, **kw)
     draw_limbs(_stone_limb_draw, joints, meshes, emissive=em_b)
-    for fk in ("elbow_l", "elbow_r"):
-        if fk in joints:
-            draw_fn(meshes["fur_cuff"], joints[fk], tex=_sherpa, emissive=em_b, fur="statue_fur")
 
     # Gaunt carved statue head + Expressive Eyes + Cascading 7-Lock 3D Curly Beard + RED TAPER CANDLE!
     draw_fn(meshes["head"], h_root, tex=_stone, emissive=em_b)
