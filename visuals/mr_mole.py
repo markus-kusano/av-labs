@@ -150,10 +150,10 @@ MR_MOLE_MOVES = {
 # ---------------------------------------------------------------------------
 
 def build_mr_mole_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> dict:
-    # Monty Mole warm muscular palette
-    mole_gold   = (0.82, 0.56, 0.16)
-    mole_hi     = (0.90, 0.66, 0.24)
-    mole_shade  = (0.62, 0.40, 0.12)
+    # Dreamy pastel blue-grey Monty Mole palette (pops against the purple aurora & pink/red pustules!)
+    mole_gold   = (0.56, 0.65, 0.78)
+    mole_hi     = (0.68, 0.76, 0.88)
+    mole_shade  = (0.40, 0.47, 0.59)
     mole_cream  = (0.97, 0.94, 0.88)
     cheek_white = (0.99, 0.98, 0.97)
     nose_black  = (0.08, 0.07, 0.10)
