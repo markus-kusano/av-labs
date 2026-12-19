@@ -226,20 +226,29 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
     wool_bobble = upload_mesh(make_wool_bobble_cluster_mesh(radius=0.056, col=fur_light, seed=818))
     wool_bobble_mid = upload_mesh(make_wool_bobble_cluster_mesh(radius=0.050, col=fur_mid, seed=829))
 
-    # Exposed Articulated Bony Spine + Spindly Cervical Neck Segments (matching his spine!)
+    # Exposed Anatomical Bony Spine (spool vertebrae + cartilage discs + dorsal spikes + transverse wing processes!)
     spine_vert = upload_mesh(make_lathe([
-        (0.052, -0.045), (0.040, -0.015), (0.054, 0.025), (0.042, 0.052)
-    ], segs=7, color=bone_ivory))
-    spine_spike = upload_mesh(make_lathe([(0.024, 0.0), (0.013, 0.05), (0.004, 0.085)], segs=4, color=bone_shade))
+        (0.058, -0.044), (0.046, -0.024), (0.036, 0.000), (0.046, 0.024), (0.058, 0.044)
+    ], segs=9, color=bone_ivory, uv_u_repeat=2.0))
+    spine_disc = upload_mesh(make_lathe([
+        (0.046, -0.012), (0.052, 0.0), (0.046, 0.012)
+    ], segs=8, color=(0.56, 0.24, 0.30)))
+    spine_spike = upload_mesh(make_lathe([(0.022, 0.0), (0.014, 0.048), (0.004, 0.095)], segs=5, color=bone_shade))
+    spine_wing = upload_mesh(make_lathe([(0.018, 0.0), (0.013, 0.036), (0.006, 0.068)], segs=5, color=bone_ivory))
     neck_vert = upload_mesh(make_lathe([
-        (0.044, -0.042), (0.034, -0.012), (0.046, 0.022), (0.036, 0.046)
-    ], segs=7, color=bone_ivory))
+        (0.048, -0.042), (0.032, 0.000), (0.048, 0.042)
+    ], segs=8, color=bone_ivory, uv_u_repeat=2.0))
     neck_sinew = upload_mesh(make_lathe([
         (0.058, -0.035), (0.042, 0.010), (0.050, 0.045)
     ], segs=6, color=fur_mid))
-    # Raw Bony Ribs (curved 2-segment arches + jagged broken tips!)
-    rib_back = upload_mesh(make_lathe([(0.023, 0.0), (0.020, 0.14), (0.015, 0.22)], segs=5, color=bone_ivory))
-    rib_front = upload_mesh(make_lathe([(0.017, 0.0), (0.012, 0.11), (0.004, 0.17)], segs=5, color=bone_shade))
+    # Anatomically Flattened Oval Bony Ribs + Knobby Rib-Heads + Splintered Broken Tips!
+    rib_head = upload_mesh(make_octa_puff(0.026, bone_ivory))
+    rib_back = upload_mesh(make_lathe([
+        (0.024, 0.0), (0.020, 0.07), (0.022, 0.14), (0.016, 0.22)
+    ], segs=6, color=bone_ivory, rx_scale=0.68, rz_scale=1.22, uv_u_repeat=2.0))
+    rib_front = upload_mesh(make_lathe([
+        (0.018, 0.0), (0.014, 0.06), (0.016, 0.11), (0.004, 0.175)
+    ], segs=6, color=bone_shade, rx_scale=0.62, rz_scale=1.18, uv_u_repeat=2.0))
     # Torn, Irregular Jagged Flesh Tendrils & Frayed Sinew Shreds (raw striated meat!)
     flesh_strip_long = upload_mesh(displace_sherpa_bumps(make_lathe([
         (0.046, 0.0), (0.024, -0.042), (0.038, -0.088), (0.016, -0.135), (0.024, -0.172), (0.004, -0.225)
@@ -339,9 +348,9 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
         "blood_stain": blood_stain, "blood_drip": blood_drip, "tail_puff": tail_puff,
         "coil_tuft": coil_tuft, "coil_tuft_hi": coil_tuft_hi,
         "wool_bobble": wool_bobble, "wool_bobble_mid": wool_bobble_mid,
-        "spine_vert": spine_vert, "spine_spike": spine_spike,
+        "spine_vert": spine_vert, "spine_disc": spine_disc, "spine_spike": spine_spike, "spine_wing": spine_wing,
         "neck_vert": neck_vert, "neck_sinew": neck_sinew,
-        "rib_back": rib_back, "rib_front": rib_front,
+        "rib_head": rib_head, "rib_back": rib_back, "rib_front": rib_front,
         "flesh_strip_long": flesh_strip_long, "flesh_strip_short": flesh_strip_short,
         "shoulder_delt": shoulder_delt,
         "upper_arm": upper_arm, "elbow": elbow, "forearm": forearm,
@@ -2433,8 +2442,12 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
                 @ _sp_align
                 @ mat4_scale(0.88 * HAM_BEAR_RIG.root_scale, _v_sc * HAM_BEAR_RIG.root_scale, 0.88 * HAM_BEAR_RIG.root_scale)
             )
-            draw_fn(meshes["spine_vert"], v_mat, emissive=emissive + 0.10)
-            draw_fn(meshes["spine_spike"], v_mat @ mat4_translate(0.0, 0.0, -0.042) @ mat4_rot_x(-1.15), emissive=emissive + 0.08)
+            _btex = meshes.get("bone_tex")
+            draw_fn(meshes["spine_vert"], v_mat, tex=_btex, emissive=emissive + 0.10)
+            draw_fn(meshes["spine_disc"], v_mat @ mat4_translate(0.0, 0.046, 0.0), emissive=emissive + 0.06)
+            draw_fn(meshes["spine_spike"], v_mat @ mat4_translate(0.0, 0.0, -0.044) @ mat4_rot_x(-1.18), tex=_btex, emissive=emissive + 0.08)
+            for _sw_s in (-1.0, 1.0):
+                draw_fn(meshes["spine_wing"], v_mat @ mat4_translate(_sw_s * 0.034, 0.0, -0.014) @ mat4_rot_z(-_sw_s * 1.48) @ mat4_rot_x(-0.22), tex=_btex, emissive=emissive + 0.08)
             # Taut crimson gore-sinew strands stretching between pelvis and chest!
             if vi < _n_verts - 1:
                 for _ts in (-0.065, 0.065):
@@ -2444,6 +2457,7 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
                         emissive=emissive + 0.14,
                     )
         else:
+            _btex = meshes.get("bone_tex")
             v_mat = (
                 mat4_translate(float(_vp[0]), float(_vp[1]), float(_vp[2]))
                 @ _sp_rot_base
@@ -2451,10 +2465,14 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
                 @ mat4_rot_x(pose.torso_lean * 0.78 * fv)
                 @ mat4_rot_z(pose.rag_roll * 0.75 * fv)
             )
-            draw_fn(meshes["spine_vert"], v_mat, emissive=emissive + 0.06 + ha_glow)
-            draw_fn(meshes["spine_spike"], v_mat @ mat4_translate(0.0, 0.0, -0.042) @ mat4_rot_x(-1.15), emissive=emissive + 0.05 + ha_glow)
+            draw_fn(meshes["spine_vert"], v_mat, tex=_btex, emissive=emissive + 0.08 + ha_glow)
+            draw_fn(meshes["spine_disc"], v_mat @ mat4_translate(0.0, 0.046, 0.0), emissive=emissive + 0.05)
+            draw_fn(meshes["spine_spike"], v_mat @ mat4_translate(0.0, 0.0, -0.044) @ mat4_rot_x(-1.18), tex=_btex, emissive=emissive + 0.06 + ha_glow)
+            for _sw_s in (-1.0, 1.0):
+                draw_fn(meshes["spine_wing"], v_mat @ mat4_translate(_sw_s * 0.034, 0.0, -0.014) @ mat4_rot_z(-_sw_s * 1.48) @ mat4_rot_x(-0.22), tex=_btex, emissive=emissive + 0.06 + ha_glow)
 
-    # 4. 3 Rows of Raw Bony Ribs curving down & forward from the spine at the top of the eaten cavity!
+    # 4. 3 Rows of Anatomical Flattened Bony Ribs + Knobby Rib-Heads curving forward from the spine!
+    _btex = meshes.get("bone_tex")
     for ri, (ry, rsc) in enumerate(((0.61, 0.84), (0.55, 0.76), (0.49, 0.64))):
         for side in (-1.0, 1.0):
             rb_m = (
@@ -2464,14 +2482,15 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
                 @ mat4_rot_x(0.42 + ri * 0.06)
                 @ mat4_scale(rsc, rsc, rsc)
             )
-            draw_fn(meshes["rib_back"], rb_m, emissive=emissive + 0.07 + ha_glow * 0.85)
+            draw_fn(meshes["rib_head"], rb_m, tex=_btex, emissive=emissive + 0.08 + ha_glow * 0.85)
+            draw_fn(meshes["rib_back"], rb_m, tex=_btex, emissive=emissive + 0.09 + ha_glow * 0.85)
             rf_m = (
                 rb_m
                 @ mat4_translate(0.0, 0.21, 0.0)
                 @ mat4_rot_x(0.78)
                 @ mat4_rot_z(side * 0.85)
             )
-            draw_fn(meshes["rib_front"], rf_m, emissive=emissive + 0.06 + ha_glow * 0.85)
+            draw_fn(meshes["rib_front"], rf_m, tex=_btex, emissive=emissive + 0.08 + ha_glow * 0.85)
 
     # 5. Hanging Torn, Irregular Striated Flesh Tendrils (ragged rim fringe + 5 physics-driven SpringChain whipping shreds!)
     _ftex = meshes.get("flesh_tex")

@@ -92,6 +92,7 @@ from environment_fx import (
 )
 from fur_fx import (
     ShellFurRenderer,
+    make_bone_texture,
     make_botanical_leaf_texture,
     make_burlap_sack_texture,
     make_carrot_bulb_texture,
@@ -1827,6 +1828,11 @@ def main():
     tex_flesh.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
     tex_flesh.repeat_x = True
     tex_flesh.repeat_y = True
+    tex_bone = ctx.texture((256, 256), 3, make_bone_texture(256, seed=777).tobytes())
+    tex_bone.build_mipmaps()
+    tex_bone.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
+    tex_bone.repeat_x = True
+    tex_bone.repeat_y = True
 
     lower_skirt = upload_mesh(make_lathe([
         (0.185, 0.20), (0.165, 0.32), (0.125, 0.44),
@@ -1940,6 +1946,7 @@ def main():
     ham_bear_meshes["sherpa_tex"] = tex_sherpa
     ham_bear_meshes["surreal_eye_tex"] = tex_surreal_eye
     ham_bear_meshes["flesh_tex"] = tex_flesh
+    ham_bear_meshes["bone_tex"] = tex_bone
     mr_minion_meshes = build_mr_minion_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
     mr_minion_meshes["surreal_eye_tex"] = tex_surreal_eye
     minion_demo_actor = {"state": "CRAB_WALK", "u": 0.0, "hit_bone": None}
@@ -6025,9 +6032,9 @@ def main():
                 # Tall twisting spindly trunk (with gnarled wood-bark texture!)
                 draw(trunk_mesh, tr_mat, tex=tex_wood)
                 # Spiraling lush pastel-green rose vines with pastel pink, red & pastel orange roses wrapping the trunk!
-                draw(tree_vine_meshes["stem"], tr_mat, emissive=0.06)
-                draw(tree_vine_meshes["leaves"], tr_mat, tex=tex_bot_leaf, emissive=0.14)
-                draw(tree_vine_meshes["roses"], tr_mat, tex=tex_petal, emissive=0.30)
+                draw(tree_vine_meshes["stem"], tr_mat, emissive=0.08)
+                draw(tree_vine_meshes["leaves"], tr_mat, tex=tex_bot_leaf, emissive=0.22)
+                draw(tree_vine_meshes["roses"], tr_mat, tex=tex_petal, emissive=0.58)
                 # 4 gnarled buttress roots gripping the shadowy forest floor!
                 for r_i in range(4):
                     r_ang = r_i * (0.5 * np.pi) + cell_hash(gx, gz, 210 + r_i) * 0.65

@@ -241,12 +241,12 @@ void main() {
     // Rich multi-tone meadow variation (deep emerald-sage -> pastel mint -> soft lavender-blush tips!)
     float patch_v = fract(sin(dot(floor(v_world_pos.xz * 0.45), vec2(12.9898, 78.233))) * 43758.5453);
     float tuft_v = fract(v_phase * 3.71);
-    float ao = mix(0.22, 1.15, pow(v_h, 0.70));
-    vec3 sage_c = v_col * vec3(0.76, 0.96, 0.84);
-    vec3 mint_c = v_col * vec3(1.06, 1.08, 1.02);
-    vec3 lav_c  = mix(v_col, vec3(0.84, 0.78, 0.96), 0.32 * v_h);
+    float ao = mix(0.24, 0.96, pow(v_h, 0.72));
+    vec3 sage_c = v_col * vec3(0.72, 0.92, 0.80);
+    vec3 mint_c = v_col * vec3(0.96, 1.00, 0.94);
+    vec3 lav_c  = mix(v_col, vec3(0.80, 0.74, 0.92), 0.30 * v_h);
     vec3 base_c = mix(sage_c, mint_c, patch_v);
-    base_c = mix(base_c, lav_c, smoothstep(0.60, 0.95, tuft_v) * 0.55);
+    base_c = mix(base_c, lav_c, smoothstep(0.60, 0.95, tuft_v) * 0.50);
 
     float flower_roll = fract(v_phase * 13.73 + floor(v_world_pos.x * 2.0) * 0.17);
     float is_bud = step(0.915, flower_roll) * smoothstep(0.64, 0.82, v_h);
@@ -255,10 +255,11 @@ void main() {
         vec3 bud_col = (c_pick < 0.36) ? vec3(1.00, 0.70, 0.88) :
                        (c_pick < 0.68) ? vec3(1.00, 0.72, 0.56) :
                                          vec3(0.96, 0.32, 0.48);
-        base_c = mix(base_c, bud_col * 1.28, is_bud);
+        base_c = mix(base_c, bud_col * 1.25, is_bud);
     }
-    vec3 tip_glow = vec3(0.98, 0.66, 0.92) * (v_h * v_h * 0.38 * sh) + vec3(0.86, 1.00, 0.94) * (pow(v_h, 4.0) * 0.24 * sh);
-    vec3 lit = base_c * ao * (0.42 + 0.70 * sh) + tip_glow + base_c * (is_bud * 0.44);
+    // Balanced dewy moonlight sheen (no longer blowing out to HDR white over the flowers!)
+    vec3 tip_glow = vec3(0.96, 0.66, 0.90) * (v_h * v_h * 0.14 * sh) + vec3(0.84, 0.98, 0.92) * (pow(v_h, 4.0) * 0.09 * sh);
+    vec3 lit = base_c * ao * (0.40 + 0.56 * sh) + tip_glow + base_c * (is_bud * 0.46);
 
     float cam_dist = length(u_cam_pos - v_world_pos);
     float fog_f = clamp(1.0 - exp(-pow(cam_dist * u_fog_density, 2.0)), 0.0, 0.94);
@@ -802,18 +803,18 @@ def build_rose_bulb_meshes(upload_mesh, make_lathe) -> dict:
         length=0.44, width=0.22, curl=0.26,
         col_base=(0.68, 0.92, 0.78), col_tip=(0.84, 0.98, 0.88),
     ))
-    # 3-Tier sculpted translucent rose bloom (outer -> mid -> upright inner crown)!
+    # 3-Tier sculpted translucent rose bloom (bright pastel base so tex_petal shines with luminous dewy glow!)
     outer_petal = upload_mesh(_make_ruffled_petal_mesh(
         length=0.72, width=0.58, curl=0.14,
-        col_base=(0.98, 0.74, 0.86), col_tip=(1.00, 0.92, 0.97),
+        col_base=(1.00, 0.88, 0.94), col_tip=(1.00, 0.97, 0.99),
     ))
     mid_petal = upload_mesh(_make_ruffled_petal_mesh(
         length=0.48, width=0.42, curl=-0.16,
-        col_base=(0.98, 0.56, 0.76), col_tip=(1.00, 0.84, 0.92),
+        col_base=(1.00, 0.76, 0.88), col_tip=(1.00, 0.94, 0.98),
     ))
     inner_petal = upload_mesh(_make_ruffled_petal_mesh(
         length=0.30, width=0.28, curl=-0.24,
-        col_base=(0.98, 0.44, 0.68), col_tip=(1.00, 0.78, 0.88),
+        col_base=(1.00, 0.66, 0.82), col_tip=(1.00, 0.92, 0.96),
     ))
     rose_core = upload_mesh(make_lathe([
         (0.06, 0.00), (0.15, 0.09), (0.16, 0.20), (0.11, 0.30), (0.04, 0.36), (0.01, 0.38),
@@ -887,20 +888,20 @@ class RoseBulbField:
                 sm = bloom_m @ mat4_translate(0.0, -0.02, 0.0) @ mat4_rot_y(sang) @ mat4_rot_x(0.55)
                 draw_fn(meshes["calyx_sepal"], sm, tex=_ltex, emissive=0.16)
 
-            # 3. 3-Tier sculpted translucent rose bloom (veined silky petals + backlit subsurface glow!)
+            # 3. 3-Tier sculpted translucent rose bloom (veined silky petals + luminous backlit subsurface glow!)
             for pi in range(5):
                 ang = (pi / 5.0) * 2.0 * math.pi + 0.2
                 pm = bloom_m @ mat4_rot_y(ang) @ mat4_rot_x(0.18 + 0.06 * math.sin(t * 2.0 + ph + pi)) @ mat4_scale(breathe, 1.0, breathe)
-                draw_fn(meshes["outer_petal"], pm, tex=_ptex, emissive=0.30)
+                draw_fn(meshes["outer_petal"], pm, tex=_ptex, emissive=0.48)
             for mi in range(5):
                 ang = (mi / 5.0) * 2.0 * math.pi + 0.65
                 mm = bloom_m @ mat4_translate(0.0, 0.05, 0.0) @ mat4_rot_y(ang) @ mat4_rot_x(-0.52) @ mat4_scale(breathe, breathe, breathe)
-                draw_fn(meshes["mid_petal"], mm, tex=_ptex, emissive=0.38)
+                draw_fn(meshes["mid_petal"], mm, tex=_ptex, emissive=0.56)
             for ii in range(4):
                 ang = (ii / 4.0) * 2.0 * math.pi + 0.30
                 im_m = bloom_m @ mat4_translate(0.0, 0.11, 0.0) @ mat4_rot_y(ang) @ mat4_rot_x(-0.98) @ mat4_scale(breathe, breathe, breathe)
-                draw_fn(meshes["inner_petal"], im_m, tex=_ptex, emissive=0.46)
-            draw_fn(meshes["rose_core"], bloom_m @ mat4_translate(0.0, 0.06, 0.0) @ mat4_rot_y(t * 0.25 + ph), tex=_ptex, emissive=0.52)
+                draw_fn(meshes["inner_petal"], im_m, tex=_ptex, emissive=0.64)
+            draw_fn(meshes["rose_core"], bloom_m @ mat4_translate(0.0, 0.06, 0.0) @ mat4_rot_y(t * 0.25 + ph), tex=_ptex, emissive=0.68)
 
             # 4. Delicate curved stamens with glowing bioluminescent pollen tips!
             for sti in range(6):

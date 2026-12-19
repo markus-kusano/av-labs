@@ -901,3 +901,40 @@ def make_flesh_tendril_texture(size: int = 256, seed: int = 666) -> Image.Image:
             pts.append((vx, vy))
         d.line(pts, fill=(68, 12, 26), width=2)
     return im
+
+
+def make_bone_texture(size: int = 256, seed: int = 777) -> Image.Image:
+    """Weathered anatomical ivory bone: longitudinal calcified grain, porous pits, hairline cracks & blood-stained ends."""
+    rng = np.random.default_rng(seed)
+    y_g, x_g = np.mgrid[0:size, 0:size].astype(np.float32) / float(size)
+    # Warm aged-ivory bone with subtle darker joint ends (y near 0 or 1)
+    end_stain = np.clip(1.0 - np.sin(y_g * np.pi) ** 0.55, 0.0, 1.0)
+    grain = 0.88 + 0.07 * np.sin(x_g * 2.0 * np.pi * 16.0 + np.sin(y_g * 10.0) * 0.7) + rng.normal(0.0, 0.035, size=(size, size)).astype(np.float32)
+    val = np.clip(grain, 0.55, 1.0)
+    arr = np.zeros((size, size, 3), dtype=np.float32)
+    arr[:, :, 0] = (val * 244.0) * (1.0 - end_stain * 0.22) + 158.0 * (end_stain * 0.22)
+    arr[:, :, 1] = (val * 234.0) * (1.0 - end_stain * 0.56) + 52.0 * (end_stain * 0.56)
+    arr[:, :, 2] = (val * 212.0) * (1.0 - end_stain * 0.54) + 64.0 * (end_stain * 0.54)
+    im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+    d = ImageDraw.Draw(im)
+    # Fine longitudinal osteon striations
+    for _ in range(90):
+        x = int(rng.integers(0, size))
+        y0 = int(rng.integers(0, size))
+        y1 = min(size, y0 + int(rng.integers(16, 68)))
+        d.line([(x, y0), (x + int(rng.integers(-2, 3)), y1)], fill=(192, 178, 152), width=1)
+    # Porous trabecular marrow micro-pits & calcified bone pores
+    for _ in range(210):
+        px, py = int(rng.integers(0, size)), int(rng.integers(0, size))
+        r = int(rng.integers(1, 3))
+        d.ellipse([px - r, py - r, px + r, py + r], fill=(156, 138, 118))
+    # Sharp dark anatomical hairline cracks
+    for _ in range(18):
+        fx, fy = float(rng.uniform(0, size)), float(rng.uniform(0, size))
+        pts = [(fx, fy)]
+        for _ in range(5):
+            fx += float(rng.uniform(-9, 9))
+            fy += float(rng.uniform(6, 22))
+            pts.append((fx, fy))
+        d.line(pts, fill=(104, 86, 74), width=1)
+    return im
