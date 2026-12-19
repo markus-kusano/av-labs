@@ -223,6 +223,8 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
     tail_puff = upload_mesh(make_octa_puff(0.095, fur_light))
     coil_tuft = upload_mesh(make_corkscrew_coil_mesh(turns=2.1, helix_r=0.036, tube_r=0.017, length=0.145, col=fur_mid))
     coil_tuft_hi = upload_mesh(make_corkscrew_coil_mesh(turns=1.9, helix_r=0.032, tube_r=0.015, length=0.125, col=fur_light))
+    wool_bobble = upload_mesh(make_wool_bobble_cluster_mesh(radius=0.056, col=fur_light, seed=818))
+    wool_bobble_mid = upload_mesh(make_wool_bobble_cluster_mesh(radius=0.050, col=fur_mid, seed=829))
 
     # Exposed Articulated Bony Spine + Spindly Cervical Neck Segments (matching his spine!)
     spine_vert = upload_mesh(make_lathe([
@@ -335,6 +337,7 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
         "chest_gore_rim": chest_gore_rim, "pelvis_gore_rim": pelvis_gore_rim,
         "blood_stain": blood_stain, "blood_drip": blood_drip, "tail_puff": tail_puff,
         "coil_tuft": coil_tuft, "coil_tuft_hi": coil_tuft_hi,
+        "wool_bobble": wool_bobble, "wool_bobble_mid": wool_bobble_mid,
         "spine_vert": spine_vert, "spine_spike": spine_spike,
         "neck_vert": neck_vert, "neck_sinew": neck_sinew,
         "rib_back": rib_back, "rib_front": rib_front,
@@ -2355,6 +2358,14 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
     draw_fn(meshes["pelvis_gore_rim"], p_draw, emissive=emissive + 0.06)
     draw_fn(meshes["belly_patch"], p_draw @ mat4_translate(0.0, 0.15, 0.20) @ mat4_scale(1.00, 0.72, 0.62), emissive=emissive + 0.03)
     draw_fn(meshes["tail_puff"], p_draw @ mat4_translate(0.0, 0.15, -0.24), tex=_stex, emissive=emissive, fur="ham_curl")
+    # Sculptural 3D wool bobble clusters wrapping Ham Bear's plush pelvis!
+    if "wool_bobble" in meshes:
+        for bi, (bx, by, bz, bsc) in enumerate((
+            (-0.24, 0.16, 0.08, 1.05), (0.24, 0.16, 0.08, 1.05),
+            (-0.22, 0.12, -0.14, 0.95), (0.22, 0.12, -0.14, 0.95),
+            (-0.14, 0.08, 0.18, 0.88), (0.14, 0.08, 0.18, 0.88),
+        )):
+            draw_fn(meshes["wool_bobble_mid" if bi % 2 == 0 else "wool_bobble"], p_draw @ mat4_translate(bx, by, bz) @ mat4_rot_y(bi * 1.1) @ mat4_scale(bsc, bsc, bsc), tex=_stex, emissive=emissive, fur="ham_curl")
     # Blood stains & dripping streaks hugging the leaner eaten pelvis rim
     for bx_s, by_s, bz_s, bsc in (
         (-0.14, 0.23, 0.20, 0.90), (0.13, 0.22, 0.21, 0.95), (0.01, 0.25, 0.23, 0.80),
@@ -2380,6 +2391,15 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
                 u_draw @ mat4_translate(cx, cy, cz) @ mat4_rot_x(crx + cbob) @ mat4_rot_z(crz) @ mat4_scale(csc, csc, csc),
                 emissive=emissive,
             )
+    # Sculptural 3D wool bobble clusters puffing out along his shoulders, chest, & upper back!
+    if "wool_bobble" in meshes:
+        for bi, (bx, by, bz, bsc) in enumerate((
+            (-0.25, 0.84, 0.12, 1.12), (0.25, 0.84, 0.12, 1.12),
+            (-0.22, 0.74, 0.18, 0.96), (0.22, 0.74, 0.18, 0.96),
+            (0.0, 0.86, 0.20, 1.04), (-0.12, 0.92, 0.10, 0.92), (0.12, 0.92, 0.10, 0.92),
+            (-0.24, 0.80, -0.16, 1.08), (0.24, 0.80, -0.16, 1.08), (0.0, 0.84, -0.22, 1.14),
+        )):
+            draw_fn(meshes["wool_bobble" if bi % 2 == 0 else "wool_bobble_mid"], u_draw @ mat4_translate(bx, by, bz) @ mat4_rot_y(bi * 0.9) @ mat4_scale(bsc, bsc, bsc), tex=_stex, emissive=emissive, fur="ham_curl")
 
     # 3. Exposed Articulated Bony Spine connecting pelvis (0, 0.25, -0.06) -> chest (0, 0.63, -0.06)!
     # Dynamically adds vertebrae & stretches taut when pelvis and upper torso separate (e.g. SLINKY_KICK)!
@@ -2559,6 +2579,13 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
                 h_root @ mat4_translate(cx, cy, cz) @ mat4_rot_x(crx + cbob) @ mat4_rot_z(crz) @ mat4_scale(csc, csc, csc),
                 emissive=emissive,
             )
+    if "wool_bobble" in meshes:
+        for bi, (bx, by, bz, bsc) in enumerate((
+            (0.0, 0.33, 0.02, 0.98), (-0.14, 0.28, 0.02, 0.86), (0.14, 0.28, 0.02, 0.86),
+            (-0.19, 0.15, 0.04, 0.90), (0.19, 0.15, 0.04, 0.90),
+            (-0.14, 0.22, -0.14, 0.92), (0.14, 0.22, -0.14, 0.92), (0.0, 0.24, -0.18, 0.96),
+        )):
+            draw_fn(meshes["wool_bobble" if bi % 2 == 0 else "wool_bobble_mid"], h_root @ mat4_translate(bx, by, bz) @ mat4_rot_y(bi * 1.3) @ mat4_scale(bsc, bsc, bsc), tex=_stex, emissive=emissive, fur="ham_curl")
     # Jagged crimson rim + deep dark-red bloody cavity hole where his snout used to be
     _hole_m = h_root @ mat4_translate(0.0, 0.075, 0.145) @ mat4_rot_x(np.pi * 0.50)
     draw_fn(meshes["snout_gore_rim"], _hole_m, emissive=emissive + 0.08)
@@ -2651,7 +2678,7 @@ def pick_ham_bear_move(actor: dict, dist: float, rng) -> str:
 
 
 from combat_actor import ActorSpec
-from fur_fx import displace_sherpa_bumps, make_corkscrew_coil_mesh  # noqa: E402
+from fur_fx import displace_sherpa_bumps, make_corkscrew_coil_mesh, make_wool_bobble_cluster_mesh  # noqa: E402
 
 HAM_BEAR_SPEC = ActorSpec(
     name="ham_bear",

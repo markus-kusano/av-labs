@@ -321,3 +321,42 @@ def displace_sherpa_bumps(verts: np.ndarray, amp: float = 0.020, freq: float = 2
     v[:, 6] *= 2.4
     v[:, 7] *= 2.4
     return v.reshape(-1).astype(np.float32)
+
+
+def make_wool_bobble_cluster_mesh(radius: float = 0.052, col=(0.74, 0.72, 0.79), seed: int = 818) -> np.ndarray:
+    """Tight 3D cluster of 5 overlapping plush wool bobbles for sculptural sheep/teddy fleece breakup (Option 4)."""
+    rng = np.random.default_rng(seed)
+    verts = []
+    # 5 tightly nested low-poly rounded puff spheres arranged like a clump of sheep's wool
+    offsets = [
+        (0.0, 0.0, 0.0, 1.0),
+        (0.55, 0.25, 0.20, 0.78),
+        (-0.52, 0.20, 0.28, 0.80),
+        (0.18, -0.38, 0.32, 0.74),
+        (-0.24, 0.45, -0.22, 0.76),
+    ]
+    n_lat, n_lon = 5, 7
+    for ox, oy, oz, sc in offsets:
+        r = radius * sc
+        cx, cy, cz = ox * radius, oy * radius, oz * radius
+        shade = float(rng.uniform(0.90, 1.12))
+        c = (min(1.0, col[0] * shade), min(1.0, col[1] * shade), min(1.0, col[2] * shade))
+        ring_pts = []
+        for ilat in range(n_lat + 1):
+            phi = (ilat / float(n_lat)) * math.pi
+            sp, cp = math.sin(phi), math.cos(phi)
+            row = []
+            for ilon in range(n_lon + 1):
+                th = (ilon / float(n_lon)) * 2.0 * math.pi
+                nx, ny, nz = sp * math.cos(th), cp, sp * math.sin(th)
+                row.append((cx + nx * r, cy + ny * r, cz + nz * r, nx, ny, nz, ilon / float(n_lon), ilat / float(n_lat)))
+            ring_pts.append(row)
+        for ilat in range(n_lat):
+            for ilon in range(n_lon):
+                p00 = ring_pts[ilat][ilon]
+                p10 = ring_pts[ilat + 1][ilon]
+                p11 = ring_pts[ilat + 1][ilon + 1]
+                p01 = ring_pts[ilat][ilon + 1]
+                for p in (p00, p11, p10, p00, p01, p11):
+                    verts.extend([p[0], p[1], p[2], p[3], p[4], p[5], p[6] * 1.5, p[7] * 1.5, c[0], c[1], c[2]])
+    return np.array(verts, dtype=np.float32)
