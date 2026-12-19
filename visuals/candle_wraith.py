@@ -224,19 +224,19 @@ CANDLE_SACK_MOVES = {
 
 def build_candle_wraith_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> dict:
     """Builds shared tarnished-pewter meshes for both Candle-Wraith twins."""
-    pewter_hi   = (0.76, 0.78, 0.82)  # Burnished tarnished silver highlight
-    pewter_mid  = (0.56, 0.58, 0.63)  # Cast pewter robe body
-    pewter_dark = (0.34, 0.35, 0.40)  # Deep oxidized crevices & beard shadows
-    pewter_fur  = (0.64, 0.65, 0.68)  # Textured pewter coat trim
-    candle_red  = (0.78, 0.10, 0.18)  # Crimson red taper candle!
-    wick_white  = (0.94, 0.92, 0.86)  # Unlit white wick
-    flame_core  = (1.00, 0.94, 0.58)  # Hot flickering candle flame core
-    flame_outer = (1.00, 0.42, 0.12)  # Outer ember flame aura
-    bell_gold   = (0.92, 0.76, 0.34)  # Reindeer's little bell
-    whip_metal  = (0.82, 0.84, 0.88)  # Ivy-style segmented silver whip blades!
-    whip_rope   = (0.48, 0.46, 0.50)  # Braided pewter/rope whip core
-    stick_wood  = (0.52, 0.48, 0.44)  # Pewter-bark surreal vertical stick
-    teddy_col   = (0.68, 0.64, 0.62)  # Creepy pewter teddy bear peeking from sack!
+    pewter_hi   = (0.90, 0.88, 0.96)  # Creamy pastel alabaster-lavender highlight
+    pewter_mid  = (0.78, 0.76, 0.88)  # Soft pastel lilac-stone robe column
+    pewter_dark = (0.56, 0.54, 0.68)  # Dusty pastel violet crevices & shadows
+    pewter_fur  = (0.88, 0.84, 0.94)  # Pastel lilac-cream fur trim
+    candle_red  = (0.96, 0.52, 0.60)  # Soft pastel coral-rose taper candle!
+    wick_white  = (0.98, 0.96, 0.92)  # Unlit cream wick
+    flame_core  = (1.00, 0.96, 0.68)  # Pastel gold candle flame core
+    flame_outer = (1.00, 0.60, 0.78)  # Dreamy pastel rose-peach flame aura
+    bell_gold   = (0.98, 0.86, 0.52)  # Pastel champagne-gold reindeer bell
+    whip_metal  = (0.88, 0.88, 0.96)  # Pastel silver-lilac whip/flail blades
+    whip_rope   = (0.66, 0.62, 0.74)  # Soft lavender-pewter chain core
+    stick_wood  = (0.74, 0.66, 0.64)  # Pastel rosewood surreal vertical stick
+    teddy_col   = (0.86, 0.78, 0.82)  # Pastel blush-pewter teddy bear!
 
     # 1. Ultra-narrow, Slenderman-tall columnar pewter Father Christmas robe!
     robe_lower = upload_mesh(make_lathe([
@@ -252,9 +252,9 @@ def build_candle_wraith_meshes(upload_mesh, make_lathe, make_box, make_octa_puff
     belt = upload_mesh(make_lathe([(0.146, 0.46), (0.150, 0.52), (0.146, 0.54)], segs=10, color=pewter_dark, rx_scale=1.08, rz_scale=0.92))
     buckle = upload_mesh(make_box(0.085, 0.068, 0.042, pewter_hi))
 
-    # Dressed-Up Plush Statue Fur Jacket: pastel dusty-lavender/cream winter mantle + plush fur shoulder collar + fur wrist cuffs!
-    jacket_fur_col = (0.86, 0.80, 0.92)
-    collar_fur_col = (0.95, 0.90, 0.96)
+    # Dressed-Up Plush Statue Fur Jacket: pastel lavender-blush/cream winter mantle + fur collar + cuffs!
+    jacket_fur_col = (0.92, 0.86, 0.96)
+    collar_fur_col = (0.98, 0.94, 0.99)
     fur_jacket = upload_mesh(make_lathe([
         (0.165, 0.44), (0.185, 0.66), (0.195, 0.88), (0.178, 1.00), (0.115, 1.06),
     ], segs=12, color=jacket_fur_col, rx_scale=1.10, rz_scale=0.94))
@@ -264,6 +264,23 @@ def build_candle_wraith_meshes(upload_mesh, make_lathe, make_box, make_octa_puff
     fur_cuff = upload_mesh(make_lathe([
         (0.058, -0.35), (0.078, -0.30), (0.076, -0.23), (0.056, -0.21),
     ], segs=10, color=collar_fur_col))
+
+    # RTX 3070 Ti Statue Flourishes: Glowing Arcane Runes, Dripping Melted Wax Streams, & Orbiting Stained-Glass Shards!
+    rune_sigil = upload_mesh(make_lathe([
+        (0.004, -0.055), (0.030, 0.0), (0.004, 0.055),
+    ], segs=4, color=(0.86, 0.62, 1.00), rx_scale=1.15, rz_scale=0.35))
+    wax_drip = upload_mesh(make_lathe([
+        (0.018, 0.00), (0.012, -0.07), (0.014, -0.14), (0.020, -0.19), (0.006, -0.22),
+    ], segs=6, color=(0.98, 0.70, 0.78)))
+    relic_shard_p = upload_mesh(make_lathe([
+        (0.004, -0.12), (0.044, -0.02), (0.036, 0.05), (0.004, 0.13),
+    ], segs=4, color=(1.00, 0.68, 0.90), rx_scale=1.20, rz_scale=0.45))
+    relic_shard_b = upload_mesh(make_lathe([
+        (0.004, -0.11), (0.040, -0.01), (0.034, 0.04), (0.004, 0.12),
+    ], segs=4, color=(0.66, 0.88, 1.00), rx_scale=1.20, rz_scale=0.45))
+    relic_shard_g = upload_mesh(make_lathe([
+        (0.004, -0.10), (0.038, 0.00), (0.032, 0.04), (0.004, 0.11),
+    ], segs=4, color=(0.68, 1.00, 0.84), rx_scale=1.20, rz_scale=0.45))
 
     # 2. Gaunt bearded Father Christmas head + Carved Eyes + Flowing 3D Curly Beard + RED TAPER CANDLE!
     head = upload_mesh(make_lathe([
@@ -397,6 +414,8 @@ def build_candle_wraith_meshes(upload_mesh, make_lathe, make_box, make_octa_puff
         "robe_lower": robe_lower, "robe_hem": robe_hem, "torso_upper": torso_upper,
         "coat_trim": coat_trim, "belt": belt, "buckle": buckle,
         "fur_jacket": fur_jacket, "fur_collar": fur_collar, "fur_cuff": fur_cuff,
+        "rune_sigil": rune_sigil, "wax_drip": wax_drip,
+        "relic_shard_p": relic_shard_p, "relic_shard_b": relic_shard_b, "relic_shard_g": relic_shard_g,
         "head": head, "beard": beard, "beard_curl": beard_curl, "beard_curl_short": beard_curl_short,
         "cap_socket": cap_socket,
         "eye_socket": eye_socket, "eye_calm": eye_calm, "eye_glint": eye_glint, "eye_brow": eye_brow, "eye_glow": eye_glow,
@@ -860,6 +879,13 @@ def _draw_candle_body(draw_fn, joints: dict, meshes: dict, emissive: float, t: f
     _stone = meshes.get("stone_tex")
     _sherpa = meshes.get("sherpa_tex")
     draw_fn(meshes["robe_lower"], p_root, tex=_stone, emissive=em_b)
+    # 1. Glowing Carved Arcane Runes etched around the fluted stone pedestal (blazing HDR violet when frenzied!)
+    rune_em = (1.65 + 0.65 * float(np.sin(t * 9.0))) if frenzied else (0.72 + 0.28 * float(np.sin(t * 3.5)))
+    for ri in range(6):
+        r_ang = (ri / 6.0) * 2.0 * np.pi + 0.35
+        ry = -0.45 + (ri % 3) * 0.32
+        rm = p_root @ mat4_rot_y(r_ang) @ mat4_translate(0.0, ry, 0.155)
+        draw_fn(meshes["rune_sigil"], rm, emissive=rune_em, alpha=0.92)
     draw_fn(meshes["robe_hem"], p_root, tex=_sherpa, emissive=em_b, fur="statue_fur")
     draw_fn(meshes["torso_upper"], u_torso, tex=_stone, emissive=em_b)
     # Dressed-up plush multi-shell fur winter jacket & high fur shoulder collar!
@@ -906,8 +932,30 @@ def _draw_candle_body(draw_fn, joints: dict, meshes: dict, emissive: float, t: f
             draw_fn(meshes["eye_calm"], h_root @ mat4_translate(sx_e, 0.125, 0.110), emissive=0.95)
             draw_fn(meshes["eye_glint"], h_root @ mat4_translate(sx_e + 0.005, 0.131, 0.122), emissive=1.85)
     draw_fn(meshes["cap_socket"], h_root, tex=_stone, emissive=em_b)
-    draw_fn(meshes["candle_body"], h_root, emissive=emissive + (0.28 if frenzied else 0.05))
+    draw_fn(meshes["candle_body"], h_root, emissive=emissive + (0.32 if frenzied else 0.08))
     draw_fn(meshes["candle_wick"], h_root, emissive=emissive + (0.65 if frenzied else 0.05))
+
+    # 2. Translucent Dripping Melted Wax Streams running down from the candle cap onto his fur collar!
+    wax_em = emissive + (0.75 if frenzied else 0.18)
+    for wi, (wa, wsc) in enumerate(((0.15, 1.05), (1.15, 0.85), (-0.95, 1.18), (2.25, 0.92), (-2.15, 0.78))):
+        w_pulse = 1.0 + 0.06 * float(np.sin(t * 3.0 + wi * 1.4))
+        wm = h_root @ mat4_rot_y(wa) @ mat4_translate(0.0, 0.44, 0.105) @ mat4_scale(1.0, wsc * w_pulse, 1.0)
+        draw_fn(meshes["wax_drip"], wm, emissive=wax_em, alpha=0.86)
+
+    # 3. Orbiting Floating Pastel Stained-Glass Sentinel Shards hovering silently around his shoulders!
+    shard_keys = ("relic_shard_p", "relic_shard_b", "relic_shard_g")
+    orb_spd = 2.15 if frenzied else 0.72
+    orb_rad = 0.44 if frenzied else 0.36
+    for si in range(5):
+        s_ang = t * orb_spd + (si / 5.0) * 2.0 * np.pi
+        sy_bob = 0.86 + 0.12 * float(np.sin(t * 2.4 + si * 1.3))
+        sm = (
+            u_torso
+            @ mat4_translate(float(np.cos(s_ang)) * orb_rad, sy_bob, float(np.sin(s_ang)) * orb_rad)
+            @ mat4_rot_y(-s_ang + t * 1.8)
+            @ mat4_rot_z(0.32 * float(np.sin(t * 2.0 + si)))
+        )
+        draw_fn(meshes[shard_keys[si % 3]], sm, emissive=(2.25 if frenzied else 1.25), alpha=0.88)
 
     if frenzied:
         # FRENZY IGNITION: flickering hot candle flame!

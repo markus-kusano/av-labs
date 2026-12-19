@@ -151,22 +151,22 @@ MR_MINION_MOVES = {
 
 def build_mr_minion_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> dict:
     """Builds all GPU meshes for Mr. Minion using shadow_forest's smooth lathe primitives."""
-    skin_pale   = (0.88, 0.78, 0.43)  # Sickly pale mustard-yellow minion skin
-    skin_hollow = (0.71, 0.60, 0.30)  # Sunken malnourished yellow-ochre
-    skin_rib    = (0.95, 0.86, 0.56)  # Tight skin stretched taut over protruding ribs!
-    mask_olive  = (0.33, 0.42, 0.19)  # Reference plushie olive-green mask & leaf skirt
-    leaf_dark   = (0.23, 0.31, 0.13)  # Deep olive leaf underside / sprout stem
-    leaf_tip    = (0.45, 0.56, 0.24)  # Brighter sunlit leaf tip
-    eye_white   = (0.98, 0.97, 0.94)  # Huge bulging sclera
-    eye_iris    = (0.32, 0.38, 0.46)  # Slate-gray/blue-black minion iris ring
-    eye_pupil   = (0.04, 0.04, 0.06)  # Dilated manic pupil
-    mouth_red   = (0.62, 0.15, 0.22)  # Open grin cavity
-    tongue_pink = (0.92, 0.48, 0.58)  # Cheeky pink tongue
-    teeth_ivory = (0.96, 0.94, 0.86)  # Crooked grin teeth
-    wood_dark   = (0.43, 0.27, 0.16)  # Gnarled wooden spear shaft
-    wood_knot   = (0.34, 0.20, 0.12)  # Wooden spear knots/butt
-    stone_flint = (0.60, 0.62, 0.66)  # Chipped flint/stone spearhead
-    stone_edge  = (0.78, 0.80, 0.84)  # Sharp flaked stone ridge
+    skin_pale   = (0.99, 0.92, 0.58)  # Dreamy buttercup-pastel yellow chibi plushie skin!
+    skin_hollow = (0.88, 0.78, 0.46)  # Warm pastel lemon-butter shade
+    skin_rib    = (1.00, 0.96, 0.74)  # Soft pastel cream-buttercup highlight
+    mask_olive  = (0.52, 0.78, 0.56)  # Soft pastel sage-mint mask & leaf skirt
+    leaf_dark   = (0.38, 0.62, 0.44)  # Dusty pastel fern underside / sprout stem
+    leaf_tip    = (0.68, 0.92, 0.72)  # Sunlit pastel mint leaf tip
+    eye_white   = (0.99, 0.98, 0.96)  # Huge bulging sclera
+    eye_iris    = (0.48, 0.62, 0.78)  # Soft pastel slate-blue iris ring
+    eye_pupil   = (0.08, 0.07, 0.12)  # Dilated manic pupil
+    mouth_red   = (0.84, 0.42, 0.52)  # Pastel berry open grin cavity
+    tongue_pink = (0.98, 0.66, 0.76)  # Cheeky pastel pink tongue
+    teeth_ivory = (0.98, 0.97, 0.92)  # Crooked grin teeth
+    wood_dark   = (0.72, 0.56, 0.44)  # Warm pastel honey-birch wooden spear shaft
+    wood_knot   = (0.58, 0.44, 0.36)  # Soft driftwood spear knots/butt
+    stone_flint = (0.74, 0.74, 0.84)  # Pastel lilac-slate flint spearhead
+    stone_edge  = (0.90, 0.88, 0.96)  # Bright pastel quartz ridge
 
     # 1. Chubby, rotund chibi plushie bean body (no ribs — plump mustard-yellow belly & compact torso!)
     torso_lower = upload_mesh(make_lathe([
