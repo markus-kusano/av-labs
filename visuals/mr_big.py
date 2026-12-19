@@ -90,6 +90,16 @@ MR_BIG_MOVES = {
         "active": (0.20, 0.72), "threat_range": 2.75, "is_heavy": False, "dmg": 12,
         "category": "close_slap",
     },
+    "ABYSS_MAW_GRAB": {
+        "enabled": True, "dur": 2.35, "demo_dur": 2.85, "track_end": 0.46, "track_speed": 6.8,
+        "active": (0.44, 0.64), "threat_range": 3.55, "is_heavy": True, "dmg": 26,
+        "hyper_armor": True, "launcher": True,
+        "category": "surreal_grab",
+        "dust_events": (
+            {"u0": 0.28, "u1": 0.48, "socket": "head", "count": 5, "spread": 0.65, "vx": 2.2, "vy": (0.6, 1.8), "life": 0.50, "shake": 0.16},
+            {"u0": 0.50, "u1": 0.64, "socket": "head", "count": 14, "spread": 0.85, "vx": 4.8, "vy": (1.4, 3.6), "life": 0.78, "shake": 0.55},
+        ),
+    },
     "FLINCH": {
         "enabled": True, "dur": 0.50, "demo_dur": 0.66, "track_end": 0.0,
         "active": None, "threat_range": 0.0, "is_heavy": False, "dmg": 0,
@@ -176,6 +186,36 @@ def build_mr_big_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> di
         (0.18, 0.00), (0.38, 0.24), (0.38, 0.56), (0.28, 0.90), (0.12, 1.12),
     ], segs=10, color=smash_mint))
 
+    # 6. Surreal Dark Abyss Maw & World-Tearing Reality Rift Meshes!
+    void_blk    = (0.015, 0.005, 0.025)
+    maw_plum    = (0.26, 0.05, 0.24)
+    rift_mag    = (0.94, 0.36, 1.00)
+    rift_core   = (1.00, 0.94, 1.00)
+    rift_indigo = (0.34, 0.08, 0.62)
+    maw_void = upload_mesh(make_lathe([
+        (0.02, -0.26), (0.24, -0.22), (0.34, -0.10), (0.36, 0.02),
+        (0.32, 0.14), (0.22, 0.22), (0.02, 0.26),
+    ], segs=12, color=void_blk, rx_scale=1.18, rz_scale=0.52))
+    maw_rim = upload_mesh(make_lathe([
+        (0.04, -0.30), (0.28, -0.25), (0.39, -0.11), (0.41, 0.02),
+        (0.36, 0.16), (0.25, 0.25), (0.04, 0.30),
+    ], segs=12, color=maw_plum, rx_scale=1.22, rz_scale=0.38))
+    maw_tooth_big = upload_mesh(make_lathe([
+        (0.006, -0.11), (0.036, -0.05), (0.046, 0.00), (0.034, 0.02),
+    ], segs=6, color=tooth_pink, rx_scale=1.10, rz_scale=0.65))
+    rift_shard = upload_mesh(make_lathe([
+        (0.005, -0.45), (0.12, -0.12), (0.09, 0.16), (0.005, 0.48),
+    ], segs=3, color=void_blk, rx_scale=1.35, rz_scale=0.25))
+    rift_crack = upload_mesh(make_lathe([
+        (0.014, 0.0), (0.026, -0.48), (0.012, -1.0),
+    ], segs=4, color=rift_mag))
+    rift_flash = upload_mesh(make_lathe([
+        (0.009, 0.0), (0.018, -0.50), (0.008, -1.0),
+    ], segs=4, color=rift_core))
+    rift_ring_seg = upload_mesh(make_lathe([
+        (0.026, 0.0), (0.034, -0.5), (0.026, -1.0),
+    ], segs=5, color=rift_indigo))
+
     return {
         "bean_body": bean_body, "crown_base": crown_base, "crown_prong": crown_prong,
         "eye_dot": eye_dot, "eye_hi": eye_hi, "brow": brow, "nostril": nostril,
@@ -184,6 +224,9 @@ def build_mr_big_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> di
         "thigh": thigh, "knee": knee, "shin": shin, "stubby_foot": stubby_foot,
         "smash_ring_seg": smash_ring_seg, "smash_ring_mint": smash_ring_mint,
         "cloud_puff": cloud_puff, "star_spark": star_spark, "zoom_ghost": zoom_ghost,
+        "maw_void": maw_void, "maw_rim": maw_rim, "maw_tooth_big": maw_tooth_big,
+        "rift_shard": rift_shard, "rift_crack": rift_crack,
+        "rift_flash": rift_flash, "rift_ring_seg": rift_ring_seg,
     }
 
 
@@ -219,6 +262,61 @@ def _draw_smash_burst(draw_fn, meshes: dict, center: np.ndarray, prog: float, t:
         draw_fn(meshes["cloud_puff"], mat4_translate(float(cp[0]), float(cp[1]), float(cp[2])) @ mat4_rot_y(t * 5.0 + ci) @ mat4_scale(sc, sc * 0.85, sc), emissive=0.45, alpha=alpha)
         sp = cp + np.array([float(np.cos(ang + 0.4)) * 0.38, 0.32, float(np.sin(ang + 0.4)) * 0.38], dtype=np.float32)
         draw_fn(meshes["star_spark"], mat4_translate(float(sp[0]), max(0.16, float(sp[1])), float(sp[2])) @ mat4_rot_y(t * 20.0 + ci), emissive=1.70, alpha=min(0.95, alpha + 0.15))
+
+
+def _draw_world_tear_rifts(draw_fn, meshes: dict, center: np.ndarray, fwd_w: np.ndarray, right_w: np.ndarray, intensity: float, shatter: float, t: float) -> None:
+    """Draws jagged floating obsidian reality-tear rifts, branching white-violet cracks, and dark suction rings!"""
+    if intensity <= 0.02:
+        return
+    up_w = np.array([0.0, 1.0, 0.0], dtype=np.float32)
+    # 1. Floating jagged obsidian world-tear slices ripping open around Mr. Big's giant maw!
+    n_rifts = 8
+    for ri in range(n_rifts):
+        ang = (ri / float(n_rifts)) * 2.0 * np.pi + 0.35 + shatter * 0.45
+        rad = (0.85 + 0.35 * (ri % 2)) * (0.70 + 0.45 * intensity) + shatter * 1.15
+        y_off = 0.28 + 0.58 * float(np.sin(ri * 2.1 + 0.5)) + shatter * 0.25
+        rp = (center
+              + right_w * (float(np.cos(ang)) * rad)
+              + up_w * y_off
+              + fwd_w * (0.35 + float(np.sin(ang)) * 0.45))
+        rp[1] = max(0.22, float(rp[1]))
+        # Twitching Silent-Hill reality glitch jitter on each floating rift shard
+        jit = float(np.sin(t * 47.0 + ri * 7.3)) * 0.06 * intensity
+        sc_len = (0.65 + 0.55 * intensity) * (1.0 + shatter * 0.45)
+        rm = (mat4_translate(float(rp[0]) + jit, float(rp[1]), float(rp[2]))
+              @ mat4_rot_y(ang + float(np.sin(t * 9.0 + ri)) * 0.18)
+              @ mat4_rot_z(0.42 * float(np.cos(ri * 1.7)) + shatter * 0.55)
+              @ mat4_scale(0.85 + 0.45 * intensity, sc_len, 0.90))
+        # Pitch-black tear void slice
+        draw_fn(meshes["rift_shard"], rm, emissive=0.05, alpha=min(0.95, 0.85 * intensity))
+        # Glowing violet/white reality fracture line tracing the tear seam + branching fork!
+        p_top = (rm @ np.array([0.0, 0.46, 0.02, 1.0], dtype=np.float32))[:3]
+        p_bot = (rm @ np.array([0.0, -0.44, 0.02, 1.0], dtype=np.float32))[:3]
+        p_mid = (p_top + p_bot) * 0.5 + right_w * (0.14 * float(np.sin(ri * 3.7)))
+        draw_fn(meshes["rift_crack"], make_limb_mat(p_top, p_mid, 1.0), emissive=1.85, alpha=min(0.95, intensity))
+        draw_fn(meshes["rift_crack"], make_limb_mat(p_mid, p_bot, 1.0), emissive=1.85, alpha=min(0.95, intensity))
+        draw_fn(meshes["rift_flash"], make_limb_mat(p_top, p_mid, 0.72), emissive=2.10, alpha=min(0.92, intensity * 0.88))
+        # Secondary spiderweb crack shooting back toward the giant maw
+        if ri % 2 == 0:
+            p_branch = p_mid + (center - p_mid) * (0.48 + 0.20 * intensity)
+            draw_fn(meshes["rift_crack"], make_limb_mat(p_mid, p_branch, 0.75), emissive=1.65, alpha=min(0.85, intensity * 0.80))
+
+    # 2. Swirling dark-indigo vacuum / shatter rings around the abyssal maw!
+    for ki in range(2):
+        rr = (1.65 - 0.95 * ((t * 2.4 + ki * 0.5) % 1.0)) if shatter < 0.05 else (0.35 + shatter * (1.85 + ki * 0.75))
+        r_alpha = (0.78 if shatter < 0.05 else (1.0 - shatter) * 0.92) * intensity
+        n_seg = 12
+        rc = center + fwd_w * (0.55 - ki * 0.25)
+        rm_r = mat4_translate(float(rc[0]), max(0.32, float(rc[1])), float(rc[2])) @ mat4_rot_x(float(np.pi * 0.5)) @ mat4_rot_y(t * 3.5 * (1 if ki == 0 else -1))
+        for si in range(n_seg):
+            a0 = (si / float(n_seg)) * 2.0 * np.pi
+            a1 = ((si + 1) / float(n_seg)) * 2.0 * np.pi
+            # Slightly jagged polygonal tear-ring
+            j0 = 1.0 + 0.14 * float(np.sin(si * 3.1 + t * 18.0))
+            j1 = 1.0 + 0.14 * float(np.sin((si + 1) * 3.1 + t * 18.0))
+            q0 = (rm_r @ np.array([float(np.cos(a0)) * rr * j0, 0.0, float(np.sin(a0)) * rr * j0, 1.0], dtype=np.float32))[:3]
+            q1 = (rm_r @ np.array([float(np.cos(a1)) * rr * j1, 0.0, float(np.sin(a1)) * rr * j1, 1.0], dtype=np.float32))[:3]
+            draw_fn(meshes["rift_ring_seg" if ki == 0 else "rift_crack"], make_limb_mat(q0, q1, 1.0), emissive=1.75, alpha=max(0.0, r_alpha))
 
 
 # ---------------------------------------------------------------------------
@@ -347,6 +445,59 @@ def eval_mr_big_pose(state: str, u: float, wph: float, t: float) -> tuple:
             hit_bone = "slap"
         return pose, py_off, step_d, hit_bone
 
+    if state == "ABYSS_MAW_GRAB":
+        # SURREAL DARK GRAB BITE:
+        #   0.00 -> 0.28: Eerie freeze + arms open wide like a plushie hug as his smile begins unhinging!
+        #   0.28 -> 0.50: Reality-tearing vacuum lunge forward with MASSIVE abyssal maw wide open!
+        #   0.50 -> 0.68: COLOSSAL CHOMP & WORLD-TEAR SHATTER! Arms wrap inward to grab the prey!
+        #   0.68 -> 0.86: Satisfied elastic plushie chew / belly bounce!
+        #   0.86 -> 1.00: Innocent snap back to his tiny derpy 5-tooth smile!
+        pose.foot_lunge = True
+        if u < 0.28:
+            qu = u / 0.28
+            step_d = -0.18 * qu
+            py_off = 0.28 - 0.07 * qu
+            pose.torso_lean = -0.22 * qu
+            pose.pelvis_pitch = -0.14 * qu
+            # Arms spread wide in an eerie welcoming plushie grab pose
+            pose.arm_r = ArmPose(mode="fk", swing=-0.55 * qu, yaw=0.72 * qu, roll=0.95 * qu, elbow=0.35)
+            pose.arm_l = ArmPose(mode="fk", swing=-0.55 * qu, yaw=-0.72 * qu, roll=-0.95 * qu, elbow=0.35)
+        elif u < 0.50:
+            lu = (u - 0.28) / 0.22
+            step_d = -0.18 + heval(lu, [(0.00, 0.0, 0.0), (0.75, 1.85, 6.0), (1.00, 2.05, 0.0)])
+            py_off = 0.21 + 0.24 * float(np.sin(lu * np.pi))
+            pose.torso_lean = -0.22 + 0.58 * lu
+            pose.pelvis_pitch = -0.14 + 0.34 * lu
+            pose.rag_roll = float(np.sin(lu * 24.0)) * 0.08
+            # Arms reaching forward wide to scoop & grab!
+            pose.arm_r = ArmPose(mode="fk", swing=-1.28, yaw=0.42, roll=0.68, elbow=0.42)
+            pose.arm_l = ArmPose(mode="fk", swing=-1.28, yaw=-0.42, roll=-0.68, elbow=0.42)
+            if u >= 0.44:
+                hit_bone = "maw_grab"
+        elif u < 0.68:
+            cu = (u - 0.50) / 0.18
+            # BRUTAL CHOMP SNAP! Jaws slam shut, arms hug tight, whole body recoils into the bite!
+            step_d = 1.87 + 0.32 * float(np.sin(min(1.0, cu * 2.2) * np.pi * 0.5))
+            py_off = 0.24 - 0.08 * float(np.sin(cu * np.pi))
+            pose.torso_lean = 0.36 + 0.24 * float(np.sin(cu * np.pi))
+            pose.pelvis_pitch = 0.20
+            # Arms clamp inward in a bear-hug grab!
+            pose.arm_r = ArmPose(mode="fk", swing=-0.95, yaw=-0.38, roll=0.22, elbow=1.18)
+            pose.arm_l = ArmPose(mode="fk", swing=-0.95, yaw=0.38, roll=-0.22, elbow=1.18)
+            if u <= 0.64:
+                hit_bone = "maw_grab"
+        else:
+            # Satisfied plushie chew wobble -> innocent idle reset!
+            ru = (u - 0.68) / 0.32
+            chew = float(np.sin(ru * 3.0 * np.pi)) * (1.0 - ru)
+            step_d = 2.19 - 0.24 * ru
+            py_off = 0.28 + abs(chew) * 0.09
+            pose.torso_lean = 0.20 * (1.0 - ru) - 0.12 * chew
+            pose.rag_roll = chew * 0.22
+            pose.arm_r = ArmPose(mode="fk", swing=-0.45 * (1.0 - ru), yaw=0.35, roll=0.65, elbow=0.55)
+            pose.arm_l = ArmPose(mode="fk", swing=-0.45 * (1.0 - ru), yaw=-0.35, roll=-0.65, elbow=0.55)
+        return pose, py_off, step_d, hit_bone
+
     # FLINCH
     pose.foot_lunge = True
     step_d = heval(u, [(0.00, 0.0, 0.0), (0.28, -0.45, 0.0), (1.00, -0.35, 0.0)])
@@ -380,6 +531,20 @@ def draw_mr_big(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: float
             sx_b, sy_b, sz_b = 0.88, 1.24, 0.88
     elif st == "CROWN_BONK_HOP" and 0.36 <= u_st <= 0.58:
         sx_b, sy_b, sz_b = 0.92, 1.14, 0.92
+    elif st == "ABYSS_MAW_GRAB":
+        if 0.14 <= u_st < 0.50:
+            # Body bloats & stretches upward as his face splits into the giant dark maw!
+            g = min(1.0, (u_st - 0.14) / 0.30)
+            sx_b, sy_b, sz_b = 1.0 + 0.24 * g, 1.0 + 0.12 * g, 1.0 + 0.18 * g
+        elif 0.50 <= u_st < 0.66:
+            # Violent squash-snap on the colossal chomp!
+            c = (u_st - 0.50) / 0.16
+            snap = float(np.sin(c * np.pi))
+            sx_b, sy_b, sz_b = 1.28 + 0.14 * snap, 0.76 - 0.08 * snap, 1.24
+        elif 0.66 <= u_st < 0.92:
+            # Elastic plushie chew wobble!
+            cw = float(np.sin((u_st - 0.66) * 28.0)) * (1.0 - (u_st - 0.66) / 0.26)
+            sx_b, sy_b, sz_b = 1.0 + 0.16 * cw, 1.0 - 0.14 * cw, 1.0 + 0.12 * cw
 
     body_m = p_root @ mat4_scale(sx_b, sy_b, sz_b)
 
@@ -393,15 +558,53 @@ def draw_mr_big(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: float
     for ca in (-0.52, 0.0, 0.52):
         draw_fn(meshes["crown_prong"], crown_m @ mat4_translate(float(np.sin(ca)) * 0.095, 0.07, float(np.cos(ca)) * 0.02) @ mat4_rot_z(-ca * 0.35), emissive=c_em + 0.15)
 
-    # 3. Iconic Derpy Plushie Face (wide bead eyes w/ glint dots, tiny brows, nostrils, wide flat smile + 5 stubby teeth!)
+    # 3. Iconic Derpy Plushie Face (or GIANT UNHINGED ABYSSAL MAW during ABYSS_MAW_GRAB!)
+    maw_open = 0.0
+    if st == "ABYSS_MAW_GRAB":
+        if 0.08 <= u_st < 0.50:
+            maw_open = min(1.0, (u_st - 0.08) / 0.32) ** 0.75
+        elif 0.50 <= u_st < 0.57:
+            # Violent rapid jaw SLAM shut!
+            maw_open = max(0.08, 1.0 - (u_st - 0.50) / 0.07)
+        elif 0.57 <= u_st < 0.78:
+            # Dark residual grin trembling shut during chew
+            maw_open = 0.16 * (1.0 - (u_st - 0.57) / 0.21)
+
     for sx in (-1.0, 1.0):
-        draw_fn(meshes["eye_dot"], body_m @ mat4_translate(sx * 0.135, 0.96, 0.255), emissive=emissive)
-        draw_fn(meshes["eye_hi"], body_m @ mat4_translate(sx * 0.135 + 0.008, 0.972, 0.282), emissive=emissive + 0.90)
-        draw_fn(meshes["brow"], body_m @ mat4_translate(sx * 0.135, 1.035, 0.225) @ mat4_rot_z(-sx * 0.18), emissive=emissive)
-        draw_fn(meshes["nostril"], body_m @ mat4_translate(sx * 0.055, 0.905, 0.292), emissive=emissive)
-    draw_fn(meshes["mouth_bar"], body_m @ mat4_translate(0.0, 0.825, 0.320), emissive=emissive)
-    for tx in (-0.112, -0.056, 0.0, 0.056, 0.112):
-        draw_fn(meshes["tooth"], body_m @ mat4_translate(tx, 0.818, 0.324), emissive=emissive + 0.12)
+        # Eyes creep slightly higher & wider as his giant mouth consumes his face!
+        ey_y = 0.96 + maw_open * 0.09
+        ey_x = sx * (0.135 + maw_open * 0.065)
+        draw_fn(meshes["eye_dot"], body_m @ mat4_translate(ey_x, ey_y, 0.255), emissive=emissive)
+        draw_fn(meshes["eye_hi"], body_m @ mat4_translate(ey_x + 0.008, ey_y + 0.012, 0.282), emissive=emissive + 0.90 + maw_open * 0.85)
+        draw_fn(meshes["brow"], body_m @ mat4_translate(ey_x, ey_y + 0.075, 0.225) @ mat4_rot_z(-sx * (0.18 + maw_open * 0.35)), emissive=emissive)
+        draw_fn(meshes["nostril"], body_m @ mat4_translate(sx * 0.055, 0.905 + maw_open * 0.08, 0.292), emissive=emissive)
+
+    if maw_open > 0.04:
+        # GIANT UNHINGED DARK ABYSSAL MAW swallowing his whole front!
+        mw_sx = 0.45 + maw_open * 1.45
+        mw_sy = 0.22 + maw_open * 1.65
+        mw_sz = 0.75 + maw_open * 0.65
+        maw_m = body_m @ mat4_translate(0.0, 0.74 - maw_open * 0.14, 0.30 + maw_open * 0.08) @ mat4_scale(mw_sx, mw_sy, mw_sz)
+        draw_fn(meshes["maw_rim"], maw_m @ mat4_translate(0.0, 0.0, -0.02), emissive=emissive + 0.35 * maw_open)
+        draw_fn(meshes["maw_void"], maw_m @ mat4_translate(0.0, 0.0, 0.03), emissive=0.0)
+        # Rows of HUGE oversized plush teeth ringing the front lip of the gaping void!
+        n_teeth = 7
+        for ti in range(n_teeth):
+            frac = (ti / float(n_teeth - 1)) * 2.0 - 1.0  # -1..+1
+            tx = frac * 0.32 * mw_sx
+            arch = float(np.sqrt(max(0.12, 1.0 - frac * frac * 0.82)))
+            t_sc = 0.95 + maw_open * 1.15
+            tz = 0.38 + maw_open * (0.28 + 0.08 * arch)
+            # Upper fangs pointing down into the dark void
+            ty_top = (0.74 - maw_open * 0.14) + arch * 0.21 * mw_sy
+            draw_fn(meshes["maw_tooth_big"], body_m @ mat4_translate(tx, ty_top, tz) @ mat4_scale(t_sc, t_sc, t_sc), emissive=emissive + 0.42)
+            # Lower fangs pointing up into the dark void!
+            ty_bot = (0.74 - maw_open * 0.14) - arch * 0.21 * mw_sy
+            draw_fn(meshes["maw_tooth_big"], body_m @ mat4_translate(tx, ty_bot, tz) @ mat4_rot_z(float(np.pi)) @ mat4_scale(t_sc, t_sc, t_sc), emissive=emissive + 0.42)
+    else:
+        draw_fn(meshes["mouth_bar"], body_m @ mat4_translate(0.0, 0.825, 0.320), emissive=emissive)
+        for tx in (-0.112, -0.056, 0.0, 0.056, 0.112):
+            draw_fn(meshes["tooth"], body_m @ mat4_translate(tx, 0.818, 0.324), emissive=emissive + 0.12)
 
     # 4. Expressive Sakurai Action-Chibi Arms + Stubby Plush Feet!
     draw_limbs(draw_fn, joints, meshes, emissive=emissive)
@@ -439,6 +642,20 @@ def draw_mr_big(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: float
         bp = (u_st - 0.44) / 0.30
         crown_w = (crown_m @ np.array([0.0, 0.12, 0.0, 1.0], dtype=np.float32))[:3]
         _draw_smash_ring(draw_fn, meshes, crown_w, 0.22 + bp * 1.35, emissive=1.65, alpha=0.85 * (1.0 - bp), rot_x=float(np.pi * 0.5))
+    elif st == "ABYSS_MAW_GRAB" and 0.14 <= u_st <= 0.84:
+        # WORLD-TEARING REALITY RIFTS & CHOMP SHATTER!
+        maw_w = (body_m @ np.array([0.0, 0.65, 0.42, 1.0], dtype=np.float32))[:3]
+        if u_st < 0.50:
+            r_int = min(1.0, (u_st - 0.14) / 0.28)
+            shatter = 0.0
+        else:
+            shatter = min(1.0, (u_st - 0.50) / 0.34)
+            r_int = max(0.0, 1.0 - shatter * 0.95)
+        _draw_world_tear_rifts(draw_fn, meshes, maw_w, fwd_w, right_w, r_int, shatter, t)
+        if 0.50 <= u_st <= 0.72:
+            # Huge Smash + Reality-Shatter cloud & star burst right on the colossal chomp!
+            cp = (u_st - 0.50) / 0.22
+            _draw_smash_burst(draw_fn, meshes, maw_w, cp, t)
 
 
 # ---------------------------------------------------------------------------
@@ -448,9 +665,9 @@ def draw_mr_big(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: float
 def pick_mr_big_move(actor: dict, dist: float, rng) -> str:
     last = actor.get("last_move", "")
     if dist < 2.65:
-        cands = [("BELLY_WADDLE_SLAP", 0.42), ("CROWN_BONK_HOP", 0.38), ("WAVE_ZOOM_HEADBUTT", 0.20)]
+        cands = [("ABYSS_MAW_GRAB", 0.36), ("BELLY_WADDLE_SLAP", 0.32), ("CROWN_BONK_HOP", 0.22), ("WAVE_ZOOM_HEADBUTT", 0.10)]
     else:
-        cands = [("WAVE_ZOOM_HEADBUTT", 0.68), ("CROWN_BONK_HOP", 0.22), ("BELLY_WADDLE_SLAP", 0.10)]
+        cands = [("WAVE_ZOOM_HEADBUTT", 0.52), ("ABYSS_MAW_GRAB", 0.28), ("CROWN_BONK_HOP", 0.14), ("BELLY_WADDLE_SLAP", 0.06)]
     adj = [(m, w * (0.35 if m == last else 1.0)) for m, w in cands]
     tot = sum(w for _, w in adj)
     r = float(rng.random()) * tot
@@ -480,6 +697,7 @@ MR_BIG_SPEC = ActorSpec(
     hit_capsules={
         "headbutt": ("pelvis", (0.0, 0.45, 0.0), "head", (0.0, 0.45, 0.55), 0.56),
         "slap":     ("hand_r", (0.0, 0.0, 0.0),  "hand_l", (0.0, 0.0, 0.0), 0.44),
+        "maw_grab": ("pelvis", (0.0, 0.55, 0.25), "head", (0.0, 0.35, 0.95), 0.78),
     },
     body_capsule_radius=0.38,
     shadow_radius=1.05,

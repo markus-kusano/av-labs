@@ -184,7 +184,7 @@ FPS = 30
 if DEMO_FIGHT:
     DURATION = 16.0
 elif DEMO_BIG:
-    DURATION = 14.0
+    DURATION = 17.2
 elif DEMO_MOLE:
     DURATION = 21.5
 elif DEMO_WHIP:
@@ -5110,15 +5110,17 @@ def main():
                 bg_st, bg_u, demo_label, bg_ang = "CROWN_BONK_HOP", min(1.0, (bt_d - 6.4) / 2.15), "CHIBI: CROWN BONK HOP", -0.82
             elif bt_d < 11.2:
                 bg_st, bg_u, demo_label, bg_ang = "BELLY_WADDLE_SLAP", min(1.0, (bt_d - 9.0) / 1.90), "CHIBI: BELLY WADDLE SLAP", -0.78
-            else:
+            elif bt_d < 14.0:
                 bg_st, bg_u, demo_label, bg_ang = "WAVE_ZOOM_HEADBUTT", min(1.0, (bt_d - 11.2) / 2.65), "FRONT: WAVE-SWAY HEADBUTT!", -0.28
+            else:
+                bg_st, bg_u, demo_label, bg_ang = "ABYSS_MAW_GRAB", min(1.0, (bt_d - 14.0) / 2.95), "WORLD-TEAR MAW BITE!", -0.38
             bg_pose, bg_py_off, bg_step, bg_hit = eval_mr_big_pose(bg_st, bg_u, bg_wph, bt_d)
             bg_z -= bg_step * MR_BIG_RIG.root_scale
             bg_y = terrain_h(bg_x, bg_z) + bg_py_off * MR_BIG_RIG.height_scale
             big_demo_actor["state"], big_demo_actor["u"], big_demo_actor["hit_bone"] = bg_st, bg_u, bg_hit
             px, py, pz = bg_x, bg_y, bg_z
             navi_pos = (bg_x, bg_y - 50.0, bg_z)
-            bg_dist = 4.9
+            bg_dist = 4.35 if bg_st == "ABYSS_MAW_GRAB" else 4.9
             _bg_cam_y = max(bg_y, terrain_h(bg_x, bg_z) + 0.65)
             des_eye = np.array([bg_x + np.sin(bg_ang) * bg_dist, _bg_cam_y + 1.45, bg_z - np.cos(bg_ang) * bg_dist], dtype=np.float32)
             des_tgt = np.array([bg_x, _bg_cam_y + 0.62, bg_z], dtype=np.float32)
