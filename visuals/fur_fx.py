@@ -825,3 +825,79 @@ def make_botanical_leaf_texture(size: int = 256, seed: int = 707) -> Image.Image
         d.ellipse([dx - dr, dy - dr, dx + dr, dy + dr], fill=(232, 255, 244))
         d.ellipse([dx - dr + 1, dy - dr + 1, dx - dr + 3, dy - dr + 3], fill=(255, 255, 255))
     return im
+
+
+def make_moon_rock_texture(size: int = 512, seed: int = 1337) -> Image.Image:
+    """Majora's Mask cratered volcanic moon rock: pockmarked craters, rugged basalt ridges & ominous fissures."""
+    rng = np.random.default_rng(seed)
+    y_g, x_g = np.mgrid[0:size, 0:size].astype(np.float32) / float(size)
+    tau = 2.0 * np.pi
+    rock = (
+        0.58
+        + 0.14 * np.sin(x_g * tau * 4.0 + np.cos(y_g * tau * 3.0) * 1.6)
+        + 0.10 * np.cos(y_g * tau * 7.0 - np.sin(x_g * tau * 6.0) * 1.2)
+        + 0.08 * np.sin((x_g + y_g) * tau * 13.0)
+        + rng.normal(0.0, 0.055, size=(size, size)).astype(np.float32)
+    )
+    val = np.clip(rock, 0.22, 0.96)
+    arr = np.zeros((size, size, 3), dtype=np.float32)
+    arr[:, :, 0] = val * 186.0 + 18.0
+    arr[:, :, 1] = val * 168.0 + 14.0
+    arr[:, :, 2] = val * 204.0 + 22.0
+    im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+    d = ImageDraw.Draw(im)
+    # Deep Majora's Mask pockmarked impact craters (bright raised rim + dark recessed bowl!)
+    for _ in range(95):
+        cx = int(rng.integers(0, size))
+        cy = int(rng.integers(0, size))
+        cr = int(rng.integers(6, 32))
+        d.ellipse([cx - cr - 2, cy - cr - 2, cx + cr + 2, cy + cr + 2], fill=(216, 198, 228))
+        d.ellipse([cx - cr, cy - cr, cx + cr, cy + cr], fill=(92, 76, 112))
+        d.ellipse([cx - cr + 3, cy - cr + 4, cx + cr - 1, cy + cr - 1], fill=(134, 116, 154))
+    # Ominous jagged rocky cracks & fissures across the moon's surface
+    for _ in range(28):
+        fx, fy = float(rng.uniform(0, size)), float(rng.uniform(0, size))
+        pts = [(fx, fy)]
+        ang = float(rng.uniform(0, tau))
+        for _ in range(6):
+            ang += float(rng.uniform(-0.7, 0.7))
+            fx += math.cos(ang) * float(rng.uniform(10, 28))
+            fy += math.sin(ang) * float(rng.uniform(10, 28))
+            pts.append((fx, fy))
+        d.line(pts, fill=(48, 34, 62), width=int(rng.integers(2, 4)))
+        d.line([(px + 1, py + 1) for px, py in pts], fill=(196, 178, 212), width=1)
+    return im
+
+
+def make_flesh_tendril_texture(size: int = 256, seed: int = 666) -> Image.Image:
+    """Raw striated crimson flesh, pale torn sinew streaks, dark veins & wet glossy gore sheen."""
+    rng = np.random.default_rng(seed)
+    y_g, x_g = np.mgrid[0:size, 0:size].astype(np.float32) / float(size)
+    # Vertical striated muscle fibers
+    striation = 0.50 + 0.22 * np.sin(x_g * 2.0 * np.pi * 18.0 + np.sin(y_g * 12.0) * 1.4) + 0.14 * np.cos(y_g * 2.0 * np.pi * 6.0)
+    val = np.clip(striation + rng.normal(0.0, 0.06, size=(size, size)).astype(np.float32), 0.15, 1.0)
+    arr = np.zeros((size, size, 3), dtype=np.float32)
+    arr[:, :, 0] = val * 198.0 + 34.0
+    arr[:, :, 1] = val * 44.0 + 10.0
+    arr[:, :, 2] = val * 62.0 + 16.0
+    im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+    d = ImageDraw.Draw(im)
+    # Pale glistening torn sinew & fascia streaks running along the flesh
+    for _ in range(36):
+        sx = float(rng.uniform(0, size))
+        pts = [(sx, 0.0)]
+        for step in range(1, 9):
+            sx += float(rng.uniform(-7, 7))
+            pts.append((sx, step * (size / 8.0)))
+        d.line(pts, fill=(238, 172, 182), width=int(rng.integers(1, 3)))
+    # Dark bruised coagulated veins
+    for _ in range(28):
+        vx = float(rng.uniform(0, size))
+        vy = float(rng.uniform(0, size))
+        pts = [(vx, vy)]
+        for _ in range(5):
+            vx += float(rng.uniform(-12, 12))
+            vy += float(rng.uniform(8, 28))
+            pts.append((vx, vy))
+        d.line(pts, fill=(68, 12, 26), width=2)
+    return im

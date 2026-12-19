@@ -240,13 +240,13 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
     # Raw Bony Ribs (curved 2-segment arches + jagged broken tips!)
     rib_back = upload_mesh(make_lathe([(0.023, 0.0), (0.020, 0.14), (0.015, 0.22)], segs=5, color=bone_ivory))
     rib_front = upload_mesh(make_lathe([(0.017, 0.0), (0.012, 0.11), (0.004, 0.17)], segs=5, color=bone_shade))
-    # Shorter Hanging Torn Flesh Tendrils (same 10-tendril fringe, shorter so exposed spine & open gap show clearly!)
-    flesh_strip_long = upload_mesh(make_lathe([
-        (0.036, 0.0), (0.022, -0.055), (0.026, -0.105), (0.012, -0.15), (0.004, -0.185)
-    ], segs=5, color=flesh_torn, rz_scale=0.55))
-    flesh_strip_short = upload_mesh(make_lathe([
-        (0.030, 0.0), (0.018, -0.04), (0.020, -0.08), (0.005, -0.115)
-    ], segs=5, color=blood_fresh, rz_scale=0.55))
+    # Torn, Irregular Jagged Flesh Tendrils & Frayed Sinew Shreds (raw striated meat!)
+    flesh_strip_long = upload_mesh(displace_sherpa_bumps(make_lathe([
+        (0.046, 0.0), (0.024, -0.042), (0.038, -0.088), (0.016, -0.135), (0.024, -0.172), (0.004, -0.225)
+    ], segs=6, color=(0.86, 0.24, 0.34), rx_scale=1.35, rz_scale=0.38, uv_u_repeat=2.0), amp=0.014, freq=38.0))
+    flesh_strip_short = upload_mesh(displace_sherpa_bumps(make_lathe([
+        (0.038, 0.0), (0.018, -0.035), (0.030, -0.072), (0.011, -0.108), (0.003, -0.145)
+    ], segs=6, color=(0.76, 0.16, 0.26), rx_scale=1.42, rz_scale=0.34, uv_u_repeat=2.0), amp=0.012, freq=42.0))
 
     # Muscular gorilla shoulders (deltoids), sculpted biceps, thick forearms, chunky boxer fists & bone-ivory claws!
     shoulder_delt = upload_mesh(displace_sherpa_bumps(make_lathe([
@@ -284,9 +284,9 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
     bear_claw = upload_mesh(make_lathe([
         (0.018, 0.0), (0.014, 0.045), (0.004, 0.095)
     ], segs=5, color=bone_ivory))
-    tendril_seg = upload_mesh(make_lathe([
-        (0.028, 0.0), (0.022, -0.065), (0.012, -0.125)
-    ], segs=5, color=flesh_torn, rz_scale=0.55))
+    tendril_seg = upload_mesh(displace_sherpa_bumps(make_lathe([
+        (0.034, 0.0), (0.019, -0.042), (0.029, -0.082), (0.012, -0.125)
+    ], segs=6, color=(0.82, 0.20, 0.30), rx_scale=1.32, rz_scale=0.36, uv_u_repeat=2.0), amp=0.012, freq=36.0))
 
     # Wind Waker ReDead-tapered spindly-base bear head with MAULED / EATEN-OFF BLOODY SNOUT HOLE!
     head_cranium = upload_mesh(displace_sherpa_bumps(make_lathe([
@@ -2473,33 +2473,35 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
             )
             draw_fn(meshes["rib_front"], rf_m, emissive=emissive + 0.06 + ha_glow * 0.85)
 
-    # 5. Hanging Torn Flesh Tendrils (short rim fringe + 4 physics-driven SpringChain whipping tendrils!)
+    # 5. Hanging Torn, Irregular Striated Flesh Tendrils (ragged rim fringe + 5 physics-driven SpringChain whipping shreds!)
+    _ftex = meshes.get("flesh_tex")
     sway_inert = -pose.rag_roll * 0.55
-    for ti, (ang_f, rad_f, is_long, ph_f) in enumerate((
-        (0.25, 0.20, True,  0.0), (0.85, 0.21, False, 1.1), (1.45, 0.21, True,  2.2),
-        (2.15, 0.20, False, 3.3), (2.85, 0.19, True,  4.1), (3.55, 0.19, False, 5.0),
-        (4.25, 0.20, True,  0.7), (4.95, 0.21, False, 1.9), (5.55, 0.21, True,  2.8),
-        (5.98, 0.20, False, 3.9),
+    for ti, (ang_f, rad_f, is_long, ph_f, sc_y, tw_y) in enumerate((
+        (0.22, 0.20, True,  0.0, 1.18, 0.4), (0.78, 0.21, False, 1.1, 0.88, -0.7), (1.38, 0.21, True,  2.2, 1.05, 1.1),
+        (2.05, 0.20, False, 3.3, 1.24, -0.3), (2.78, 0.19, True,  4.1, 0.92, 0.8), (3.48, 0.19, False, 5.0, 1.15, -1.2),
+        (4.18, 0.20, True,  0.7, 1.28, 0.5), (4.88, 0.21, False, 1.9, 0.82, -0.6), (5.48, 0.21, True,  2.8, 1.12, 0.9),
+        (5.96, 0.20, False, 3.9, 0.96, -0.4),
     )):
         fx = float(np.sin(ang_f)) * rad_f * 1.04
         fz = float(np.cos(ang_f)) * rad_f * 0.88
-        sw_z = sway_inert + 0.16 * float(np.sin(t * 5.2 + ph_f))
-        sw_x = 0.14 * float(np.cos(t * 4.4 + ph_f)) - pose.torso_lean * 0.35
-        fm = u_torso @ mat4_translate(fx, 0.62, fz) @ mat4_rot_z(sw_z) @ mat4_rot_x(sw_x)
-        draw_fn(meshes["flesh_strip_long" if is_long else "flesh_strip_short"], fm, emissive=emissive + 0.06)
+        sw_z = sway_inert + 0.18 * float(np.sin(t * 5.2 + ph_f))
+        sw_x = 0.16 * float(np.cos(t * 4.4 + ph_f)) - pose.torso_lean * 0.35
+        fm = u_torso @ mat4_translate(fx, 0.62, fz) @ mat4_rot_y(tw_y) @ mat4_rot_z(sw_z) @ mat4_rot_x(sw_x) @ mat4_scale(1.0, sc_y, 1.0)
+        draw_fn(meshes["flesh_strip_long" if is_long else "flesh_strip_short"], fm, tex=_ftex, emissive=emissive + 0.10)
 
     if actor is not None:
         t_chains = actor.get("tendril_chains")
-        if t_chains is None:
-            t_chains = [SpringChain(num_nodes=4, seg_len=0.12, gravity=-11.5, drag=0.84, constraint_iters=3) for _ in range(4)]
+        if t_chains is None or len(t_chains) != 5:
+            t_chains = [SpringChain(num_nodes=4, seg_len=0.115 + (ci % 2) * 0.025, gravity=-11.5, drag=0.84, constraint_iters=3) for ci in range(5)]
             actor["tendril_chains"] = t_chains
-        for tci, ang_c in enumerate((0.55, 2.25, 3.95, 5.45)):
+        for tci, ang_c in enumerate((0.45, 1.85, 3.15, 4.45, 5.55)):
             ax_c = float(np.sin(ang_c)) * 0.21
             az_c = float(np.cos(ang_c)) * 0.18
             anch_w = (u_torso @ np.array([ax_c, 0.61, az_c, 1.0], dtype=np.float32))[:3]
             t_chains[tci].step(anch_w, 1.0 / 30.0)
-            for sm_t in t_chains[tci].segment_matrices(0.125):
-                draw_fn(meshes["tendril_seg"], sm_t, emissive=emissive + 0.08)
+            for si_t, sm_t in enumerate(t_chains[tci].segment_matrices(0.125)):
+                _t_sc = max(0.45, 1.08 - si_t * 0.20)
+                draw_fn(meshes["tendril_seg"], sm_t @ mat4_rot_y(tci * 1.1 + si_t * 0.7) @ mat4_scale(_t_sc, 1.0, _t_sc), tex=_ftex, emissive=emissive + 0.12)
 
     # Articulated gorilla deltoids / shoulders
     for s_col, sy, sz in ((-1.0, pose.sh_l_y, pose.sh_l_z), (1.0, pose.sh_r_y, pose.sh_r_z)):

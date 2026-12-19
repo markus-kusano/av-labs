@@ -98,7 +98,9 @@ from fur_fx import (
     make_chainmail_hires,
     make_crochet_hat_hires,
     make_filigree_armor_texture,
+    make_flesh_tendril_texture,
     make_forest_ground_hires,
+    make_moon_rock_texture,
     make_plush_eye_texture,
     make_reindeer_coat_texture,
     make_rose_petal_texture,
@@ -679,39 +681,43 @@ def make_octa_puff(radius=1.0, color=(1, 1, 1)):
 
 
 
-def make_lowpoly_moon_sphere(radius=1.0, lat_segs=8, lon_segs=12):
-    """Chunky faceted N64 cratered lavender-gray Majora's Mask moon sphere."""
+def make_lowpoly_moon_sphere(radius=1.0, lat_segs=16, lon_segs=24):
+    """Rugged cratered Majora's Mask rocky moon sphere with spherical UVs & deep volcanic relief."""
     rng_m = np.random.default_rng(1337)
     grid = []
     for i in range(lat_segs + 1):
         phi = np.pi * i / lat_segs
+        v_uv = i / float(lat_segs)
         row = []
-        for j in range(lon_segs):
-            theta = 2.0 * np.pi * j / lon_segs
+        for j in range(lon_segs + 1):
+            u_uv = j / float(lon_segs)
+            theta = 2.0 * np.pi * (j % lon_segs) / lon_segs
             x = np.sin(phi) * np.cos(theta)
             y = np.cos(phi)
             z = np.sin(phi) * np.sin(theta)
-            # Subtle N64 lumpy craters (keep front face z > 0.5 slightly smoother for facial features)
-            crater = 1.0 + (rng_m.uniform(-0.075, 0.065) if (0 < i < lat_segs and z < 0.65) else rng_m.uniform(-0.025, 0.025))
+            # Rugged volcanic crags & crater dips (slightly smoother across center front face for facial features)
+            ridge = 0.045 * np.sin(theta * 5.0 + phi * 4.0) * np.cos(phi * 6.0 - theta * 3.0)
+            crater = 1.0 + ridge + (rng_m.uniform(-0.070, 0.060) if (0 < i < lat_segs and z < 0.65) else rng_m.uniform(-0.022, 0.022))
             r = radius * crater
-            # Dusty lavender-gray stone color with subtle darker crater dips
-            shade = 0.72 + (crater - 1.0) * 2.4
+            shade = 0.84 + (crater - 1.0) * 2.1
             col = (
-                float(np.clip(0.68 * shade, 0.36, 0.88)),
-                float(np.clip(0.60 * shade, 0.32, 0.80)),
-                float(np.clip(0.73 * shade, 0.40, 0.92)),
+                float(np.clip(0.86 * shade, 0.44, 0.98)),
+                float(np.clip(0.78 * shade, 0.40, 0.92)),
+                float(np.clip(0.92 * shade, 0.48, 1.00)),
             )
-            row.append(((x * r, y * r, z * r), col))
+            row.append(((x * r, y * r, z * r), col, (u_uv * 2.0, v_uv)))
         grid.append(row)
     verts = []
     for i in range(lat_segs):
         for j in range(lon_segs):
-            jn = (j + 1) % lon_segs
-            p00, c00 = grid[i][j]
-            p10, c10 = grid[i + 1][j]
-            p11, c11 = grid[i + 1][jn]
-            p01, c01 = grid[i][jn]
-            for tri, cols in [((p00, p10, p11), (c00, c10, c11)), ((p00, p11, p01), (c00, c11, c01))]:
+            p00, c00, uv00 = grid[i][j]
+            p10, c10, uv10 = grid[i + 1][j]
+            p11, c11, uv11 = grid[i + 1][j + 1]
+            p01, c01, uv01 = grid[i][j + 1]
+            for tri, cols, uvs in [
+                ((p00, p10, p11), (c00, c10, c11), (uv00, uv10, uv11)),
+                ((p00, p11, p01), (c00, c11, c01), (uv00, uv11, uv01)),
+            ]:
                 e1 = np.subtract(tri[1], tri[0])
                 e2 = np.subtract(tri[2], tri[0])
                 n = np.cross(e1, e2)
@@ -719,8 +725,8 @@ def make_lowpoly_moon_sphere(radius=1.0, lat_segs=8, lon_segs=12):
                 if nl < 1e-6:
                     continue
                 n = n / nl
-                for pt, col in zip(tri, cols):
-                    verts.extend([pt[0], pt[1], pt[2], n[0], n[1], n[2], 0.5, 0.5, col[0], col[1], col[2]])
+                for pt, col, uv in zip(tri, cols, uvs):
+                    verts.extend([pt[0], pt[1], pt[2], n[0], n[1], n[2], uv[0], uv[1], col[0], col[1], col[2]])
     return np.array(verts, dtype=np.float32)
 
 
@@ -1811,6 +1817,16 @@ def main():
     tex_surreal_eye.filter = (moderngl.LINEAR, moderngl.LINEAR)
     tex_plush_eye = ctx.texture((128, 128), 3, make_plush_eye_texture(128, seed=929).tobytes())
     tex_plush_eye.filter = (moderngl.LINEAR, moderngl.LINEAR)
+    tex_moon_rock = ctx.texture((512, 512), 3, make_moon_rock_texture(512, seed=1337).tobytes())
+    tex_moon_rock.build_mipmaps()
+    tex_moon_rock.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
+    tex_moon_rock.repeat_x = True
+    tex_moon_rock.repeat_y = True
+    tex_flesh = ctx.texture((256, 256), 3, make_flesh_tendril_texture(256, seed=666).tobytes())
+    tex_flesh.build_mipmaps()
+    tex_flesh.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
+    tex_flesh.repeat_x = True
+    tex_flesh.repeat_y = True
 
     lower_skirt = upload_mesh(make_lathe([
         (0.185, 0.20), (0.165, 0.32), (0.125, 0.44),
@@ -1839,9 +1855,10 @@ def main():
         (0.042, -0.145), (0.105, -0.110), (0.145, -0.020), (0.152, 0.060), (0.120, 0.130), (0.020, 0.155),
     ], segs=10, color=(0.98, 0.84, 0.78), rx_scale=0.92, rz_scale=1.04))
     # Sculpted tapered hair lock segments driven by SpringChain secondary motion (replaces flat hair_back brick!)
-    hair_seg_top = upload_mesh(make_lathe([(0.052, 0.0), (0.056, -0.06), (0.048, -0.12)], segs=7, color=(0.24, 0.15, 0.21), rx_scale=1.35, rz_scale=0.70))
-    hair_seg_mid = upload_mesh(make_lathe([(0.048, 0.0), (0.044, -0.06), (0.036, -0.12)], segs=7, color=(0.22, 0.14, 0.20), rx_scale=1.30, rz_scale=0.68))
-    hair_seg_tip = upload_mesh(make_lathe([(0.036, 0.0), (0.024, -0.065), (0.005, -0.12)], segs=7, color=(0.19, 0.12, 0.18), rx_scale=1.20, rz_scale=0.65))
+    # Soft, wavy silky chestnut-rose-plum hair segments (5 flowing locks with gentle wave taper!)
+    hair_seg_top = upload_mesh(make_lathe([(0.044, 0.0), (0.048, -0.055), (0.042, -0.11)], segs=8, color=(0.36, 0.22, 0.30), rx_scale=1.28, rz_scale=0.66))
+    hair_seg_mid = upload_mesh(make_lathe([(0.042, 0.0), (0.040, -0.055), (0.032, -0.11)], segs=8, color=(0.42, 0.25, 0.34), rx_scale=1.22, rz_scale=0.62))
+    hair_seg_tip = upload_mesh(make_lathe([(0.032, 0.0), (0.022, -0.060), (0.004, -0.115)], segs=8, color=(0.48, 0.30, 0.40), rx_scale=1.12, rz_scale=0.58))
     hair_segs_all = (hair_seg_top, hair_seg_mid, hair_seg_tip)
     link_cap = upload_mesh(make_lathe([
         (0.26, -0.025), (0.195, 0.025), (0.185, 0.13), (0.145, 0.205), (0.01, 0.24)
@@ -1922,6 +1939,7 @@ def main():
     tex_sherpa.repeat_y = True
     ham_bear_meshes["sherpa_tex"] = tex_sherpa
     ham_bear_meshes["surreal_eye_tex"] = tex_surreal_eye
+    ham_bear_meshes["flesh_tex"] = tex_flesh
     mr_minion_meshes = build_mr_minion_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
     mr_minion_meshes["surreal_eye_tex"] = tex_surreal_eye
     minion_demo_actor = {"state": "CRAB_WALK", "u": 0.0, "hit_bone": None}
@@ -2123,11 +2141,12 @@ def main():
     num_frames = int(FPS * DURATION)
     proj = mat4_perspective(52.0, W / H, 0.15, 160.0)
     # Low-Poly 3D Majora's Mask Mr. Teehee Moon meshes
-    lp_moon_body = upload_mesh(make_lowpoly_moon_sphere(1.0, lat_segs=8, lon_segs=12))
-    lp_moon_socket = upload_mesh(make_octa_puff(0.24, (0.14, 0.08, 0.18)))
-    lp_moon_eye_gold = upload_mesh(make_octa_puff(0.18, (1.00, 0.84, 0.34)))
-    lp_moon_eye_iris = upload_mesh(make_octa_puff(0.11, (0.98, 0.34, 0.58)))
-    lp_moon_eye_pupil = upload_mesh(make_octa_puff(0.055, (0.08, 0.04, 0.10)))
+    lp_moon_body = upload_mesh(make_lowpoly_moon_sphere(1.0, lat_segs=16, lon_segs=24))
+    lp_moon_socket = upload_mesh(make_octa_puff(0.25, (0.10, 0.05, 0.14)))
+    lp_moon_eye_gold = upload_mesh(make_octa_puff(0.19, (1.00, 0.84, 0.32)))
+    lp_moon_eye_iris = upload_mesh(make_octa_puff(0.12, (1.00, 0.28, 0.56)))
+    lp_moon_eye_pupil = upload_mesh(make_octa_puff(0.058, (0.06, 0.03, 0.09)))
+    lp_moon_eye_glint = upload_mesh(make_octa_puff(0.030, (1.00, 0.98, 1.00)))
     lp_moon_brow = upload_mesh(make_box(0.42, 0.11, 0.14, (0.56, 0.48, 0.62)))
     lp_moon_nose = upload_mesh(make_lathe([(0.16, -0.14), (0.12, 0.04), (0.04, 0.16)], segs=5, color=(0.64, 0.56, 0.70)))
     lp_moon_blush = upload_mesh(make_octa_puff(0.16, (1.00, 0.52, 0.72)))
@@ -2193,8 +2212,8 @@ def main():
     guard_recoil = 0.0
     land_squash_timer = 0.0
     hair_chains = [
-        SpringChain(num_nodes=4, seg_len=0.11, gravity=-12.5, drag=0.83, constraint_iters=4)
-        for _ in range(3)
+        SpringChain(num_nodes=5, seg_len=0.095, gravity=-11.0, drag=0.86, constraint_iters=4)
+        for _ in range(5)
     ]
     spark_puffs = []
     shockwaves = []
@@ -5857,19 +5876,20 @@ def main():
             @ mat4_rot_z(moon_tilt)
             @ mat4_scale(5.0, 5.0, 5.0)
         )
-        # Chunky cratered N64 moon sphere
-        draw(lp_moon_body, m_moon, emissive=0.32)
-        # Deep sockets + glowing golden-pink Majora eyes + angry-cute furrowed brows
+        # Rugged Majora's Mask cratered rocky moon sphere (512x512 volcanic rock texture!)
+        draw(lp_moon_body, m_moon, tex=tex_moon_rock, emissive=0.28)
+        # Deep shadowed sockets + blazing hypnotic Majora eyes + glossy catchlights + craggy rocky brows!
         for s_eye in (-1.0, 1.0):
-            draw(lp_moon_socket, m_moon @ mat4_translate(s_eye * 0.34, 0.14, 0.84) @ mat4_scale(1.05, 0.92, 0.45), emissive=0.05)
-            draw(lp_moon_eye_gold, m_moon @ mat4_translate(s_eye * 0.34, 0.14, 0.92) @ mat4_scale(1.0, 0.95, 0.55), emissive=0.88)
-            draw(lp_moon_eye_iris, m_moon @ mat4_translate(s_eye * 0.34, 0.14, 0.99) @ mat4_scale(1.0, 1.0, 0.45), emissive=0.92)
+            draw(lp_moon_socket, m_moon @ mat4_translate(s_eye * 0.34, 0.14, 0.84) @ mat4_scale(1.10, 0.96, 0.45), emissive=0.04)
+            draw(lp_moon_eye_gold, m_moon @ mat4_translate(s_eye * 0.34, 0.14, 0.92) @ mat4_scale(1.02, 0.96, 0.55), tex=tex_surreal_eye, emissive=1.15)
+            draw(lp_moon_eye_iris, m_moon @ mat4_translate(s_eye * 0.34, 0.14, 0.99) @ mat4_scale(1.0, 1.0, 0.45), emissive=1.35)
             draw(lp_moon_eye_pupil, m_moon @ mat4_translate(s_eye * 0.34, 0.14, 1.03) @ mat4_scale(1.0, 1.0, 0.40), emissive=0.0)
-            draw(lp_moon_brow, m_moon @ mat4_translate(s_eye * 0.31, 0.36, 0.92) @ mat4_rot_z(-s_eye * 0.32), emissive=0.30)
+            draw(lp_moon_eye_glint, m_moon @ mat4_translate(s_eye * 0.34 - 0.055, 0.195, 1.05), emissive=1.85)
+            draw(lp_moon_brow, m_moon @ mat4_translate(s_eye * 0.31, 0.36, 0.92) @ mat4_rot_z(-s_eye * 0.34), tex=tex_moon_rock, emissive=0.28)
             # Cute rosy blush pads under eyes
             draw(lp_moon_blush, m_moon @ mat4_translate(s_eye * 0.52, -0.06, 0.84) @ mat4_scale(1.15, 0.58, 0.32), emissive=0.55)
-        # Low-poly nose
-        draw(lp_moon_nose, m_moon @ mat4_translate(0.0, -0.04, 0.98) @ mat4_rot_x(0.25), emissive=0.32)
+        # Craggy rocky nose
+        draw(lp_moon_nose, m_moon @ mat4_translate(0.0, -0.04, 0.98) @ mat4_rot_x(0.25), tex=tex_moon_rock, emissive=0.28)
         # Cheeky wide Majora's Mask toothy grin!
         draw(lp_moon_mouth_bg, m_moon @ mat4_translate(0.0, -0.36, 0.86) @ mat4_rot_x(0.18), emissive=0.02)
         for ti in range(-2, 3):
@@ -6464,14 +6484,19 @@ def main():
                 draw(teehee_eye, h_root @ mat4_translate(_sx_te, 0.024, 0.140), emissive=1.15 + body_em)
                 draw(teehee_eye_glint, h_root @ mat4_translate(_sx_te - 0.005, 0.030, 0.154), emissive=1.85)
                 draw(teehee_brow, h_root @ mat4_translate(_sx_te, 0.048, 0.142) @ mat4_rot_z(-np.sign(_sx_te) * _th_brow_a), emissive=body_em)
-            # Flowing 3-lock SpringChain hair trailing behind her cherry cap!
+            # Flowing 5-lock wavy soft silky hair trailing behind her cherry cap!
             _hb_dir = -(h_root[:3, 2])
-            _hb_wind = _hb_dir * 3.8 + np.array([0.0, -0.6, 0.0], dtype=np.float32)
-            for _hci, _hx in enumerate((-0.075, 0.0, 0.075)):
-                _h_anch = (h_root @ np.array([_hx, 0.035, -0.115, 1.0], dtype=np.float32))[:3]
+            _hb_right = h_root[:3, 0]
+            for _hci, (_hx, _hz) in enumerate(((-0.110, -0.075), (-0.058, -0.112), (0.0, -0.122), (0.058, -0.112), (0.110, -0.075))):
+                _h_anch = (h_root @ np.array([_hx, 0.032, _hz, 1.0], dtype=np.float32))[:3]
+                _wave_side = np.sin(t * 4.2 + _hci * 1.35) * 1.15
+                _hb_wind = _hb_dir * (3.2 + 0.5 * np.cos(t * 2.8 + _hci)) + _hb_right * _wave_side + np.array([0.0, -0.5, 0.0], dtype=np.float32)
                 hair_chains[_hci].step(_h_anch, max(1e-4, dt_p), terrain_h_fn=terrain_h, wind_vec=_hb_wind)
-                for _si, _sm in enumerate(hair_chains[_hci].segment_matrices(0.12)):
-                    draw(hair_segs_all[min(_si, 2)], _sm, emissive=body_em)
+                for _si, _sm in enumerate(hair_chains[_hci].segment_matrices(0.105)):
+                    _w_curl = np.sin(t * 5.0 + _hci * 1.4 + _si * 1.55) * 0.22
+                    _seg_m = _sm @ mat4_rot_z(_w_curl) @ mat4_rot_x(np.cos(t * 4.5 + _si * 1.3) * 0.14)
+                    _h_mesh = hair_seg_top if _si == 0 else (hair_seg_tip if _si >= 3 else hair_seg_mid)
+                    draw(_h_mesh, _seg_m, tex=tex_velvet, emissive=body_em + 0.06)
             draw(link_cap, h_root @ mat4_translate(0, 0.065, -0.01) @ mat4_rot_x(-0.10), tex_hat, emissive=body_em)
             draw(hat_stem, h_root @ mat4_translate(-0.032, 0.195, -0.20) @ mat4_rot_z(0.28), emissive=body_em)
             draw(hat_stem, h_root @ mat4_translate(0.032, 0.195, -0.20) @ mat4_rot_z(-0.28), emissive=body_em)

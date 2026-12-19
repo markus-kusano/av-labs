@@ -238,20 +238,27 @@ float sample_shadow(vec4 lpos) {
 
 void main() {
     float sh = sample_shadow(v_light_pos);
-    // Deep mossy root AO -> lush lit pastel-mint -> dewy moonlight shimmer + tiny pastel wildflowers!
-    float ao = mix(0.24, 1.12, pow(v_h, 0.72));
-    vec3 base_c = v_col;
+    // Rich multi-tone meadow variation (deep emerald-sage -> pastel mint -> soft lavender-blush tips!)
+    float patch_v = fract(sin(dot(floor(v_world_pos.xz * 0.45), vec2(12.9898, 78.233))) * 43758.5453);
+    float tuft_v = fract(v_phase * 3.71);
+    float ao = mix(0.22, 1.15, pow(v_h, 0.70));
+    vec3 sage_c = v_col * vec3(0.76, 0.96, 0.84);
+    vec3 mint_c = v_col * vec3(1.06, 1.08, 1.02);
+    vec3 lav_c  = mix(v_col, vec3(0.84, 0.78, 0.96), 0.32 * v_h);
+    vec3 base_c = mix(sage_c, mint_c, patch_v);
+    base_c = mix(base_c, lav_c, smoothstep(0.60, 0.95, tuft_v) * 0.55);
+
     float flower_roll = fract(v_phase * 13.73 + floor(v_world_pos.x * 2.0) * 0.17);
-    float is_bud = step(0.925, flower_roll) * smoothstep(0.66, 0.84, v_h);
+    float is_bud = step(0.915, flower_roll) * smoothstep(0.64, 0.82, v_h);
     if (is_bud > 0.01) {
         float c_pick = fract(v_phase * 5.31);
         vec3 bud_col = (c_pick < 0.36) ? vec3(1.00, 0.70, 0.88) :
                        (c_pick < 0.68) ? vec3(1.00, 0.72, 0.56) :
                                          vec3(0.96, 0.32, 0.48);
-        base_c = mix(base_c, bud_col * 1.25, is_bud);
+        base_c = mix(base_c, bud_col * 1.28, is_bud);
     }
-    vec3 tip_glow = vec3(0.98, 0.66, 0.92) * (v_h * v_h * 0.38 * sh) + vec3(0.86, 1.00, 0.94) * (pow(v_h, 4.0) * 0.22 * sh);
-    vec3 lit = base_c * ao * (0.44 + 0.68 * sh) + tip_glow + base_c * (is_bud * 0.42);
+    vec3 tip_glow = vec3(0.98, 0.66, 0.92) * (v_h * v_h * 0.38 * sh) + vec3(0.86, 1.00, 0.94) * (pow(v_h, 4.0) * 0.24 * sh);
+    vec3 lit = base_c * ao * (0.42 + 0.70 * sh) + tip_glow + base_c * (is_bud * 0.44);
 
     float cam_dist = length(u_cam_pos - v_world_pos);
     float fog_f = clamp(1.0 - exp(-pow(cam_dist * u_fog_density, 2.0)), 0.0, 0.94);
@@ -662,32 +669,35 @@ def make_leaf_card_texture(size: int = 256, seed: int = 314) -> Image.Image:
         d.line([(cx, cy), (cx + math.cos(ang) * r, cy + math.sin(ang) * r)], fill=(44, 24, 44, 230), width=4)
 
     palettes = [
-        (82, 38, 78, 255),
-        (138, 68, 122, 255),
-        (214, 120, 172, 255),
-        (246, 166, 206, 255),
-        (255, 212, 236, 255),
+        (46, 20, 52, 255),
+        (92, 42, 86, 255),
+        (158, 76, 136, 255),
+        (224, 132, 184, 255),
+        (252, 182, 218, 255),
+        (255, 224, 242, 255),
     ]
-    for _ in range(76):
-        dist_f = float(rng.uniform(0.03, 0.42))
+    for _ in range(96):
+        dist_f = float(rng.uniform(0.02, 0.44))
         ang = float(rng.uniform(0.0, 2.0 * math.pi))
         lx = cx + math.cos(ang) * dist_f * size
         ly = cy + math.sin(ang) * dist_f * size
-        lw = size * float(rng.uniform(0.060, 0.112))
-        lh = size * float(rng.uniform(0.038, 0.072))
-        p_idx = min(len(palettes) - 1, int(dist_f / 0.42 * len(palettes)) + (1 if rng.random() < 0.25 else 0))
+        lw = size * float(rng.uniform(0.056, 0.114))
+        lh = size * float(rng.uniform(0.036, 0.070))
+        p_idx = min(len(palettes) - 1, int(dist_f / 0.44 * len(palettes)) + (1 if rng.random() < 0.22 else 0))
         col = palettes[p_idx]
         leaf = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
         ld = ImageDraw.Draw(leaf)
+        # Soft dark drop-shadow behind each leaf/petal for genuine 3D foliage depth!
+        ld.ellipse([32 - lw * 0.9 + 2, 32 - lh * 0.9 + 3, 32 + lw * 0.9 + 2, 32 + lh * 0.9 + 3], fill=(38, 16, 44, 150))
         ld.ellipse([32 - lw * 0.9, 32 - lh * 0.9, 32 + lw * 0.9, 32 + lh * 0.9], fill=col)
-        ld.line([(32 - lw * 0.6, 32), (32 + lw * 0.6, 32)], fill=(255, 232, 246, 120), width=1)
+        ld.line([(32 - lw * 0.65, 32), (32 + lw * 0.65, 32)], fill=(255, 238, 248, 155), width=1)
         rot_l = leaf.rotate(float(rng.uniform(0.0, 360.0)), resample=Image.BILINEAR)
         im.alpha_composite(rot_l, (int(lx - 32), int(ly - 32)))
     return im
 
 
 def make_leaf_crown_cluster(radius: float = 1.32, col=(1.0, 0.94, 0.98), seed: int = 101) -> np.ndarray:
-    """Lush 14-card criss-crossing alpha-cutout leafy foliage dome!"""
+    """Deep, volumetric 20-card criss-crossing alpha-cutout foliage dome with core-to-rim AO!"""
     rng = np.random.default_rng(seed)
     verts = []
 
@@ -703,7 +713,7 @@ def make_leaf_crown_cluster(radius: float = 1.32, col=(1.0, 0.94, 0.98), seed: i
             x2 = x * cyaw + z1 * syaw
             z2 = -x * syaw + z1 * cyaw
             wpts.append((cx + x2, cy + y1, cz + z2))
-        nx, ny, nz = float(cx * 0.4), max(0.35, float(cy * 0.6 + 0.55)), float(cz * 0.4)
+        nx, ny, nz = float(cx * 0.45), max(0.32, float(cy * 0.65 + 0.55)), float(cz * 0.45)
         nl = math.sqrt(nx * nx + ny * ny + nz * nz) + 1e-6
         nx, ny, nz = nx / nl, ny / nl, nz / nl
         c = (col[0] * tint, col[1] * tint, col[2] * tint)
@@ -713,16 +723,18 @@ def make_leaf_crown_cluster(radius: float = 1.32, col=(1.0, 0.94, 0.98), seed: i
                 u, v = uvs[idx]
                 verts.extend([p[0], p[1], p[2], nx, ny, nz, u, v, c[0], c[1], c[2]])
 
-    for ci in range(14):
-        ang = (ci / 14.0) * 2.0 * math.pi + float(rng.uniform(-0.22, 0.22))
-        r = radius * (0.34 if ci < 10 else 0.12)
+    # 6 dark inner core cards (deep foliage shadow!) + 14 sunlit outer dome cards for lush 3D volume!
+    for ci in range(20):
+        is_inner = ci < 6
+        ang = (ci / (6.0 if is_inner else 14.0)) * 2.0 * math.pi + float(rng.uniform(-0.32, 0.32))
+        r = radius * (float(rng.uniform(0.05, 0.22)) if is_inner else float(rng.uniform(0.24, 0.52)))
         ox = math.cos(ang) * r
         oz = math.sin(ang) * r
-        oy = float(rng.uniform(-0.24, 0.34)) * radius
-        cw = radius * float(rng.uniform(0.68, 0.96))
-        ch = radius * float(rng.uniform(0.64, 0.90))
-        pitch = float(rng.uniform(-0.62, 0.62)) if ci < 10 else float(rng.uniform(1.05, 1.48))
-        tint = float(rng.uniform(0.82, 1.08))
+        oy = float(rng.uniform(-0.22, 0.14) if is_inner else rng.uniform(-0.22, 0.44)) * radius
+        cw = radius * (float(rng.uniform(0.58, 0.78)) if is_inner else float(rng.uniform(0.68, 0.96)))
+        ch = radius * (float(rng.uniform(0.52, 0.72)) if is_inner else float(rng.uniform(0.60, 0.88)))
+        pitch = float(rng.uniform(-0.68, 0.68)) if ci < 15 else float(rng.uniform(1.02, 1.48))
+        tint = float(rng.uniform(0.50, 0.66)) if is_inner else float(rng.uniform(0.84, 1.14))
         add_card(ox, oy, oz, cw, ch, ang + 0.5, pitch, tint)
 
     return np.array(verts, dtype=np.float32)
