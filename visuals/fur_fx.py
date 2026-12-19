@@ -636,3 +636,95 @@ def make_plush_eye_texture(size: int = 128, seed: int = 929) -> Image.Image:
     d.ellipse([cx - 24, cy - 26, cx - 4, cy - 6], fill=(255, 252, 255))
     d.ellipse([cx + 10, cy + 12, cx + 20, cy + 22], fill=(246, 232, 255))
     return im
+
+
+def make_forest_ground_hires(size: int = 1024, seed: int = 404) -> Image.Image:
+    """Crisp 1024x1024 seamless pastel-lavender loam, pebbles, moss micro-clumps, & fallen cherry petals."""
+    rng = np.random.default_rng(seed)
+    # Multi-frequency seamless tileable value noise (using periodic FFT-like trig harmonics + fine soil grain)
+    y_g, x_g = np.mgrid[0:size, 0:size].astype(np.float32) / float(size)
+    tau = 2.0 * np.pi
+    soil = (
+        0.50
+        + 0.14 * np.sin(x_g * tau * 3.0 + np.cos(y_g * tau * 2.0) * 1.4)
+        + 0.10 * np.cos(y_g * tau * 5.0 - np.sin(x_g * tau * 4.0) * 1.2)
+        + 0.08 * np.sin((x_g + y_g) * tau * 9.0) * np.cos((x_g - y_g) * tau * 7.0)
+        + 0.06 * np.sin(x_g * tau * 17.0 + y_g * tau * 13.0)
+    )
+    fine = rng.normal(0.0, 0.065, size=(size, size)).astype(np.float32)
+    val = np.clip(soil + fine, 0.18, 0.96)
+    arr = np.zeros((size, size, 3), dtype=np.float32)
+    # Rich pastel lavender-lilac forest loam
+    arr[:, :, 0] = val * 224.0 + 18.0
+    arr[:, :, 1] = val * 174.0 + 14.0
+    arr[:, :, 2] = val * 232.0 + 20.0
+    im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+    d = ImageDraw.Draw(im)
+    # Micro soil clods & tiny river pebbles with dark contact shadow + bright top edge
+    for _ in range(950):
+        px, py = int(rng.integers(0, size)), int(rng.integers(0, size))
+        rx, ry = int(rng.integers(2, 8)), int(rng.integers(2, 6))
+        d.ellipse([px - rx + 1, py - ry + 2, px + rx + 1, py + ry + 2], fill=(102, 74, 120))
+        sh = int(rng.integers(156, 224))
+        d.ellipse([px - rx, py - ry, px + rx, py + ry], fill=(sh, int(sh * 0.84), min(255, int(sh * 1.04))))
+    # Soft pastel-mint moss micro-tufts scattered across the soil
+    for _ in range(360):
+        mx, my = int(rng.integers(0, size)), int(rng.integers(0, size))
+        mr = int(rng.integers(6, 18))
+        d.ellipse([mx - mr, my - mr, mx + mr, my + mr], fill=(154, 198, 174))
+    # Crisp fallen pastel-pink cherry blossom petals (tiny bright flecks!)
+    for _ in range(280):
+        fx, fy = int(rng.integers(0, size)), int(rng.integers(0, size))
+        pr = int(rng.integers(2, 5))
+        pcol = (255, 198, 226) if rng.random() < 0.65 else (255, 224, 240)
+        d.ellipse([fx - pr, fy - pr + 1, fx + pr, fy + pr - 1], fill=pcol)
+    return im
+
+
+def make_chainmail_hires(size: int = 256) -> Image.Image:
+    """Crisp 256x256 interwoven metallic pastel-rose chainmail rings with specular highlights."""
+    im = Image.new("RGB", (size, size), (84, 52, 78))
+    d = ImageDraw.Draw(im)
+    step = 16
+    for row in range(-1, size // step + 2):
+        ox = (step // 2) if (row % 2 == 1) else 0
+        cy = row * (step // 2 + 2)
+        for col in range(-1, size // step + 2):
+            cx = col * step + ox
+            # Dark shadow ring underlap
+            d.ellipse([cx - 7, cy - 6, cx + 7, cy + 8], outline=(54, 30, 52), width=3)
+            # Metallic rose-silver ring body
+            d.ellipse([cx - 6, cy - 6, cx + 6, cy + 6], outline=(218, 162, 198), width=2)
+            # Bright top specular glint on each ring
+            d.arc([cx - 6, cy - 6, cx + 6, cy + 6], start=210, end=330, fill=(255, 232, 248), width=2)
+    return im
+
+
+def make_crochet_hat_hires(size: int = 256) -> Image.Image:
+    """Crisp 256x256 Granny Cherry Crochet Hat with fine yarn knit stitches, plump cherries & leaves."""
+    im = Image.new("RGB", (size, size), (248, 188, 220))
+    d = ImageDraw.Draw(im)
+    # Fine horizontal & vertical crochet yarn loops
+    for y in range(0, size, 8):
+        shade = 240 if (y // 8) % 2 == 0 else 252
+        d.line([(0, y), (size, y)], fill=(shade, int(shade * 0.76), int(shade * 0.89)), width=4)
+        for x in range(0, size, 12):
+            ox = 6 if (y // 8) % 2 == 1 else 0
+            d.arc([x + ox - 5, y - 3, x + ox + 5, y + 6], start=0, end=180, fill=(214, 146, 184), width=2)
+    # Soft cream scalloped brim band along bottom
+    d.rectangle([0, size - 36, size, size], fill=(255, 236, 246))
+    for x in range(0, size, 16):
+        d.line([(x, size - 36), (x, size)], fill=(230, 178, 206), width=2)
+    # Crisp cherry pairs with curved green stems, leafy fronds, & glossy highlights!
+    for cx in (42, 128, 214):
+        cy = 122
+        # Curved green stems
+        d.line([(cx - 16, cy + 16), (cx, cy - 28)], fill=(66, 152, 82), width=5)
+        d.line([(cx + 16, cy + 20), (cx, cy - 28)], fill=(66, 152, 82), width=5)
+        # Leafy green frond
+        d.ellipse([cx - 2, cy - 38, cx + 26, cy - 18], fill=(82, 178, 96), outline=(52, 122, 64), width=2)
+        # Plump twin red cherries with dark outline & bright specular shine
+        for ox, oy in ((-18, 22), (18, 26)):
+            d.ellipse([cx + ox - 16, cy + oy - 15, cx + ox + 16, cy + oy + 15], fill=(228, 36, 68), outline=(142, 18, 40), width=2)
+            d.ellipse([cx + ox - 9, cy + oy - 9, cx + ox - 1, cy + oy - 1], fill=(255, 196, 212))
+    return im

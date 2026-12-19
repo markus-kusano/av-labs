@@ -92,7 +92,10 @@ from environment_fx import (
 from fur_fx import (
     ShellFurRenderer,
     make_burlap_sack_texture,
+    make_chainmail_hires,
+    make_crochet_hat_hires,
     make_filigree_armor_texture,
+    make_forest_ground_hires,
     make_plush_eye_texture,
     make_reindeer_coat_texture,
     make_scratched_sword_texture,
@@ -1311,12 +1314,39 @@ uniform float u_alpha;
 uniform int u_is_trail;
 uniform int u_is_glow;
 uniform int u_is_hud;
+uniform int u_is_ground;
 
 uniform vec3 u_lights[8];
 uniform vec3 u_light_cols[8];
 uniform vec3 u_glow_col;
 
 out vec4 f_color;
+
+float g_hash21(vec2 p) {
+    p = fract(p * vec2(127.1, 311.7));
+    p += dot(p, p + 34.5);
+    return fract(p.x * p.y);
+}
+float g_noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+        mix(g_hash21(i), g_hash21(i + vec2(1.0, 0.0)), f.x),
+        mix(g_hash21(i + vec2(0.0, 1.0)), g_hash21(i + vec2(1.0, 1.0)), f.x),
+        f.y
+    );
+}
+float g_fbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+        v += a * g_noise(p);
+        p = p * 2.04 + vec2(13.7, 29.3);
+        a *= 0.5;
+    }
+    return v;
+}
 
 void main() {
     if (u_is_hud == 1) {
@@ -1358,13 +1388,53 @@ void main() {
         return;
     }
     vec3 base = v_col;
-    if (u_use_tex == 1) {
+    vec3 N = normalize(v_norm);
+    float ground_spec_mult = 1.0;
+    if (u_is_ground == 1) {
+        // Multi-scale world-space procedural terrain splatting + bump/normal mapping + grass-root AO + wet shoreline!
+        vec2 wp = v_world_pos.xz;
+        vec3 t_fine = texture(u_tex, wp * 0.28).rgb;
+        vec3 t_mid  = texture(u_tex, wp * 0.075 + vec2(0.37, 0.61)).rgb;
+        vec3 soil_tex = mix(t_fine, t_mid, 0.36);
+
+        float moss_n = g_fbm(wp * 0.16 + vec2(4.2, -7.1));
+        float micro_n = g_noise(wp * 2.8);
+        float moss_mask = smoothstep(0.44, 0.72, moss_n + (micro_n - 0.5) * 0.18);
+
+        // Subtle winding dusty-rose footpath leading down the Shadow Forest gauntlet
+        float path_center = sin(wp.y * 0.055) * 2.2;
+        float path_dist = abs(wp.x - path_center);
+        float path_mask = smoothstep(2.6, 0.65, path_dist) * (0.55 + 0.45 * g_noise(wp * 0.45));
+        moss_mask *= (1.0 - path_mask * 0.78);
+
+        vec3 loam_col = v_col * soil_tex * vec3(1.04, 0.96, 1.08);
+        vec3 moss_col = vec3(0.56, 0.76, 0.66) * (0.72 + 0.46 * t_fine.g);
+        vec3 path_col = vec3(0.76, 0.60, 0.72) * (0.76 + 0.44 * t_fine.r);
+        base = mix(loam_col, moss_col, moss_mask * 0.72);
+        base = mix(base, path_col, path_mask * 0.48);
+
+        // Subtle dark grass-root contact AO in dense mossy beds so grass blades feel physically rooted
+        float root_ao = 1.0 - moss_mask * 0.16 * (0.5 + 0.5 * g_noise(wp * 1.4));
+        base *= root_ao;
+
+        // Wet glossy shoreline darkening & sheen where terrain dips into shimmering pond basins
+        float wet = smoothstep(-0.08, -0.45, v_world_pos.y);
+        base = mix(base, base * vec3(0.64, 0.58, 0.74), wet * 0.65);
+        ground_spec_mult = mix(0.65, 2.40, wet);
+
+        // Procedural bump / normal perturbation from multi-scale soil & pebble heightfield!
+        float eps = 0.06;
+        float h0 = g_fbm(wp * 1.35) * 0.55 + g_noise(wp * 4.8) * 0.30 + t_fine.r * 0.25;
+        float hx = g_fbm((wp + vec2(eps, 0.0)) * 1.35) * 0.55 + g_noise((wp + vec2(eps, 0.0)) * 4.8) * 0.30 + texture(u_tex, (wp + vec2(eps, 0.0)) * 0.28).r * 0.25;
+        float hz = g_fbm((wp + vec2(0.0, eps)) * 1.35) * 0.55 + g_noise((wp + vec2(0.0, eps)) * 4.8) * 0.30 + texture(u_tex, (wp + vec2(0.0, eps)) * 0.28).r * 0.25;
+        vec3 bump = vec3((h0 - hx) / eps, 0.0, (h0 - hz) / eps) * 0.19;
+        N = normalize(N + bump);
+    } else if (u_use_tex == 1) {
         vec4 texel = texture(u_tex, v_uv);
         if (texel.a < 0.35) discard;
         base *= texel.rgb;
     }
 
-    vec3 N = normalize(v_norm);
     vec3 V = normalize(u_cam_pos - v_world_pos);
     vec3 dir_light = normalize(vec3(0.3, 0.9, 0.4));
     // 2048x2048 9-tap PCF soft directional shadows from trees, roses, swords, & characters!
@@ -1389,7 +1459,7 @@ void main() {
     float wrap = clamp(dot(N, dir_light) * 0.5 + 0.5, 0.0, 1.0);
     // Melee/Dark Souls metallic Blinn-Phong sheen + twilight aurora Fresnel rim-light!
     vec3 H = normalize(dir_light + V);
-    float spec = pow(max(dot(N, H), 0.0), 22.0) * 0.22 * sh_fac;
+    float spec = pow(max(dot(N, H), 0.0), 22.0) * 0.22 * sh_fac * ground_spec_mult;
     float rim = pow(1.0 - max(dot(N, V), 0.0), 2.8) * smoothstep(-0.15, 0.60, N.y) * 0.32;
     vec3 rim_col = vec3(0.96, 0.60, 0.94);
     vec3 lit = base * (vec3(0.30, 0.23, 0.36) + vec3(0.75, 0.68, 0.85) * (diff * 0.82 + wrap * 0.14 * (0.55 + 0.45 * sh_fac)))
@@ -1578,8 +1648,12 @@ def main():
     tex_brick = ctx.texture((64, 64), 3, make_dirty_pink_brick_texture().tobytes())
     tex_brick.filter = (moderngl.LINEAR, moderngl.LINEAR)
 
-    tex_forest = ctx.texture((64, 64), 3, make_forest_ground_texture().tobytes())
-    tex_forest.filter = (moderngl.LINEAR, moderngl.LINEAR)
+    tex_forest = ctx.texture((1024, 1024), 3, make_forest_ground_hires(1024, seed=404).tobytes())
+    tex_forest.build_mipmaps()
+    tex_forest.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
+    tex_forest.repeat_x = True
+    tex_forest.repeat_y = True
+    tex_forest.anisotropy = 16.0
 
     tex_water = ctx.texture((64, 64), 3, make_pink_water_texture().tobytes())
     tex_water.filter = (moderngl.LINEAR, moderngl.LINEAR)
@@ -1587,8 +1661,11 @@ def main():
     tex_shield = ctx.texture((64, 64), 3, make_cherry_shield_texture().transpose(Image.FLIP_TOP_BOTTOM).tobytes())
     tex_shield.filter = (moderngl.LINEAR, moderngl.LINEAR)
 
-    tex_hat = ctx.texture((64, 64), 3, make_crochet_hat_texture().tobytes())
-    tex_hat.filter = (moderngl.LINEAR, moderngl.LINEAR)
+    tex_hat = ctx.texture((256, 256), 3, make_crochet_hat_hires(256).tobytes())
+    tex_hat.build_mipmaps()
+    tex_hat.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
+    tex_hat.repeat_x = True
+    tex_hat.repeat_y = True
 
     # Disappearing Hallway Geometry (no pillars outside!)
     hall_floor = upload_mesh(make_box(4.4, 0.2, 16.0, (1.0, 0.92, 0.95), (2.2, 8.0)))
@@ -1671,8 +1748,9 @@ def main():
     tex_armor.filter = (moderngl.LINEAR, moderngl.LINEAR)
     tex_armor.repeat_x = True
     tex_armor.repeat_y = True
-    tex_chain = ctx.texture((64, 64), 3, make_gothic_chainmail_texture().tobytes())
-    tex_chain.filter = (moderngl.NEAREST, moderngl.NEAREST)
+    tex_chain = ctx.texture((256, 256), 3, make_chainmail_hires(256).tobytes())
+    tex_chain.build_mipmaps()
+    tex_chain.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
     tex_chain.repeat_x = True
     tex_chain.repeat_y = True
     tex_wood = ctx.texture((256, 256), 3, make_wood_bark_texture(256, seed=313).tobytes())
@@ -1941,7 +2019,7 @@ def main():
     shadow_mesh = upload_mesh(make_lathe([(0.36, 0.0), (0.01, 0.0)], segs=12, color=(0.05, 0.03, 0.07)))
     z_target_tri = upload_mesh(make_lathe([(0.24, 0.18), (0.01, -0.18)], segs=3, color=(1.0, 0.85, 0.30)))
 
-    def draw(vao, model_mat, tex=None, emissive=0.0, alpha=1.0, is_trail=0, is_glow=0, is_hud=0, glow_col=(0.98, 0.42, 0.78), fur=None):
+    def draw(vao, model_mat, tex=None, emissive=0.0, alpha=1.0, is_trail=0, is_glow=0, is_hud=0, glow_col=(0.98, 0.42, 0.78), fur=None, is_ground=0):
         mvp = mat4_identity() if is_hud else (proj @ view @ model_mat)
         prog["u_mvp"].write(mvp.T.tobytes())
         prog["u_model"].write(model_mat.T.tobytes())
@@ -1950,6 +2028,7 @@ def main():
         prog["u_is_trail"].value = is_trail
         prog["u_is_glow"].value = is_glow
         prog["u_is_hud"].value = is_hud
+        prog["u_is_ground"].value = is_ground
         prog["u_glow_col"].write(np.array(glow_col, dtype=np.float32).tobytes())
         if tex is not None:
             tex.use(0)
@@ -5799,7 +5878,7 @@ def main():
                 key = (cur_cx + dcx, cur_cz + dcz)
                 if key not in terrain_chunks:
                     terrain_chunks[key] = upload_mesh(build_terrain_chunk(key[0], key[1]))
-                draw(terrain_chunks[key], mat4_identity(), tex_forest)
+                draw(terrain_chunks[key], mat4_identity(), tex_forest, is_ground=1)
 
         # 1b. RTX 3070 Ti 140k Instanced Carpet Grass (receiving real shadows!) + Sparse Carrot-Bulb Rose Landmarks!
         _tr0 = (px, py, pz) if show_player else (999.0, 0.0, 999.0)
