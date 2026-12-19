@@ -85,6 +85,7 @@ from environment_fx import (
     make_leaf_card_texture,
     make_leaf_crown_cluster,
 )
+from fur_fx import ShellFurRenderer
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = REPO_ROOT / "out"
@@ -1505,9 +1506,14 @@ def main():
     fbo = bloom_fx.scene_fbo
     fbo.use()
 
+    mesh_vbos = {}
     def upload_mesh(verts: np.ndarray):
         vbo = ctx.buffer(verts.tobytes())
-        return ctx.vertex_array(prog, [(vbo, "3f 3f 2f 3f", "in_pos", "in_norm", "in_uv", "in_col")])
+        vao = ctx.vertex_array(prog, [(vbo, "3f 3f 2f 3f", "in_pos", "in_norm", "in_uv", "in_col")])
+        mesh_vbos[id(vao)] = vbo
+        return vao
+    fur_fx = ShellFurRenderer(ctx, mesh_vbos)
+    cur_fur_ctx = {"t": 0.0, "eye": (0.0, 2.0, 5.0), "fog": (0.19, 0.12, 0.25)}
 
     # Textures
     tex_brick = ctx.texture((64, 64), 3, make_dirty_pink_brick_texture().tobytes())
@@ -1816,7 +1822,7 @@ def main():
     shadow_mesh = upload_mesh(make_lathe([(0.36, 0.0), (0.01, 0.0)], segs=12, color=(0.05, 0.03, 0.07)))
     z_target_tri = upload_mesh(make_lathe([(0.24, 0.18), (0.01, -0.18)], segs=3, color=(1.0, 0.85, 0.30)))
 
-    def draw(vao, model_mat, tex=None, emissive=0.0, alpha=1.0, is_trail=0, is_glow=0, is_hud=0, glow_col=(0.98, 0.42, 0.78)):
+    def draw(vao, model_mat, tex=None, emissive=0.0, alpha=1.0, is_trail=0, is_glow=0, is_hud=0, glow_col=(0.98, 0.42, 0.78), fur=None):
         mvp = mat4_identity() if is_hud else (proj @ view @ model_mat)
         prog["u_mvp"].write(mvp.T.tobytes())
         prog["u_model"].write(model_mat.T.tobytes())
@@ -1833,6 +1839,13 @@ def main():
         else:
             prog["u_use_tex"].value = 0
         vao.render()
+        if fur is not None and not is_hud:
+            fur_fx.render_shells(
+                vao, model_mat, proj @ view, fur,
+                t=cur_fur_ctx["t"], cam_pos=cur_fur_ctx["eye"],
+                fog_col=cur_fur_ctx["fog"], fog_density=prog["u_fog_density"].value,
+                emissive=emissive, alpha=alpha,
+            )
 
     ffmpeg_log_path = str(TMP_DIR / "ffmpeg_shadow_forest.log")
     ffmpeg_log = open(ffmpeg_log_path, "wb")
@@ -5529,6 +5542,9 @@ def main():
         view = mat4_look_at(eye, target)
 
         fog_col = (0.12, 0.075, 0.17) if pz > -14.0 else (0.19, 0.12, 0.25)
+        cur_fur_ctx["t"] = t
+        cur_fur_ctx["eye"] = eye
+        cur_fur_ctx["fog"] = fog_col
         fbo.use()
         fbo.clear(fog_col[0], fog_col[1], fog_col[2], 1.0)
 

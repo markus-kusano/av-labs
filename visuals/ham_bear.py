@@ -221,6 +221,8 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
     blood_stain = upload_mesh(make_octa_puff(0.062, blood_fresh))
     blood_drip = upload_mesh(make_lathe([(0.022, 0.0), (0.014, -0.07), (0.004, -0.14)], segs=5, color=blood_fresh))
     tail_puff = upload_mesh(make_octa_puff(0.095, fur_light))
+    coil_tuft = upload_mesh(make_corkscrew_coil_mesh(turns=2.1, helix_r=0.036, tube_r=0.017, length=0.145, col=fur_mid))
+    coil_tuft_hi = upload_mesh(make_corkscrew_coil_mesh(turns=1.9, helix_r=0.032, tube_r=0.015, length=0.125, col=fur_light))
 
     # Exposed Articulated Bony Spine + Spindly Cervical Neck Segments (matching his spine!)
     spine_vert = upload_mesh(make_lathe([
@@ -332,6 +334,7 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
         "torso_upper": torso_upper, "torso_lower": torso_lower, "belly_patch": belly_patch,
         "chest_gore_rim": chest_gore_rim, "pelvis_gore_rim": pelvis_gore_rim,
         "blood_stain": blood_stain, "blood_drip": blood_drip, "tail_puff": tail_puff,
+        "coil_tuft": coil_tuft, "coil_tuft_hi": coil_tuft_hi,
         "spine_vert": spine_vert, "spine_spike": spine_spike,
         "neck_vert": neck_vert, "neck_sinew": neck_sinew,
         "rib_back": rib_back, "rib_front": rib_front,
@@ -2347,10 +2350,10 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
     u_draw = (u_torso @ _st_mat) if _has_stretch else u_torso
 
     # 1. Leaner decrepit pelvis half + bloody hollowed-out rim + shredded pink belly remnant + blood drips + tail
-    draw_fn(meshes["torso_lower"], p_draw, emissive=emissive)
+    draw_fn(meshes["torso_lower"], p_draw, emissive=emissive, fur="ham_curl")
     draw_fn(meshes["pelvis_gore_rim"], p_draw, emissive=emissive + 0.06)
     draw_fn(meshes["belly_patch"], p_draw @ mat4_translate(0.0, 0.15, 0.20) @ mat4_scale(1.00, 0.72, 0.62), emissive=emissive + 0.03)
-    draw_fn(meshes["tail_puff"], p_draw @ mat4_translate(0.0, 0.15, -0.24), emissive=emissive)
+    draw_fn(meshes["tail_puff"], p_draw @ mat4_translate(0.0, 0.15, -0.24), emissive=emissive, fur="ham_curl")
     # Blood stains & dripping streaks hugging the leaner eaten pelvis rim
     for bx_s, by_s, bz_s, bsc in (
         (-0.14, 0.23, 0.20, 0.90), (0.13, 0.22, 0.21, 0.95), (0.01, 0.25, 0.23, 0.80),
@@ -2359,9 +2362,23 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
         draw_fn(meshes["blood_stain"], p_draw @ mat4_translate(bx_s, by_s, bz_s) @ mat4_scale(bsc, bsc * 0.65, bsc * 0.65), emissive=emissive + 0.08)
         draw_fn(meshes["blood_drip"], p_draw @ mat4_translate(bx_s, by_s, bz_s + (0.025 if bz_s > 0 else -0.025)), emissive=emissive + 0.08)
 
-    # 2. Leaner upper muscular gorilla chest half + bloody hollowed-out bottom rim
-    draw_fn(meshes["torso_upper"], u_draw, emissive=emissive)
+    # 2. Leaner upper muscular gorilla chest half + bloody hollowed-out bottom rim (coily plush hair!)
+    draw_fn(meshes["torso_upper"], u_draw, emissive=emissive, fur="ham_curl")
     draw_fn(meshes["chest_gore_rim"], u_draw, emissive=emissive + 0.06)
+    # 3D sculpted corkscrew wool-coil tufts along his shoulders & back!
+    if "coil_tuft" in meshes:
+        for ci, (cx, cy, cz, crx, crz, csc) in enumerate((
+            (-0.24, 0.90, 0.02, 0.25, 0.85, 1.05), (0.24, 0.90, 0.02, 0.25, -0.85, 1.05),
+            (-0.18, 0.94, -0.10, -0.55, 0.50, 0.95), (0.18, 0.94, -0.10, -0.55, -0.50, 0.95),
+            (0.0, 0.92, -0.18, -0.95, 0.0, 1.00), (-0.26, 0.78, -0.06, -0.20, 1.10, 0.88),
+            (0.26, 0.78, -0.06, -0.20, -1.10, 0.88),
+        )):
+            cbob = float(np.sin(t * 7.5 + ci * 1.4)) * 0.14
+            draw_fn(
+                meshes["coil_tuft" if ci % 2 == 0 else "coil_tuft_hi"],
+                u_draw @ mat4_translate(cx, cy, cz) @ mat4_rot_x(crx + cbob) @ mat4_rot_z(crz) @ mat4_scale(csc, csc, csc),
+                emissive=emissive,
+            )
 
     # 3. Exposed Articulated Bony Spine connecting pelvis (0, 0.25, -0.06) -> chest (0, 0.63, -0.06)!
     # Dynamically adds vertebrae & stretches taut when pelvis and upper torso separate (e.g. SLINKY_KICK)!
@@ -2467,7 +2484,9 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
         draw_fn(meshes["shoulder_delt"], u_torso @ mat4_translate(s_col * 0.29, 0.79 + sy, sz), emissive=emissive)
 
     # Articulated 2-bone muscular arms, boxer fists + claws, & springy athletic legs + clawed paws!
-    draw_limbs(draw_fn, joints, meshes, emissive=emissive)
+    def _ham_curl_draw(mesh, model, emissive=0.0, alpha=1.0, **kw):
+        draw_fn(mesh, model, emissive=emissive, alpha=alpha, fur="ham_curl", **kw)
+    draw_limbs(_ham_curl_draw, joints, meshes, emissive=emissive)
     draw_fn(meshes["fist_pad"], joints["hand_r"] @ mat4_translate(0.0, -0.02, 0.06), emissive=emissive)
     for cx_f in (-0.045, 0.0, 0.045):
         draw_fn(meshes["bear_claw"], joints["hand_r"] @ mat4_translate(cx_f, -0.055, 0.105) @ mat4_rot_x(1.35), emissive=emissive + 0.06)
@@ -2524,8 +2543,21 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
             draw_fn(meshes["neck_sinew"], n_mat, emissive=emissive)
         draw_fn(meshes["spine_spike"], n_mat @ mat4_translate(0.0, 0.0, -0.035) @ mat4_rot_x(-1.15) @ mat4_scale(0.8, 0.8, 0.8), emissive=emissive + 0.05)
 
-    # 7. Wind Waker ReDead-tapered bear head with MAULED / EATEN-OFF BLOODY SNOUT CAVITY!
-    draw_fn(meshes["head_cranium"], h_root, emissive=emissive)
+    # 7. Wind Waker ReDead-tapered bear head with MAULED / EATEN-OFF BLOODY SNOUT CAVITY + Coily Hair!
+    draw_fn(meshes["head_cranium"], h_root, emissive=emissive, fur="ham_curl")
+    if "coil_tuft" in meshes:
+        for ci, (cx, cy, cz, crx, crz, csc) in enumerate((
+            (0.0, 0.25, 0.02, 0.15, 0.0, 1.12), (-0.09, 0.24, 0.04, 0.22, 0.48, 0.96),
+            (0.09, 0.24, 0.04, 0.22, -0.48, 0.96), (-0.15, 0.16, -0.04, -0.35, 0.92, 0.88),
+            (0.15, 0.16, -0.04, -0.35, -0.92, 0.88), (0.0, 0.22, -0.12, -0.85, 0.0, 0.95),
+            (-0.14, 0.06, 0.04, 0.20, 1.15, 0.82), (0.14, 0.06, 0.04, 0.20, -1.15, 0.82),
+        )):
+            cbob = float(np.sin(t * 8.2 + ci * 1.9)) * 0.16
+            draw_fn(
+                meshes["coil_tuft_hi" if ci % 2 == 0 else "coil_tuft"],
+                h_root @ mat4_translate(cx, cy, cz) @ mat4_rot_x(crx + cbob) @ mat4_rot_z(crz) @ mat4_scale(csc, csc, csc),
+                emissive=emissive,
+            )
     # Jagged crimson rim + deep dark-red bloody cavity hole where his snout used to be
     _hole_m = h_root @ mat4_translate(0.0, 0.075, 0.145) @ mat4_rot_x(np.pi * 0.50)
     draw_fn(meshes["snout_gore_rim"], _hole_m, emissive=emissive + 0.08)
@@ -2617,7 +2649,8 @@ def pick_ham_bear_move(actor: dict, dist: float, rng) -> str:
     return "TURKEY_JAB"
 
 
-from combat_actor import ActorSpec  # noqa: E402
+from combat_actor import ActorSpec
+from fur_fx import make_corkscrew_coil_mesh  # noqa: E402
 
 HAM_BEAR_SPEC = ActorSpec(
     name="ham_bear",

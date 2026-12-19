@@ -787,13 +787,13 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
     # Traveling vertical fever-pulse wave (y_band sweeping 0.0 -> 1.2)
     fever_y = (t * (1.15 if phase2 else 0.75)) % 1.45 - 0.10
     fever_em = 0.14 * wave_amp * (0.5 + 0.5 * float(np.sin(t * 9.5)))
-    draw_fn(meshes["pelvis"], p_root @ mat4_scale(pel_sx, 1.0, pel_sz), emissive=emissive + fever_em)
-    draw_fn(meshes["torso_upper"], u_torso @ mat4_scale(tor_sx, tor_sy, tor_sz), emissive=emissive + fever_em)
+    draw_fn(meshes["pelvis"], p_root @ mat4_scale(pel_sx, 1.0, pel_sz), emissive=emissive + fever_em, fur="mole")
+    draw_fn(meshes["torso_upper"], u_torso @ mat4_scale(tor_sx, tor_sy, tor_sz), emissive=emissive + fever_em, fur="mole")
     # Flush lighter pastel ice-blue circular belly patch breathing with the peristaltic wave!
     draw_fn(meshes["belly_circle"], u_torso @ mat4_scale(tor_sx, tor_sy, tor_sz) @ mat4_translate(0.0, 0.64, 0.22), emissive=emissive + 0.06 + fever_em * 0.5)
     # Stubby bobbing Monty Mole tail behind his pelvis!
     tail_wag = float(np.sin(t * (9.5 if st == "STRUT_WALK" else 5.0))) * 0.34
-    draw_fn(meshes["mole_tail"], p_root @ mat4_translate(0.0, 0.14, -0.22) @ mat4_rot_y(tail_wag) @ mat4_rot_x(-0.88), emissive=emissive)
+    draw_fn(meshes["mole_tail"], p_root @ mat4_translate(0.0, 0.14, -0.22) @ mat4_rot_y(tail_wag) @ mat4_rot_x(-0.88), emissive=emissive, fur="mole")
 
     # Phase 2 Escalation: continuous drifting pastel-green & hot-pink spore mist rising off his boiling body!
     if phase2:
@@ -906,12 +906,14 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
                     else:
                         draw_fn(hb_real["hand"], mat4_translate(float(tip_pk[0]), float(tip_pk[1]), float(tip_pk[2])) @ mat4_rot_y(t * 14.0) @ mat4_scale(0.75, 0.75, 0.75), emissive=emissive + 0.25)
 
-    # Limbs + digging claws + thick mole feet
-    draw_limbs(draw_fn, joints, meshes, emissive=emissive)
+    # Limbs + digging claws + thick mole feet (coated in soft short velvety mole fur!)
+    def _mole_fur_draw(mesh, model, emissive=0.0, alpha=1.0, **kw):
+        draw_fn(mesh, model, emissive=emissive, alpha=alpha, fur="mole", **kw)
+    draw_limbs(_mole_fur_draw, joints, meshes, emissive=emissive)
     for ft_k in ("foot_l", "foot_r"):
         if ft_k in joints:
             fm = joints[ft_k]
-            draw_fn(meshes["foot"], fm @ mat4_translate(0.0, -0.02, 0.06), emissive=emissive)
+            draw_fn(meshes["foot"], fm @ mat4_translate(0.0, -0.02, 0.06), emissive=emissive, fur="mole")
             draw_fn(meshes["foot_pad"], fm @ mat4_translate(0.0, 0.025, 0.11) @ mat4_scale(0.95, 0.55, 1.25), emissive=emissive + 0.06)
             for cx in (-0.06, 0.0, 0.06):
                 draw_fn(meshes["claw"], fm @ mat4_translate(cx, -0.02, 0.24) @ mat4_rot_x(1.35), emissive=emissive)
@@ -919,7 +921,7 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
     # 2. Iconic Monty Mole Head w/ eerie Silent Hill snap-twitch + Phase 2 hot-pink glowing ^ ^ eyes!
     h_tw_v, h_tw_s = _mole_sh_glitch(t, slot_dur=0.28 if not phase2 else 0.20, prob=0.26 if not phase2 else 0.44, seed=73)
     h_draw = h_root @ mat4_rot_y(h_tw_v * 0.42) @ mat4_rot_z(h_tw_s * 0.24)
-    draw_fn(meshes["head"], h_draw, emissive=emissive)
+    draw_fn(meshes["head"], h_draw, emissive=emissive, fur="mole")
     draw_fn(meshes["nose"], h_draw @ mat4_translate(0.0, 0.20, 0.23), emissive=emissive + 0.08)
     for sx in (-1.0, 1.0):
         draw_fn(meshes["cheek"], h_draw @ mat4_translate(sx * 0.115, 0.12, 0.195), emissive=emissive + 0.05)
