@@ -194,8 +194,8 @@ def build_mr_mole_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> d
     ], segs=8, color=mole_gold))
     squint_eye_p2 = upload_mesh(make_box(0.078, 0.022, 0.022, (1.00, 0.55, 0.86)))
     slash_ribbon = upload_mesh(make_lathe([
-        (0.068, 0.0), (0.078, -0.5), (0.068, -1.0),
-    ], segs=5, color=(1.00, 0.76, 0.94), rx_scale=1.4, rz_scale=0.32))
+        (0.018, 0.0), (0.026, -0.5), (0.014, -1.0),
+    ], segs=5, color=(1.00, 0.72, 0.94), rx_scale=1.25, rz_scale=0.35))
     spore_mote_g = upload_mesh(make_octa_puff(0.045, (0.68, 0.98, 0.72)))
     spore_mote_p = upload_mesh(make_octa_puff(0.045, (1.00, 0.62, 0.88)))
 
@@ -969,7 +969,7 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
             sh_pos = (sm @ np.array([0.0, sh_y, 0.04, 1.0], dtype=np.float32))[:3]
             _draw_falcon_glint(draw_fn, meshes, sh_pos, 0.52 * sh_env, t, alpha=0.85 * sh_env)
 
-        # Melee Marth-style translucent pastel-pink sword swing ribbon trails!
+        # Soft gossamer Melee-style pastel-pink sword motion streak (only on fast high-speed swings, never thick noodles!)
         if actor is not None:
             tr_k = "_sw_tr_r" if hi_idx == 0 else "_sw_tr_l"
             hist = actor.get(tr_k)
@@ -977,19 +977,17 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
                 hist = []
                 actor[tr_k] = hist
             tip_now = (sm @ np.array([0.0, 1.72, 0.0, 1.0], dtype=np.float32))[:3]
-            mid_now = (sm @ np.array([0.0, 1.05, 0.0, 1.0], dtype=np.float32))[:3]
             if is_sw_active and not is_burrow_dive:
-                hist.append((tip_now, mid_now))
-                if len(hist) > 5:
+                hist.append(tip_now)
+                if len(hist) > 3:
                     hist.pop(0)
                 for h_i in range(len(hist) - 1):
-                    p_t0, p_m0 = hist[h_i]
-                    p_t1, p_m1 = hist[h_i + 1]
+                    p_t0 = hist[h_i]
+                    p_t1 = hist[h_i + 1]
                     seg_d = float(np.linalg.norm(p_t1 - p_t0))
-                    if 0.14 < seg_d < 3.2:
-                        fade_tr = ((h_i + 1) / float(len(hist))) * 0.62
-                        draw_fn(meshes["slash_ribbon"], make_limb_mat(p_t0, p_t1, 1.0), emissive=1.55, alpha=fade_tr)
-                        draw_fn(meshes["pink_ring_seg"], make_limb_mat(p_m0, p_m1, 1.0), emissive=1.35, alpha=fade_tr * 0.72)
+                    if 0.42 < seg_d < 3.0:
+                        fade_tr = ((h_i + 1) / float(len(hist))) * 0.24
+                        draw_fn(meshes["slash_ribbon"], make_limb_mat(p_t0, p_t1, 1.0), emissive=1.35, alpha=fade_tr)
             else:
                 hist.clear()
 
