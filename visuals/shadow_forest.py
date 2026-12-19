@@ -97,6 +97,7 @@ DEMO_FIGHT_WHIP = False
 DEMO_FIGHT_SACK = False
 DEMO_FIGHT_MOLE = False
 DEMO_FIGHT_BIG = False
+DEMO_LEVEL = False
 USE_NVENC = "--no-nvenc" not in sys.argv
 for _ai, _arg in enumerate(sys.argv[1:], 1):
     if _arg.startswith("--demo="):
@@ -138,6 +139,9 @@ for _ai, _arg in enumerate(sys.argv[1:], 1):
     elif _arg == "--demo-fight-big":
         DEMO_FIGHT = True
         DEMO_FIGHT_BIG = True
+    elif _arg == "--demo-level":
+        DEMO_FIGHT = True
+        DEMO_LEVEL = True
 MOVESET_DEMO = ("--demo" in sys.argv) or (DEMO_MOVE is not None) or DEMO_BEAR or DEMO_MINION or DEMO_WHIP or DEMO_SACK or DEMO_MOLE or DEMO_BIG
 _DEFAULT_SH_WAV = OUT_DIR / "silent_hill_dark_ambient.wav"
 WAV_PATH = str(_DEFAULT_SH_WAV if _DEFAULT_SH_WAV.exists() else (OUT_DIR / "stage15_b_bukem_dnb_extended.wav"))
@@ -146,7 +150,9 @@ for _mi, _marg in enumerate(sys.argv[1:], 1):
         WAV_PATH = _marg.split("=", 1)[1].strip()
     elif _marg == "--music" and _mi + 1 < len(sys.argv):
         WAV_PATH = sys.argv[_mi + 1].strip()
-if DEMO_FIGHT_BIG:
+if DEMO_LEVEL:
+    OUT_MP4 = str(OUT_DIR / "shadow_forest_level_demo.mp4")
+elif DEMO_FIGHT_BIG:
     OUT_MP4 = str(OUT_DIR / "teehee_vs_mr_big.mp4")
 elif DEMO_FIGHT_MOLE:
     OUT_MP4 = str(OUT_DIR / "teehee_vs_mr_mole.mp4")
@@ -181,7 +187,9 @@ if "--out" in sys.argv:
 
 W, H = 960, 720
 FPS = 30
-if DEMO_FIGHT:
+if DEMO_LEVEL:
+    DURATION = 130.0
+elif DEMO_FIGHT:
     DURATION = 16.0
 elif DEMO_BIG:
     DURATION = 17.2
@@ -1101,6 +1109,67 @@ def make_boss_hud_image(name: str, hp: float, max_hp: float = 260.0, hp_trail: f
     return im
 
 
+def make_estus_hotdog_hud_image(count: int) -> Image.Image:
+    """Dark Souls bottom-left quick-item Estus slot featuring a glowing Hot Dog icon + charge count!"""
+    im = Image.new("RGBA", (112, 128), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    has_dog = count > 0
+
+    # 1. Dark Souls ornate vertical item slot frame (obsidian fill + antique gold double border)
+    fx0, fy0, fx1, fy1 = 10, 6, 102, 104
+    d.rectangle([fx0 - 2, fy0 - 2, fx1 + 2, fy1 + 2], fill=(10, 8, 16, 225), outline=(112, 86, 52, 235), width=2)
+    d.rectangle([fx0, fy0, fx1, fy1], fill=(22, 16, 28, 220), outline=(212, 174, 108, 248), width=2)
+    # Corner filigree ticks (classic Dark Souls diamond frame corners)
+    for cx, cy in ((fx0, fy0), (fx1, fy0), (fx0, fy1), (fx1, fy1)):
+        d.rectangle([cx - 3, cy - 3, cx + 3, cy + 3], fill=(238, 204, 136, 255))
+
+    # 2. Subtle warm Estus amber aura behind the hot dog when charges > 0
+    if has_dog:
+        d.ellipse([22, 20, 90, 88], fill=(242, 168, 56, 48))
+        d.ellipse([30, 28, 82, 80], fill=(255, 204, 88, 56))
+
+    # 3. Diagonal Hot Dog Icon (drawn on supersampled rotated layer for crisp tilted silhouette!)
+    hd = Image.new("RGBA", (96, 96), (0, 0, 0, 0))
+    hd_d = ImageDraw.Draw(hd)
+    bun_back  = (208, 152, 78, 255) if has_dog else (106, 96, 86, 210)
+    bun_front = (238, 188, 110, 255) if has_dog else (124, 114, 104, 210)
+    bun_rim   = (132, 82, 34, 255) if has_dog else (64, 58, 54, 210)
+    dog_col   = (196, 62, 42, 255) if has_dog else (96, 72, 68, 210)
+    dog_hi    = (236, 108, 82, 255) if has_dog else (122, 98, 94, 210)
+    grill_col = (112, 26, 18, 230) if has_dog else (58, 44, 42, 180)
+    must_col  = (255, 216, 48, 255) if has_dog else (138, 128, 86, 190)
+
+    # Back bun pillow
+    hd_d.rounded_rectangle([14, 30, 82, 62], radius=14, fill=bun_back, outline=bun_rim, width=2)
+    # Grilled frankfurter sausage protruding slightly past both bun ends!
+    hd_d.rounded_rectangle([6, 36, 90, 56], radius=10, fill=dog_col, outline=(104, 24, 16, 255), width=2)
+    hd_d.rounded_rectangle([12, 39, 84, 44], radius=3, fill=dog_hi)
+    # Diagonal grill marks across the sausage
+    for gx in (24, 40, 56, 72):
+        hd_d.line([(gx, 38), (gx - 4, 50)], fill=grill_col, width=2)
+    # Front bun lip cradling the bottom half
+    hd_d.rounded_rectangle([16, 48, 80, 68], radius=11, fill=bun_front, outline=bun_rim, width=2)
+    # Classic bright yellow mustard zigzag squiggle right along the sausage!
+    m_pts = [(16, 46), (23, 40), (31, 49), (39, 40), (47, 49), (55, 40), (63, 49), (71, 40), (79, 46)]
+    hd_d.line(m_pts, fill=must_col, width=4, joint="curve")
+
+    hd_rot = hd.rotate(38, resample=Image.BICUBIC)
+    im.alpha_composite(hd_rot, (8, 7))
+
+    # 4. Crisp Dark Souls charge count in the bottom-right corner of the frame
+    f_num = _load_font(26, serif=True)
+    num_s = str(max(0, int(count)))
+    nx, ny = (74 if count < 10 else 64), 72
+    d.text((nx + 2, ny + 2), num_s, font=f_num, fill=(6, 4, 10, 245))
+    d.text((nx, ny), num_s, font=f_num, fill=(252, 244, 224, 255) if has_dog else (150, 142, 146, 220))
+
+    # 5. Subtle Dark Souls item name strip below the frame
+    f_lbl = _load_font(13, serif=True)
+    d.rectangle([10, 108, 102, 125], fill=(12, 8, 18, 210), outline=(156, 124, 78, 195), width=1)
+    d.text((22, 109), "HOT DOG", font=f_lbl, fill=(244, 226, 196, 245))
+    return im
+
+
 def make_fairy_wing_mesh(length=0.28, width=0.11, col=(1.0, 0.88, 0.96)):
     """Detailed sculpted teardrop dragonfly fairy wing with delicate inner vein ribs!"""
     pts_top = []
@@ -1668,6 +1737,17 @@ def main():
     ], dtype=np.float32))
     tex_boss_hud = ctx.texture((640, 66), 4, make_boss_hud_image("HAM-BEAR, THE TURKEY MAULER", 260.0, 260.0).tobytes())
     tex_boss_hud.filter = (moderngl.LINEAR, moderngl.LINEAR)
+    estus_hud_quad = upload_mesh(np.array([
+        -0.95, -0.94, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
+        -0.76, -0.94, 0.0,  0, 0, 1,  1, 1,  1, 1, 1,
+        -0.76, -0.66, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
+        -0.95, -0.94, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
+        -0.76, -0.66, 0.0,  0, 0, 1,  1, 0,  1, 1, 1,
+        -0.95, -0.66, 0.0,  0, 0, 1,  0, 0,  1, 1, 1,
+    ], dtype=np.float32))
+    tex_estus_hud = ctx.texture((112, 128), 4, make_estus_hotdog_hud_image(5).tobytes())
+    tex_estus_hud.filter = (moderngl.LINEAR, moderngl.LINEAR)
+    last_estus_hud = -1
 
     # Zombie Crumbin Meshes (rotting corpse-lavender-gray blob, bruised slate-teal belly, sickly zombie eyes & faded mane!)
     uni_upper_body = upload_mesh(make_lathe([
@@ -2074,7 +2154,31 @@ def main():
     prev_blade_base = None
     prev_blade_tip = None
     estus_flasks = 0
-    if DEMO_FIGHT:
+    level_stages = []
+    level_stage_idx = 0
+    level_stage_t = 0.0
+    if DEMO_LEVEL:
+        player_hp = max_hp
+        player_hp_trail = max_hp
+        estus_flasks = 8
+        tex_hud.write(make_hud_hearts_image(player_hp, max_hp, player_stamina, max_stamina, hp_trail=player_hp_trail).tobytes())
+        level_stages = [
+            ("STAGE 1/6: MR. MINION", MR_MINION_SPEC, mr_minion_meshes, 45),
+            ("STAGE 2/6: MR. BIG", MR_BIG_SPEC, mr_big_meshes, 55),
+            ("STAGE 3/6: CANDLE-WRAITH (BAG & STICK)", CANDLE_SACK_SPEC, candle_wraith_meshes, 55),
+            ("STAGE 4/6: CANDLE-WRAITH (FLAIL & WREATH)", CANDLE_WHIP_SPEC, candle_wraith_meshes, 60),
+            ("STAGE 5/6: HAM BEAR", HAM_BEAR_SPEC, ham_bear_meshes, 75),
+            ("FINAL BOSS: MR. MOLE", MR_MOLE_SPEC, mr_mole_meshes, 160),
+        ]
+        _ls_name, _ls_spec, _ls_meshes, _ls_hp = level_stages[0]
+        _hb0 = spawn_actor(_ls_spec, 0.0, -24.0, 0.0, terrain_h, _ls_meshes)
+        _hb0["max_hp"] = _ls_hp
+        _hb0["hp"] = _ls_hp
+        _hb0["hp_trail"] = float(_ls_hp)
+        _hb0["allow_death"] = True
+        generic_enemies.append(_hb0)
+        print(f"  [0.0s] {_ls_name} spawned (HP {_ls_hp}) at z=-24.0", flush=True)
+    elif DEMO_FIGHT:
         player_hp = max_hp
         player_hp_trail = max_hp
         tex_hud.write(make_hud_hearts_image(player_hp, max_hp, player_stamina, max_stamina, hp_trail=player_hp_trail).tobytes())
@@ -6176,6 +6280,11 @@ def main():
             _is_hvy_p = (ai_state in HEAVY_ATTACK_STATES) if (show_player and show_slash) else False
             _is_lnch_p = (ai_state in ("HEAVY_VERTICAL", "HEAVY_HORIZONTAL")) if (show_player and show_slash) else False
             _p_dmg = (equipped_weapon["heavy_dmg"] if _is_hvy_p else equipped_weapon["light_dmg"]) * (6 if DEMO_FIGHT else 1) * player_stats.attack_mult(equipped_weapon, two_handed=True)
+            if DEMO_LEVEL:
+                level_stage_t += dt_p
+                _p_dmg *= 1.55
+                if level_stage_idx < len(level_stages) - 1 and level_stage_t > 16.0:
+                    _p_dmg += 40.0
             _p_poise = (equipped_weapon["heavy_poise_dmg"] if _is_hvy_p else equipped_weapon["light_poise_dmg"]) * player_stats.poise_dmg_mult(two_handed=True)
             _p_guard = (ai_state == "GUARD")
             _p_parry = (ai_state == "GUARD" and ai_timer < player_stats.parry_window)
@@ -6318,6 +6427,51 @@ def main():
                         ai_start_pos = np.array([ai_px, ai_pz], dtype=np.float32)
                         ai_move_dir = np.array([_kdx / _kd, _kdz / _kd], dtype=np.float32)
                     _p_vuln = False
+            if DEMO_LEVEL:
+                _defeated = [ge for ge in generic_enemies if ge["hp"] <= 0]
+                if _defeated:
+                    for _dg in _defeated:
+                        _dx_k, _dz_k = _dg["x"], _dg["z"]
+                        _dy_k = terrain_h(_dx_k, _dz_k) + 0.65
+                        slowmo_timer = max(slowmo_timer, 0.28)
+                        cam_zoom_punch = max(cam_zoom_punch, 0.85)
+                        sfx_events.append(("hit_heavy", i / FPS))
+                        shockwaves.append({
+                            "pos": np.array([_dx_k, terrain_h(_dx_k, _dz_k) + 0.10, _dz_k], dtype=np.float32),
+                            "age": 0.0, "life": 0.58, "max_r": 3.8, "col": (1.0, 0.86, 0.52),
+                        })
+                        for _ in range(18):
+                            spark_puffs.append({
+                                "pos": np.array([_dx_k + float(rng.uniform(-0.35, 0.35)), _dy_k + float(rng.uniform(-0.2, 0.8)), _dz_k + float(rng.uniform(-0.35, 0.35))], dtype=np.float32),
+                                "vel": np.array([float(rng.uniform(-3.2, 3.2)), float(rng.uniform(1.6, 4.8)), float(rng.uniform(-3.2, 3.2))], dtype=np.float32),
+                                "age": 0.0, "life": 0.62,
+                            })
+                    generic_enemies = [ge for ge in generic_enemies if ge["hp"] > 0]
+                    if not generic_enemies:
+                        # Stage cleared! Breather heal + advance down the Shadow Forest trail to the next encounter!
+                        player_hp = min(max_hp, player_hp + max_hp * 0.48)
+                        player_stamina = max_stamina
+                        estus_flasks = min(8, estus_flasks + 1)
+                        level_stage_idx += 1
+                        level_stage_t = 0.0
+                        if level_stage_idx < len(level_stages):
+                            _ls_name, _ls_spec, _ls_meshes, _ls_hp = level_stages[level_stage_idx]
+                            _nx = float(np.clip(ai_px + rng.uniform(-2.2, 2.2), -5.0, 5.0))
+                            _nz = ai_pz - 12.5
+                            _ng = spawn_actor(_ls_spec, _nx, _nz, 0.0, terrain_h, _ls_meshes)
+                            _ng["max_hp"] = _ls_hp
+                            _ng["hp"] = _ls_hp
+                            _ng["hp_trail"] = float(_ls_hp)
+                            _ng["allow_death"] = True
+                            if _ls_spec.is_boss:
+                                boss_hp_trail = float(_ls_hp)
+                                last_boss_hp = int(_ls_hp)
+                                last_boss_tr = int(_ls_hp)
+                                tex_boss_hud.write(make_boss_hud_image(_ls_spec.display_name or "BOSS", float(_ls_hp), float(_ls_hp)).tobytes())
+                            generic_enemies.append(_ng)
+                            print(f"  [{i / FPS:.1f}s] Stage {level_stage_idx} CLEARED! Spawning {_ls_name} (HP {_ls_hp}) at ({_nx:.1f}, {_nz:.1f})", flush=True)
+                        else:
+                            print(f"  [{i / FPS:.1f}s] LEVEL COMPLETE! All 6 encounters including Boss Mr. Mole defeated!", flush=True)
 
         if show_player and show_slash:
             prev_blade_base = socket_world_pos(tj, "weapon_r_raw", (0.0, 0.28, 0.0))
@@ -6534,6 +6688,12 @@ def main():
 
         ctx.disable(moderngl.DEPTH_TEST)
         draw(hud_quad, mat4_identity(), tex=tex_hud, is_hud=1)
+        # Bottom-Left Dark Souls Quick-Item Slot: Hot Dog Estus Flask counter!
+        if DEMO_FIGHT or DEMO_LEVEL:
+            if estus_flasks != last_estus_hud:
+                tex_estus_hud.write(make_estus_hotdog_hud_image(estus_flasks).tobytes())
+                last_estus_hud = estus_flasks
+            draw(estus_hud_quad, mat4_identity(), tex=tex_estus_hud, is_hud=1)
         # Bottom-Center Dark Souls Boss HP Bar (only for true bosses with spec.is_boss=True!)
         if DEMO_FIGHT and generic_enemies and generic_enemies[0]["spec"].is_boss:
             _b0 = generic_enemies[0]

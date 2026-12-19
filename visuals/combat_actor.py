@@ -385,14 +385,16 @@ def render_and_collide_actor(
         b_base = socket_world_pos(tj, "weapon_r_raw", (0.0, 0.28, 0.0))
         b_tip  = socket_world_pos(tj, "weapon_r_raw", (0.0, 1.96, 0.0))
         ap0    = socket_world_pos(aj, "pelvis")
-        ap1    = socket_world_pos(aj, "head")
+        ap1    = socket_world_pos(aj, "head").copy()
+        # Ensure short action-chibi enemies (Mr. Minion, Mr. Big) can be hit cleanly by horizontal greatsword swings!
+        ap1[1] = max(float(ap1[1]), float(ap0[1]) + 0.92)
         hit_ok, hit_pt = swept_capsule_hit(
             b_base, b_tip, ap0, ap1,
-            0.14 + spec.body_capsule_radius * sc,
+            0.16 + max(0.28, spec.body_capsule_radius * sc),
             prev_blade_base, prev_blade_tip,
         )
         if hit_ok:
-            actor["hp"] = max(20, actor["hp"] - player_dmg)
+            actor["hp"] = max(0 if actor.get("allow_death", False) else 20, actor["hp"] - player_dmg)
             _poise_mult = 0.35 if (meta.get("hyper_armor", False) and actor["u"] >= 0.22) else 1.0
             actor["poise"] -= player_poise_dmg * _poise_mult
             actor["emissive"] = 0.95
