@@ -9,6 +9,7 @@ with seamless 3D object-space strand hashing (zero UV seams!):
 import math
 import numpy as np
 import moderngl
+from PIL import Image, ImageDraw
 
 
 FUR_VERT = """
@@ -114,11 +115,16 @@ void main() {
 
     // Deep velvety root AO -> bright plush tips + soft Fresnel velvet sheen!
     vec3 N = normalize(v_norm);
+    // For coily sherpa wool, perturb the normal per-clump so every chunky curl catches directional light & shadow!
+    if (u_curl > 0.01) {
+        vec3 clump_off = (f - jitter) / max(0.05, taper);
+        N = normalize(N + clump_off * 0.72);
+    }
     vec3 V = normalize(u_cam_pos - v_world_pos);
     vec3 L = normalize(vec3(0.3, 0.9, 0.4));
-    float wrap = clamp(dot(N, L) * 0.55 + 0.45, 0.0, 1.0);
-    float ao = mix(0.46, 1.12, pow(v_h, 0.72));
-    float velvet_rim = pow(1.0 - max(dot(N, V), 0.0), 2.2) * (0.28 + 0.52 * v_h);
+    float wrap = clamp(dot(N, L) * 0.58 + 0.42, 0.0, 1.0);
+    float ao = mix(0.42, 1.15, pow(v_h, 0.68));
+    float velvet_rim = pow(1.0 - max(dot(N, V), 0.0), 2.1) * (0.30 + 0.55 * v_h);
 
     // Subtle per-strand color variation so the coat feels alive & tactile
     vec3 strand_col = v_col * (0.90 + 0.20 * rnd.x);
@@ -146,12 +152,12 @@ FUR_PRESETS = {
         "rim_col": (0.78, 0.88, 1.00),
     },
     "ham_curl": {
-        "shells": 9,
-        "fur_len": 0.072,
-        "density": 22.0,
-        "curl": 1.85,
-        "thickness": 0.66,
-        "rim_col": (1.00, 0.82, 0.92),
+        "shells": 12,
+        "fur_len": 0.088,
+        "density": 13.5,
+        "curl": 2.05,
+        "thickness": 0.88,
+        "rim_col": (1.00, 0.84, 0.94),
     },
 }
 
@@ -263,3 +269,55 @@ def make_corkscrew_coil_mesh(
             for p in (p00, p10, p11, p00, p11, p01):
                 verts.extend([p[0], p[1], p[2], p[3], p[4], p[5], 0.5, 0.5, p[6][0], p[6][1], p[6][2]])
     return np.array(verts, dtype=np.float32)
+
+
+def make_sherpa_curl_texture(size: int = 256, seed: int = 515) -> Image.Image:
+    """Seamless 256x256 procedural curly teddy-bear / sherpa wool base texture (Option 1)."""
+    # Deep shadowed wool-crevice base so curls pop with crisp tactile contrast!
+    im = Image.new("RGB", (size, size), (128, 120, 138))
+    d = ImageDraw.Draw(im)
+    rng = np.random.default_rng(seed)
+
+    # Tile-wrap 280 overlapping C-shaped & spiral wool curls with dark dimple cores + lit ridges
+    for _ in range(280):
+        cx = float(rng.uniform(0.0, size))
+        cy = float(rng.uniform(0.0, size))
+        r = float(rng.uniform(7.0, 15.0))
+        a0 = float(rng.uniform(0.0, 360.0))
+        span = float(rng.uniform(190.0, 290.0))
+        w_curl = int(rng.uniform(3, 6))
+        shade = float(rng.uniform(0.86, 1.14))
+        c_shad = (int(min(255, 108 * shade)), int(min(255, 98 * shade)), int(min(255, 118 * shade)))
+        c_mid  = (int(min(255, 206 * shade)), int(min(255, 198 * shade)), int(min(255, 216 * shade)))
+        c_hi   = (int(min(255, 246 * shade)), int(min(255, 238 * shade)), int(min(255, 252 * shade)))
+
+        for ox in (-size, 0, size):
+            for oy in (-size, 0, size):
+                x, y = cx + ox, cy + oy
+                if x < -r * 2 or x > size + r * 2 or y < -r * 2 or y > size + r * 2:
+                    continue
+                # Dark crevice shadow ring under the curl
+                d.ellipse([x - r, y - r, x + r, y + r], fill=c_shad)
+                # Chunky curved wool lock arc
+                d.arc([x - r * 0.88, y - r * 0.88, x + r * 0.88, y + r * 0.88], start=a0, end=a0 + span, fill=c_mid, width=w_curl)
+                # Soft bright top-lit sherpa highlight ridge
+                d.arc([x - r * 0.72, y - r * 0.72 - 1.5, x + r * 0.72, y + r * 0.72 - 1.5], start=a0 + 20, end=a0 + span - 25, fill=c_hi, width=max(2, w_curl - 2))
+    return im
+
+
+def displace_sherpa_bumps(verts: np.ndarray, amp: float = 0.020, freq: float = 22.0) -> np.ndarray:
+    """Organic 3D woolly curl-bump vertex displacement along normals (Option 3)."""
+    v = verts.reshape(-1, 11).copy()
+    px, py, pz = v[:, 0], v[:, 1], v[:, 2]
+    nx, ny, nz = v[:, 3], v[:, 4], v[:, 5]
+    # Multi-frequency 3D sinusoidal sherpa lumps
+    b1 = np.sin(px * freq + py * (freq * 0.85)) * np.cos(pz * freq - py * (freq * 0.65))
+    b2 = np.sin(pz * (freq * 1.45) + px * (freq * 1.15) + 1.7) * 0.55
+    disp = (b1 + b2) * (amp * 0.65)
+    v[:, 0] += nx * disp
+    v[:, 1] += ny * disp
+    v[:, 2] += nz * disp
+    # Scale UVs cleanly so the sherpa curl texture wraps at plush teddy-bear density
+    v[:, 6] *= 2.4
+    v[:, 7] *= 2.4
+    return v.reshape(-1).astype(np.float32)

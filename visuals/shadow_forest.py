@@ -85,7 +85,7 @@ from environment_fx import (
     make_leaf_card_texture,
     make_leaf_crown_cluster,
 )
-from fur_fx import ShellFurRenderer
+from fur_fx import ShellFurRenderer, make_sherpa_curl_texture
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = REPO_ROOT / "out"
@@ -1711,6 +1711,11 @@ def main():
     navi_wing_bot = upload_mesh(make_fairy_wing_mesh(0.18, 0.08, (1.0, 0.82, 0.94)))
     heart_drop_mesh = upload_mesh(make_heart_drop_mesh())
     ham_bear_meshes = build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
+    tex_sherpa = ctx.texture((256, 256), 3, make_sherpa_curl_texture(256, seed=515).tobytes())
+    tex_sherpa.filter = (moderngl.LINEAR, moderngl.LINEAR)
+    tex_sherpa.repeat_x = True
+    tex_sherpa.repeat_y = True
+    ham_bear_meshes["sherpa_tex"] = tex_sherpa
     mr_minion_meshes = build_mr_minion_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
     minion_demo_actor = {"state": "CRAB_WALK", "u": 0.0, "hit_bone": None}
     candle_wraith_meshes = build_candle_wraith_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
@@ -5766,32 +5771,33 @@ def main():
                     )
                     draw(leaf_puffs_all[p_idx], l_mat, tex=tex_leaves, emissive=0.06)
 
-        # 3b. Cute Pink Cherry Bushes scattered throughout the forest!
-        b_cx = int(np.floor(px / BUSH_CELL))
-        b_cz = int(np.floor(pz / BUSH_CELL))
-        for dbx in range(-5, 6):
-            for dbz in range(-5, 6):
-                bgx, bgz = b_cx + dbx, b_cz + dbz
-                b_info = get_bush_in_cell(bgx, bgz)
-                if b_info is None:
-                    continue
-                bx, bz, sc_b, rot_b, _ = b_info
-                if ((bx - eye[0]) * cam_fwd[0] + (bz - eye[2]) * cam_fwd[2]) < -3.0:
-                    continue
-                by = terrain_h(bx, bz) + 0.14 * sc_b
-                b_wind = np.sin(t * 2.2 + bx * 0.35 + bz * 0.30) * 0.05
-                b_root = mat4_translate(bx, by, bz) @ mat4_rot_y(rot_b) @ mat4_rot_z(b_wind) @ mat4_scale(sc_b, sc_b, sc_b)
-                # 3 overlapping fluffy pastel-green cherry bush mounds
-                draw(bush_puff_b, b_root @ mat4_translate(0.0, 0.42, 0.0) @ mat4_scale(1.05, 0.85, 1.05), tex=tex_bush_leaves, emissive=0.06)
-                draw(bush_puff_a, b_root @ mat4_translate(-0.68, 0.28, 0.30) @ mat4_scale(0.78, 0.72, 0.78), tex=tex_bush_leaves, emissive=0.05)
-                draw(bush_puff_c, b_root @ mat4_translate(0.65, 0.30, -0.25) @ mat4_scale(0.80, 0.72, 0.80), tex=tex_bush_leaves, emissive=0.06)
-                # Glossy red low-poly cherries + green stems studded on the bush!
-                for cx_o, cy_o, cz_o in [
-                    (0.0, 0.92, 0.76), (-0.75, 0.65, 0.78), (0.72, 0.68, 0.55),
-                    (0.28, 1.02, -0.58), (-0.52, 0.72, -0.68),
-                ]:
-                    draw(hat_cherry, b_root @ mat4_translate(cx_o, cy_o, cz_o) @ mat4_scale(2.1, 2.1, 2.1), emissive=0.22)
-                    draw(hat_stem, b_root @ mat4_translate(cx_o, cy_o + 0.14, cz_o) @ mat4_rot_z(0.28) @ mat4_scale(1.6, 1.4, 1.6), emissive=0.10)
+        # 3b. Cute Pink Cherry Bushes (disabled to keep the forest floor clean & uncluttered!)
+        if False:
+            b_cx = int(np.floor(px / BUSH_CELL))
+            b_cz = int(np.floor(pz / BUSH_CELL))
+            for dbx in range(-5, 6):
+                for dbz in range(-5, 6):
+                    bgx, bgz = b_cx + dbx, b_cz + dbz
+                    b_info = get_bush_in_cell(bgx, bgz)
+                    if b_info is None:
+                        continue
+                    bx, bz, sc_b, rot_b, _ = b_info
+                    if ((bx - eye[0]) * cam_fwd[0] + (bz - eye[2]) * cam_fwd[2]) < -3.0:
+                        continue
+                    by = terrain_h(bx, bz) + 0.14 * sc_b
+                    b_wind = np.sin(t * 2.2 + bx * 0.35 + bz * 0.30) * 0.05
+                    b_root = mat4_translate(bx, by, bz) @ mat4_rot_y(rot_b) @ mat4_rot_z(b_wind) @ mat4_scale(sc_b, sc_b, sc_b)
+                    # 3 overlapping fluffy pastel-green cherry bush mounds
+                    draw(bush_puff_b, b_root @ mat4_translate(0.0, 0.42, 0.0) @ mat4_scale(1.05, 0.85, 1.05), tex=tex_bush_leaves, emissive=0.06)
+                    draw(bush_puff_a, b_root @ mat4_translate(-0.68, 0.28, 0.30) @ mat4_scale(0.78, 0.72, 0.78), tex=tex_bush_leaves, emissive=0.05)
+                    draw(bush_puff_c, b_root @ mat4_translate(0.65, 0.30, -0.25) @ mat4_scale(0.80, 0.72, 0.80), tex=tex_bush_leaves, emissive=0.06)
+                    # Glossy red low-poly cherries + green stems studded on the bush!
+                    for cx_o, cy_o, cz_o in [
+                        (0.0, 0.92, 0.76), (-0.75, 0.65, 0.78), (0.72, 0.68, 0.55),
+                        (0.28, 1.02, -0.58), (-0.52, 0.72, -0.68),
+                    ]:
+                        draw(hat_cherry, b_root @ mat4_translate(cx_o, cy_o, cz_o) @ mat4_scale(2.1, 2.1, 2.1), emissive=0.22)
+                        draw(hat_stem, b_root @ mat4_translate(cx_o, cy_o + 0.14, cz_o) @ mat4_rot_z(0.28) @ mat4_scale(1.6, 1.4, 1.6), emissive=0.10)
 
         # 4. Enemies (Spawning & Attacking Pastel-Purple Unicorns!)
         for e in enemies:

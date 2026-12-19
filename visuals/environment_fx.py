@@ -517,10 +517,10 @@ class RoseBulbField:
     def __init__(self, terrain_h_fn, is_pond_fn=None, seed: int = 4242):
         rng = np.random.default_rng(seed)
         self.plants = []
-        # Place clusters beside the trail and around clearings so you walk right past them!
-        for z in np.arange(4.0, -150.0, -5.2):
+        # Place sparse landmark blooms beside the trail so the meadow stays clean & uncluttered!
+        for z in np.arange(4.0, -150.0, -9.5):
             for side in (-1.0, 1.0):
-                if rng.random() < 0.32:
+                if rng.random() < 0.45:
                     continue
                 x = side * float(rng.uniform(2.6, 11.5))
                 pz = float(z + rng.uniform(-2.0, 2.0))

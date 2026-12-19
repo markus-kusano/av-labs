@@ -202,18 +202,18 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
     blood_fresh = (0.68, 0.06, 0.14)  # Wet crimson blood stains & drips
     flesh_torn  = (0.58, 0.14, 0.22)  # Hanging ragged torn flesh tendrils (swamp-tree vines!)
 
-    # DECREPIT REDEAD SPLIT BODY (gaunt, lean upper chest + leaner bony pelvis, wide-open spine cavity y=0.28..0.62!):
-    torso_upper = upload_mesh(make_lathe([
+    # DECREPIT REDEAD SPLIT BODY (gaunt, lean upper chest + leaner bony pelvis, bumpy sherpa woolly silhouette!):
+    torso_upper = upload_mesh(displace_sherpa_bumps(make_lathe([
         (0.20, 0.62), (0.25, 0.70), (0.26, 0.81), (0.19, 0.91), (0.09, 0.96)
-    ], segs=10, color=fur_light, rx_scale=1.06, rz_scale=0.90))
+    ], segs=14, color=fur_light, rx_scale=1.06, rz_scale=0.90), amp=0.022, freq=22.0))
     chest_gore_rim = upload_mesh(make_lathe([
         (0.19, 0.59), (0.22, 0.63), (0.17, 0.66)
     ], segs=9, color=blood_dark, rx_scale=1.04, rz_scale=0.88))
 
     # Leaner decrepit ReDead pelvis (keeps subtle tapered pear shape without blocking arms!)
-    torso_lower = upload_mesh(make_lathe([
+    torso_lower = upload_mesh(displace_sherpa_bumps(make_lathe([
         (0.16, 0.00), (0.24, 0.13), (0.26, 0.23), (0.21, 0.29)
-    ], segs=10, color=fur_mid, rx_scale=1.02, rz_scale=0.96))
+    ], segs=14, color=fur_mid, rx_scale=1.02, rz_scale=0.96), amp=0.022, freq=22.0))
     pelvis_gore_rim = upload_mesh(make_lathe([
         (0.20, 0.26), (0.23, 0.30), (0.12, 0.24), (0.03, 0.21)
     ], segs=9, color=blood_dark, rx_scale=1.00, rz_scale=0.94))
@@ -247,18 +247,18 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
     ], segs=5, color=blood_fresh, rz_scale=0.55))
 
     # Muscular gorilla shoulders (deltoids), sculpted biceps, thick forearms, chunky boxer fists & bone-ivory claws!
-    shoulder_delt = upload_mesh(make_lathe([
+    shoulder_delt = upload_mesh(displace_sherpa_bumps(make_lathe([
         (0.022, 0.105), (0.112, 0.045), (0.118, -0.020), (0.088, -0.085), (0.020, -0.108)
-    ], segs=8, color=fur_light, rx_scale=1.08, rz_scale=1.02))
-    upper_arm = upload_mesh(make_lathe([
+    ], segs=10, color=fur_light, rx_scale=1.08, rz_scale=1.02), amp=0.016, freq=24.0))
+    upper_arm = upload_mesh(displace_sherpa_bumps(make_lathe([
         (0.100, 0.0), (0.118, -0.10), (0.110, -0.22), (0.082, -0.34)
-    ], segs=8, color=fur_light, rx_scale=1.06, rz_scale=0.98))
+    ], segs=10, color=fur_light, rx_scale=1.06, rz_scale=0.98), amp=0.016, freq=24.0))
     elbow = upload_mesh(make_lathe([
         (0.015, 0.072), (0.072, 0.025), (0.072, -0.025), (0.015, -0.072)
     ], segs=8, color=fur_mid))
-    forearm = upload_mesh(make_lathe([
+    forearm = upload_mesh(displace_sherpa_bumps(make_lathe([
         (0.092, 0.0), (0.114, -0.10), (0.102, -0.22), (0.082, -0.33)
-    ], segs=8, color=fur_mid, rx_scale=1.05, rz_scale=1.02))
+    ], segs=10, color=fur_mid, rx_scale=1.05, rz_scale=1.02), amp=0.016, freq=24.0))
     fist = upload_mesh(make_lathe([
         (0.022, 0.115), (0.112, 0.055), (0.125, -0.020), (0.098, -0.095), (0.020, -0.122)
     ], segs=8, color=fur_dark, rx_scale=1.06, rz_scale=1.12))
@@ -267,15 +267,15 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
     ], segs=8, color=pink_soft, rx_scale=1.08, rz_scale=0.82))
 
     # Leaner springy athletic legs + sculpted rounded bear paws + bone-ivory claws!
-    thigh = upload_mesh(make_lathe([
+    thigh = upload_mesh(displace_sherpa_bumps(make_lathe([
         (0.108, 0.0), (0.112, -0.12), (0.094, -0.24), (0.074, -0.35)
-    ], segs=8, color=fur_mid, rx_scale=0.98, rz_scale=1.08))
+    ], segs=10, color=fur_mid, rx_scale=0.98, rz_scale=1.08), amp=0.016, freq=24.0))
     knee = upload_mesh(make_lathe([
         (0.015, 0.070), (0.072, 0.025), (0.072, -0.025), (0.015, -0.070)
     ], segs=8, color=fur_light))
-    shin = upload_mesh(make_lathe([
+    shin = upload_mesh(displace_sherpa_bumps(make_lathe([
         (0.082, 0.0), (0.096, -0.12), (0.086, -0.24), (0.072, -0.36)
-    ], segs=8, color=fur_dark, rx_scale=0.98, rz_scale=1.06))
+    ], segs=10, color=fur_dark, rx_scale=0.98, rz_scale=1.06), amp=0.016, freq=24.0))
     foot_paw = upload_mesh(make_lathe([
         (0.064, -0.08), (0.094, 0.02), (0.106, 0.13), (0.086, 0.21), (0.024, 0.25)
     ], segs=8, color=fur_dark, rx_scale=1.12, rz_scale=0.55))
@@ -287,9 +287,9 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
     ], segs=5, color=flesh_torn, rz_scale=0.55))
 
     # Wind Waker ReDead-tapered spindly-base bear head with MAULED / EATEN-OFF BLOODY SNOUT HOLE!
-    head_cranium = upload_mesh(make_lathe([
+    head_cranium = upload_mesh(displace_sherpa_bumps(make_lathe([
         (0.052, -0.04), (0.105, 0.03), (0.195, 0.13), (0.20, 0.24), (0.13, 0.32), (0.01, 0.35)
-    ], segs=9, color=fur_light, rx_scale=1.06, rz_scale=1.00))
+    ], segs=12, color=fur_light, rx_scale=1.06, rz_scale=1.00), amp=0.018, freq=24.0))
     snout_hole_void = upload_mesh(make_lathe([
         (0.01, 0.0), (0.088, 0.02), (0.108, 0.055), (0.072, 0.065)
     ], segs=8, color=(0.07, 0.01, 0.02), rx_scale=1.12, rz_scale=0.92))
@@ -2350,10 +2350,11 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
     u_draw = (u_torso @ _st_mat) if _has_stretch else u_torso
 
     # 1. Leaner decrepit pelvis half + bloody hollowed-out rim + shredded pink belly remnant + blood drips + tail
-    draw_fn(meshes["torso_lower"], p_draw, emissive=emissive, fur="ham_curl")
+    _stex = meshes.get("sherpa_tex")
+    draw_fn(meshes["torso_lower"], p_draw, tex=_stex, emissive=emissive, fur="ham_curl")
     draw_fn(meshes["pelvis_gore_rim"], p_draw, emissive=emissive + 0.06)
     draw_fn(meshes["belly_patch"], p_draw @ mat4_translate(0.0, 0.15, 0.20) @ mat4_scale(1.00, 0.72, 0.62), emissive=emissive + 0.03)
-    draw_fn(meshes["tail_puff"], p_draw @ mat4_translate(0.0, 0.15, -0.24), emissive=emissive, fur="ham_curl")
+    draw_fn(meshes["tail_puff"], p_draw @ mat4_translate(0.0, 0.15, -0.24), tex=_stex, emissive=emissive, fur="ham_curl")
     # Blood stains & dripping streaks hugging the leaner eaten pelvis rim
     for bx_s, by_s, bz_s, bsc in (
         (-0.14, 0.23, 0.20, 0.90), (0.13, 0.22, 0.21, 0.95), (0.01, 0.25, 0.23, 0.80),
@@ -2362,8 +2363,8 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
         draw_fn(meshes["blood_stain"], p_draw @ mat4_translate(bx_s, by_s, bz_s) @ mat4_scale(bsc, bsc * 0.65, bsc * 0.65), emissive=emissive + 0.08)
         draw_fn(meshes["blood_drip"], p_draw @ mat4_translate(bx_s, by_s, bz_s + (0.025 if bz_s > 0 else -0.025)), emissive=emissive + 0.08)
 
-    # 2. Leaner upper muscular gorilla chest half + bloody hollowed-out bottom rim (coily plush hair!)
-    draw_fn(meshes["torso_upper"], u_draw, emissive=emissive, fur="ham_curl")
+    # 2. Leaner upper muscular gorilla chest half + bloody hollowed-out bottom rim (coily plush sherpa hair!)
+    draw_fn(meshes["torso_upper"], u_draw, tex=_stex, emissive=emissive, fur="ham_curl")
     draw_fn(meshes["chest_gore_rim"], u_draw, emissive=emissive + 0.06)
     # 3D sculpted corkscrew wool-coil tufts along his shoulders & back!
     if "coil_tuft" in meshes:
@@ -2485,7 +2486,7 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
 
     # Articulated 2-bone muscular arms, boxer fists + claws, & springy athletic legs + clawed paws!
     def _ham_curl_draw(mesh, model, emissive=0.0, alpha=1.0, **kw):
-        draw_fn(mesh, model, emissive=emissive, alpha=alpha, fur="ham_curl", **kw)
+        draw_fn(mesh, model, tex=_stex, emissive=emissive, alpha=alpha, fur="ham_curl", **kw)
     draw_limbs(_ham_curl_draw, joints, meshes, emissive=emissive)
     draw_fn(meshes["fist_pad"], joints["hand_r"] @ mat4_translate(0.0, -0.02, 0.06), emissive=emissive)
     for cx_f in (-0.045, 0.0, 0.045):
@@ -2543,8 +2544,8 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
             draw_fn(meshes["neck_sinew"], n_mat, emissive=emissive)
         draw_fn(meshes["spine_spike"], n_mat @ mat4_translate(0.0, 0.0, -0.035) @ mat4_rot_x(-1.15) @ mat4_scale(0.8, 0.8, 0.8), emissive=emissive + 0.05)
 
-    # 7. Wind Waker ReDead-tapered bear head with MAULED / EATEN-OFF BLOODY SNOUT CAVITY + Coily Hair!
-    draw_fn(meshes["head_cranium"], h_root, emissive=emissive, fur="ham_curl")
+    # 7. Wind Waker ReDead-tapered bear head with MAULED / EATEN-OFF BLOODY SNOUT CAVITY + Coily Sherpa Hair!
+    draw_fn(meshes["head_cranium"], h_root, tex=_stex, emissive=emissive, fur="ham_curl")
     if "coil_tuft" in meshes:
         for ci, (cx, cy, cz, crx, crz, csc) in enumerate((
             (0.0, 0.25, 0.02, 0.15, 0.0, 1.12), (-0.09, 0.24, 0.04, 0.22, 0.48, 0.96),
@@ -2650,7 +2651,7 @@ def pick_ham_bear_move(actor: dict, dist: float, rng) -> str:
 
 
 from combat_actor import ActorSpec
-from fur_fx import make_corkscrew_coil_mesh  # noqa: E402
+from fur_fx import displace_sherpa_bumps, make_corkscrew_coil_mesh  # noqa: E402
 
 HAM_BEAR_SPEC = ActorSpec(
     name="ham_bear",
