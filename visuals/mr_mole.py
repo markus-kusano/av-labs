@@ -344,6 +344,15 @@ def _mole_sh_glitch(t: float, slot_dur: float = 0.24, prob: float = 0.34, seed: 
     return sign * env, float(np.sin(t * 95.0)) * env
 
 
+def _rogue_ham_u(t: float, idx: int, is_top: bool) -> float:
+    """Deterministic async eruption timer (returns lu in [0, 1] when firing, else -1.0)."""
+    seed_i = idx if is_top else (idx + 4)
+    period = 4.4 + (seed_i * 0.53) % 2.1
+    cyc = (t / period + seed_i * 0.27) % 1.0
+    win = 0.165  # ~0.75s independent launch + snapback
+    return (cyc / win) if cyc < win else -1.0
+
+
 def _draw_falcon_glint(draw_fn, meshes: dict, pos: np.ndarray, scale: float, t: float, alpha: float = 0.95) -> None:
     """Crisp Captain-Falcon Forward-Smash 4-point cross-star anticipation glint!"""
     if scale <= 0.05 or alpha <= 0.02:
@@ -720,6 +729,24 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
             # Completely submerged underground beneath the rumbling dirt mound!
             return
 
+    # Additive disruptive recoil jolt when independent Phase 2 Ham-Bears explode off him mid-move!
+    rogue_twist, rogue_roll, rogue_lean = 0.0, 0.0, 0.0
+    _allow_rogue = phase2 and (st not in ("HAM_BITE_LASH", "HAM_KICK_VOLLEY", "BURROW_UPPERCUT"))
+    if _allow_rogue:
+        for _ri in range(4):
+            for _is_t, _sgn in ((True, 1.0 if _ri % 2 == 0 else -1.0), (False, -1.0 if _ri % 2 == 0 else 1.0)):
+                _rlu = _rogue_ham_u(t, _ri, _is_t)
+                if _rlu >= 0.0:
+                    _rec = float(np.exp(-((_rlu - 0.14) / 0.12) ** 2))
+                    _ynk = float(np.exp(-((_rlu - 0.62) / 0.18) ** 2))
+                    rogue_twist += _sgn * (-0.28 * _rec + 0.24 * _ynk)
+                    rogue_roll += _sgn * (-0.16 * _rec + 0.14 * _ynk)
+                    rogue_lean += (-0.22 * _rec + 0.26 * _ynk)
+    if abs(rogue_twist) + abs(rogue_roll) + abs(rogue_lean) > 0.01:
+        _jolt_m = mat4_rot_y(rogue_twist) @ mat4_rot_z(rogue_roll) @ mat4_rot_x(rogue_lean)
+        u_torso = u_torso @ _jolt_m
+        h_root = h_root @ _jolt_m
+
     # 1. Smooth Muscular Monty Mole Body w/ Undulating Peristaltic Flesh-Waves + Silent Hill Glitch Ghosts!
     wave_amp = 1.38 if phase2 else 1.0
     # Peristaltic crawling bulge waves traveling vertically up his pelvis & torso!
@@ -947,20 +974,23 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
                 for jm_b, loc_b, _, _, _, _, _ in (_hb_tops + _hb_bots):
                     _draw_pustule_burst(draw_fn, meshes, (jm_b @ np.array([loc_b[0], loc_b[1], loc_b[2], 1.0], dtype=np.float32))[:3], p2_t / 0.85, t)
 
-        # Render 4 erratic REAL Ham-Bear TOPS (staggered independent attacks in HAM_BITE_LASH + occasional independent pop-outs!)
+        # Render 4 erratic REAL Ham-Bear TOPS (staggered attacks in HAM_BITE_LASH + simultaneous rogue eruptions during Phase 1 moves!)
         for idx, (jm_t, loc_t, sc_t, tz_t, u0_t, sb_t, vb_t) in enumerate(_hb_tops):
             key_k = f"hb_top_{idx}"
             anch = (jm_t @ np.array([loc_t[0], loc_t[1], loc_t[2], 1.0], dtype=np.float32))[:3]
-            # Independent launch window: either its own staggered beat in HAM_BITE_LASH, or periodic rogue pop-out!
             u_dur = 0.34
-            is_attacking = (st == "HAM_BITE_LASH" and u0_t <= u_st <= u0_t + u_dur)
-            if is_attacking:
+            lu = -1.0
+            if st == "HAM_BITE_LASH" and u0_t <= u_st <= u0_t + u_dur:
                 lu = (u_st - u0_t) / u_dur
+            elif _allow_rogue:
+                lu = _rogue_ham_u(t, idx, True)
+            if lu >= 0.0:
                 if lu <= 0.55:
                     _draw_pustule_burst(draw_fn, meshes, anch, lu / 0.55, t)
-                ext = heval(lu, [(0.00, 0.0, 0.0), (0.30, 3.25, 16.0), (0.62, 3.40, 0.0), (1.00, 0.0, 0.0)])
+                max_ext = 3.40 if st == "HAM_BITE_LASH" else 2.85
+                ext = heval(lu, [(0.00, 0.0, 0.0), (0.30, max_ext * 0.95, 16.0), (0.62, max_ext, 0.0), (1.00, 0.0, 0.0)])
                 wob = float(np.sin(t * 34.0 + idx * 2.3)) * 0.18 * min(1.0, ext / 1.8)
-                tip = anch + fwd_w * ext + right_w * (sb_t + wob) + up_w * (vb_t + 0.26 * float(np.sin(min(1.0, ext / 3.2) * np.pi)))
+                tip = anch + fwd_w * ext + right_w * (sb_t + wob) + up_w * (vb_t + 0.26 * float(np.sin(min(1.0, ext / max_ext) * np.pi)))
                 if ext > 0.14:
                     draw_fn(meshes["hb_tendril"], make_limb_mat(anch, tip, 1.0), emissive=emissive + 0.24)
                 tm = np.eye(4, dtype=np.float32)
@@ -978,18 +1008,22 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
                 tm[:3, 3] = pts[-1]
                 _draw_ham_bear_top(draw_fn, meshes, tm @ mat4_rot_z(tz_t) @ mat4_scale(sc_t, sc_t, sc_t), emissive + 0.10, t)
 
-        # Render 4 erratic REAL Ham-Bear BOTTOMS (staggered independent stretch-kicks in HAM_KICK_VOLLEY!)
+        # Render 4 erratic REAL Ham-Bear BOTTOMS (staggered kicks in HAM_KICK_VOLLEY + simultaneous rogue kicks during Phase 1 moves!)
         for idx, (jm_b, loc_b, sc_b, tz_b, u0_b, sb_b, vb_b) in enumerate(_hb_bots):
             key_k = f"hb_bot_{idx}"
             anch = (jm_b @ np.array([loc_b[0], loc_b[1], loc_b[2], 1.0], dtype=np.float32))[:3]
             u_dur = 0.34
-            is_attacking = (st == "HAM_KICK_VOLLEY" and u0_b <= u_st <= u0_b + u_dur)
-            if is_attacking:
+            lu = -1.0
+            if st == "HAM_KICK_VOLLEY" and u0_b <= u_st <= u0_b + u_dur:
                 lu = (u_st - u0_b) / u_dur
+            elif _allow_rogue:
+                lu = _rogue_ham_u(t, idx, False)
+            if lu >= 0.0:
                 if lu <= 0.55:
                     _draw_pustule_burst(draw_fn, meshes, anch, lu / 0.55, t)
-                ext = heval(lu, [(0.00, 0.0, 0.0), (0.30, 3.35, 16.0), (0.64, 3.50, 0.0), (1.00, 0.0, 0.0)])
-                tip = anch + fwd_w * ext + right_w * sb_b + up_w * (vb_b + 0.30 * float(np.sin(min(1.0, ext / 3.3) * np.pi)))
+                max_ext = 3.50 if st == "HAM_KICK_VOLLEY" else 2.95
+                ext = heval(lu, [(0.00, 0.0, 0.0), (0.30, max_ext * 0.95, 16.0), (0.64, max_ext, 0.0), (1.00, 0.0, 0.0)])
+                tip = anch + fwd_w * ext + right_w * sb_b + up_w * (vb_b + 0.30 * float(np.sin(min(1.0, ext / max_ext) * np.pi)))
                 if ext > 0.14:
                     draw_fn(meshes["hb_tendril"], make_limb_mat(anch, tip, 1.0), emissive=emissive + 0.24)
                 bm = np.eye(4, dtype=np.float32)
