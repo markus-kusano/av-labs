@@ -93,8 +93,12 @@ from fur_fx import (
     ShellFurRenderer,
     make_burlap_sack_texture,
     make_filigree_armor_texture,
+    make_plush_eye_texture,
+    make_reindeer_coat_texture,
+    make_scratched_sword_texture,
     make_sherpa_curl_texture,
     make_statue_stone_texture,
+    make_surreal_iris_texture,
     make_velvet_fur_texture,
     make_wood_bark_texture,
 )
@@ -896,16 +900,16 @@ def make_spooky_trunk(height=7.6, segs=7, rings=9):
     return np.array(verts, dtype=np.float32)
 
 def make_black_knight_greatsword():
-    """Shorter sculpted all-black Black Knight Greatsword with curved notched cutouts."""
+    """Sculpted Black Knight Greatsword with curved notched cutouts & clean blade UVs for scratched steel texture."""
     slices = [
-        (0.00, 0.142, 0.044, 0.0,  (0.36, 0.28, 0.42)),
-        (0.24, 0.158, 0.046, 0.02, (0.42, 0.33, 0.48)),
-        (0.43, 0.104, 0.038, 0.01, (0.34, 0.26, 0.40)),
-        (0.67, 0.144, 0.042, 0.03, (0.48, 0.38, 0.54)),
-        (0.91, 0.090, 0.036, 0.01, (0.38, 0.30, 0.44)),
-        (1.16, 0.126, 0.038, 0.04, (0.55, 0.44, 0.61)),
-        (1.42, 0.078, 0.030, 0.02, (0.64, 0.52, 0.69)),
-        (1.72, 0.006, 0.008, 0.00, (0.78, 0.66, 0.82)),
+        (0.00, 0.142, 0.044, 0.0,  (0.68, 0.58, 0.76)),
+        (0.24, 0.158, 0.046, 0.02, (0.74, 0.64, 0.82)),
+        (0.43, 0.104, 0.038, 0.01, (0.64, 0.54, 0.72)),
+        (0.67, 0.144, 0.042, 0.03, (0.78, 0.68, 0.86)),
+        (0.91, 0.090, 0.036, 0.01, (0.68, 0.58, 0.76)),
+        (1.16, 0.126, 0.038, 0.04, (0.82, 0.72, 0.90)),
+        (1.42, 0.078, 0.030, 0.02, (0.88, 0.78, 0.94)),
+        (1.72, 0.006, 0.008, 0.00, (0.96, 0.88, 1.00)),
     ]
     verts = []
     def ring_pts(y, w, t, off):
@@ -918,20 +922,27 @@ def make_black_knight_greatsword():
     for i in range(len(slices) - 1):
         y0, w0, t0, o0, c0 = slices[i]
         y1, w1, t1, o1, c1 = slices[i + 1]
+        v0 = (y0 / 1.72) * 2.5
+        v1 = (y1 / 1.72) * 2.5
         r0 = ring_pts(y0, w0, t0, o0)
         r1 = ring_pts(y1, w1, t1, o1)
         for j in range(4):
             jn = (j + 1) % 4
+            u0 = (j % 2) * 0.5
+            u1 = u0 + 0.5
             p00, p10 = r0[j], r0[jn]
             p11, p01 = r1[jn], r1[j]
-            for tri, cols in [((p00, p10, p11), (c0, c0, c1)), ((p00, p11, p01), (c0, c1, c1))]:
+            for tri, cols, uvs in [
+                ((p00, p10, p11), (c0, c0, c1), ((u0, v0), (u1, v0), (u1, v1))),
+                ((p00, p11, p01), (c0, c1, c1), ((u0, v0), (u1, v1), (u0, v1))),
+            ]:
                 e1 = np.subtract(tri[1], tri[0])
                 e2 = np.subtract(tri[2], tri[0])
                 n = np.cross(e2, e1)
                 nl = np.linalg.norm(n)
                 n = n / nl if nl > 1e-6 else np.array([0, 0, 1])
-                for pt, col in zip(tri, cols):
-                    verts.extend([pt[0], pt[1], pt[2], n[0], n[1], n[2], 0.5, 0.5, col[0], col[1], col[2]])
+                for pt, col, uv in zip(tri, cols, uvs):
+                    verts.extend([pt[0], pt[1], pt[2], n[0], n[1], n[2], uv[0], uv[1], col[0], col[1], col[2]])
     return np.array(verts, dtype=np.float32)
 
 
@@ -1665,6 +1676,18 @@ def main():
     tex_velvet.filter = (moderngl.LINEAR, moderngl.LINEAR)
     tex_velvet.repeat_x = True
     tex_velvet.repeat_y = True
+    tex_reindeer = ctx.texture((256, 256), 3, make_reindeer_coat_texture(256, seed=626).tobytes())
+    tex_reindeer.filter = (moderngl.LINEAR, moderngl.LINEAR)
+    tex_reindeer.repeat_x = True
+    tex_reindeer.repeat_y = True
+    tex_sword = ctx.texture((256, 256), 3, make_scratched_sword_texture(256, seed=727).tobytes())
+    tex_sword.filter = (moderngl.LINEAR, moderngl.LINEAR)
+    tex_sword.repeat_x = True
+    tex_sword.repeat_y = True
+    tex_surreal_eye = ctx.texture((128, 128), 3, make_surreal_iris_texture(128, seed=828).tobytes())
+    tex_surreal_eye.filter = (moderngl.LINEAR, moderngl.LINEAR)
+    tex_plush_eye = ctx.texture((128, 128), 3, make_plush_eye_texture(128, seed=929).tobytes())
+    tex_plush_eye.filter = (moderngl.LINEAR, moderngl.LINEAR)
 
     lower_skirt = upload_mesh(make_lathe([
         (0.185, 0.20), (0.165, 0.32), (0.125, 0.44),
@@ -1732,6 +1755,10 @@ def main():
         (0.008, 0.105), (0.062, 0.048), (0.088, 0.00), (0.068, -0.052), (0.010, -0.095),
     ], segs=6, color=(1.00, 0.86, 0.95), rx_scale=1.28, rz_scale=0.58, uv_u_repeat=2.0))
     teehee_greave_ridge = upload_mesh(make_box(0.036, 0.34, 0.048, (1.00, 0.84, 0.94)))
+    # Option 4: Glinting knight eyes + expressive brow peeking out under Mr. Teehee's cherry hat!
+    teehee_eye = upload_mesh(make_octa_puff(0.018, (0.98, 0.62, 0.88)))
+    teehee_eye_glint = upload_mesh(make_octa_puff(0.008, (1.00, 0.96, 1.00)))
+    teehee_brow = upload_mesh(make_box(0.044, 0.010, 0.014, (0.28, 0.14, 0.24)))
 
     shield_body = upload_mesh(make_box(0.44, 0.52, 0.07, (1.0, 0.96, 0.98)))
     hat_cherry = upload_mesh(make_octa_puff(0.055, (0.94, 0.22, 0.42)))
@@ -1771,7 +1798,9 @@ def main():
     tex_sherpa.repeat_x = True
     tex_sherpa.repeat_y = True
     ham_bear_meshes["sherpa_tex"] = tex_sherpa
+    ham_bear_meshes["surreal_eye_tex"] = tex_surreal_eye
     mr_minion_meshes = build_mr_minion_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
+    mr_minion_meshes["surreal_eye_tex"] = tex_surreal_eye
     minion_demo_actor = {"state": "CRAB_WALK", "u": 0.0, "hit_bone": None}
     candle_wraith_meshes = build_candle_wraith_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
     tex_statue_stone = ctx.texture((256, 256), 3, make_statue_stone_texture(256, seed=707).tobytes())
@@ -1782,12 +1811,15 @@ def main():
     candle_wraith_meshes["sherpa_tex"] = tex_sherpa
     candle_wraith_meshes["burlap_tex"] = tex_burlap
     candle_wraith_meshes["wood_tex"] = tex_wood
+    candle_wraith_meshes["reindeer_tex"] = tex_reindeer
+    candle_wraith_meshes["plush_eye_tex"] = tex_plush_eye
     candle_demo_actor = {"state": "CREEP_WALK", "u": 0.0, "hit_bone": None, "combat_time": 0.0, "frenzied": False}
     mr_mole_meshes = build_mr_mole_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
     mr_mole_meshes["hb_real"] = ham_bear_meshes
     mr_mole_meshes["velvet_tex"] = tex_velvet
     mole_demo_actor = {"state": "STRUT_WALK", "u": 0.0, "hit_bone": None, "hp": 360, "max_hp": 360, "phase2": False}
     mr_big_meshes = build_mr_big_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
+    mr_big_meshes["plush_eye_tex"] = tex_plush_eye
     big_demo_actor = {"state": "WAVE_WALK", "u": 0.0, "hit_bone": None}
     if MOVESET_DEMO:
         hud_quad = upload_mesh(np.array([
@@ -6291,6 +6323,12 @@ def main():
             draw(bk_fauld, p_root @ mat4_translate(0.0, 0.41, -0.135) @ mat4_rot_x(0.16 + _stride_amp * 0.42), tex=tex_chain, emissive=0.04 + body_em)
 
             draw(skin_head, h_root, emissive=body_em)
+            # Option 4: Glinting knight eyes + expressive brows peeking under her cherry crochet hat!
+            _th_brow_a = 0.24 if show_slash else 0.08
+            for _sx_te in (-0.056, 0.056):
+                draw(teehee_eye, h_root @ mat4_translate(_sx_te, 0.024, 0.140), emissive=1.15 + body_em)
+                draw(teehee_eye_glint, h_root @ mat4_translate(_sx_te - 0.005, 0.030, 0.154), emissive=1.85)
+                draw(teehee_brow, h_root @ mat4_translate(_sx_te, 0.048, 0.142) @ mat4_rot_z(-np.sign(_sx_te) * _th_brow_a), emissive=body_em)
             # Flowing 3-lock SpringChain hair trailing behind her cherry cap!
             _hb_dir = -(h_root[:3, 2])
             _hb_wind = _hb_dir * 3.8 + np.array([0.0, -0.6, 0.0], dtype=np.float32)
@@ -6342,10 +6380,10 @@ def main():
             if sword_in_hand:
                 sw_mat = tj["weapon_r"]
                 sw_em = max(body_em * 0.6, p_glint)
-                draw(gs_pommel, sw_mat @ mat4_translate(0, -0.18, 0), emissive=sw_em * 0.7)
+                draw(gs_pommel, sw_mat @ mat4_translate(0, -0.18, 0), tex=tex_sword, emissive=sw_em * 0.7)
                 draw(gs_grip, sw_mat, emissive=sw_em * 0.5)
-                draw(gs_guard, sw_mat @ mat4_translate(0, 0.19, 0), emissive=sw_em)
-                draw(gs_blade, sw_mat @ mat4_translate(0, 0.22, 0), emissive=sw_em)
+                draw(gs_guard, sw_mat @ mat4_translate(0, 0.19, 0), tex=tex_sword, emissive=sw_em)
+                draw(gs_blade, sw_mat @ mat4_translate(0, 0.22, 0), tex=tex_sword, emissive=sw_em)
 
             if show_slash:
                 if not prev_slash_sfx:

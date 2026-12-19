@@ -380,20 +380,25 @@ def build_candle_wraith_meshes(upload_mesh, make_lathe, make_box, make_octa_puff
     whip_shard      = upload_mesh(make_octa_puff(0.032, (0.92, 0.94, 0.98)))
     whip_seg_link   = upload_mesh(make_lathe([(0.015, 0.0), (0.015, 0.22)], segs=6, color=whip_rope))
 
-    # Spindly Silver Reindeer Familiar wearing a little golden bell!
+    # Spindly Pastel-Pink, Cocoa-Brown & White Reindeer Familiar w/ Burning Pastel-Purple Eyes & Golden Bell!
+    deer_coat_col = (0.98, 0.86, 0.84)
+    deer_cream    = (0.99, 0.96, 0.95)
     deer_body = upload_mesh(make_lathe([
         (0.045, -0.16), (0.082, -0.06), (0.085, 0.08), (0.062, 0.18), (0.020, 0.22),
-    ], segs=8, color=pewter_hi, rx_scale=0.82, rz_scale=1.0))
-    deer_neck = upload_mesh(make_lathe([(0.038, 0.0), (0.030, 0.18), (0.028, 0.28)], segs=7, color=pewter_hi))
-    deer_head = upload_mesh(make_lathe([(0.025, -0.06), (0.052, 0.0), (0.038, 0.10), (0.016, 0.16)], segs=7, color=pewter_hi))
-    deer_leg = upload_mesh(make_lathe([(0.020, 0.0), (0.014, -0.30), (0.018, -0.52)], segs=6, color=pewter_mid))
+    ], segs=8, color=deer_coat_col, rx_scale=0.82, rz_scale=1.0, uv_u_repeat=2.0))
+    deer_neck = upload_mesh(make_lathe([(0.038, 0.0), (0.030, 0.18), (0.028, 0.28)], segs=7, color=deer_coat_col, uv_u_repeat=2.0))
+    deer_head = upload_mesh(make_lathe([(0.025, -0.06), (0.052, 0.0), (0.038, 0.10), (0.016, 0.16)], segs=7, color=deer_coat_col, uv_u_repeat=2.0))
+    deer_chest = upload_mesh(make_lathe([(0.018, -0.05), (0.056, 0.0), (0.048, 0.07), (0.014, 0.11)], segs=7, color=deer_cream))
+    deer_tail = upload_mesh(make_octa_puff(0.036, deer_cream))
+    deer_leg = upload_mesh(make_lathe([(0.020, 0.0), (0.014, -0.30), (0.018, -0.52)], segs=6, color=(0.64, 0.45, 0.39)))
     deer_antler = upload_mesh(make_lathe([(0.010, 0.0), (0.008, 0.14), (0.004, 0.26)], segs=5, color=(0.86, 0.78, 0.72)))
     deer_tine = upload_mesh(make_lathe([(0.007, 0.0), (0.005, 0.07), (0.002, 0.13)], segs=5, color=(0.92, 0.86, 0.80)))
     deer_nose = upload_mesh(make_octa_puff(0.022, (1.00, 0.38, 0.54)))
-    deer_eye  = upload_mesh(make_octa_puff(0.011, (0.06, 0.05, 0.09)))
+    deer_eye  = upload_mesh(make_octa_puff(0.015, (0.90, 0.52, 1.00)))  # Burning pastel-purple eyes!
+    deer_eye_wisp = upload_mesh(make_octa_puff(0.008, (0.86, 0.56, 1.00)))
     deer_bell = upload_mesh(make_lathe([(0.028, -0.035), (0.022, 0.0), (0.010, 0.028)], segs=7, color=bell_gold))
 
-    # 5. Sack-Twin Props: Surreal Basketball-Cupped Vertical Stick + Heavy Present Sack w/ Teddy Bear!
+    # 5. Sack-Twin Props: Surreal Basketball-Cupped Vertical Stick + Heavy Present Sack w/ Plush Teddy Bear!
     palm_stick = upload_mesh(make_lathe([
         (0.028, 0.00), (0.024, 0.35), (0.026, 0.85), (0.022, 1.35), (0.018, 1.65), (0.006, 1.74),
     ], segs=7, color=stick_wood))
@@ -404,9 +409,11 @@ def build_candle_wraith_meshes(upload_mesh, make_lathe, make_box, make_octa_puff
     gift_box = upload_mesh(make_box(0.16, 0.18, 0.15, pewter_hi))
     teddy_head = upload_mesh(make_lathe([
         (0.02, -0.07), (0.082, -0.02), (0.085, 0.04), (0.062, 0.09), (0.015, 0.11),
-    ], segs=8, color=teddy_col))
-    teddy_ear = upload_mesh(make_octa_puff(0.030, pewter_dark))
-    teddy_snout = upload_mesh(make_octa_puff(0.028, pewter_hi))
+    ], segs=8, color=(0.94, 0.78, 0.80), uv_u_repeat=2.0))
+    teddy_ear = upload_mesh(make_octa_puff(0.032, (0.82, 0.64, 0.68)))
+    teddy_snout = upload_mesh(make_octa_puff(0.030, (0.98, 0.91, 0.93)))
+    teddy_eye = upload_mesh(make_lathe([(0.004, -0.012), (0.016, 0.0), (0.004, 0.012)], segs=7, color=(0.96, 0.94, 1.00)))
+    teddy_nose = upload_mesh(make_octa_puff(0.011, (0.14, 0.09, 0.16)))
     # Corrugated elastic Jack-in-the-Box spring coil for TEDDY_JACKBOX!
     teddy_spring = upload_mesh(make_lathe([
         (0.048, 0.0), (0.022, -0.16), (0.052, -0.33), (0.022, -0.50),
@@ -436,11 +443,13 @@ def build_candle_wraith_meshes(upload_mesh, make_lathe, make_box, make_octa_puff
         "whip_cord_thick": whip_cord_thick, "whip_cord_mid": whip_cord_mid,
         "whip_cord_thin": whip_cord_thin, "whip_shard": whip_shard, "whip_seg_link": whip_seg_link,
         "deer_body": deer_body, "deer_neck": deer_neck, "deer_head": deer_head,
+        "deer_chest": deer_chest, "deer_tail": deer_tail,
         "deer_leg": deer_leg, "deer_antler": deer_antler, "deer_tine": deer_tine,
-        "deer_nose": deer_nose, "deer_eye": deer_eye, "deer_bell": deer_bell,
+        "deer_nose": deer_nose, "deer_eye": deer_eye, "deer_eye_wisp": deer_eye_wisp, "deer_bell": deer_bell,
         "palm_stick": palm_stick, "stick_knob": stick_knob,
         "present_sack": present_sack, "gift_box": gift_box,
         "teddy_head": teddy_head, "teddy_ear": teddy_ear, "teddy_snout": teddy_snout,
+        "teddy_eye": teddy_eye, "teddy_nose": teddy_nose,
         "teddy_spring": teddy_spring,
     }
 
@@ -920,15 +929,25 @@ def _draw_candle_body(draw_fn, joints: dict, meshes: dict, emissive: float, t: f
             h_root @ mat4_translate(bx, by, bz) @ mat4_rot_x(brx + sw) @ mat4_rot_z(brz),
             emissive=em_b,
         )
-    # Carved sunken statue eyes + furrowed brows + glossy pastel irises (always visible, flaring HDR when frenzied!)
+    # Dark Souls Hollow Burning Ember Eyes inside deep sockets + rising luminous wisps!
     for sx_e in (-0.044, 0.044):
         draw_fn(meshes["eye_socket"], h_root @ mat4_translate(sx_e, 0.125, 0.098), emissive=emissive)
         draw_fn(meshes["eye_brow"], h_root @ mat4_translate(sx_e, 0.156, 0.106) @ mat4_rot_z(-sx_e * 3.8), tex=_stone, emissive=em_b)
         if frenzied:
-            draw_fn(meshes["eye_glow"], h_root @ mat4_translate(sx_e, 0.125, 0.112), emissive=2.45)
+            draw_fn(meshes["eye_glow"], h_root @ mat4_translate(sx_e, 0.125, 0.112), emissive=2.65)
         else:
-            draw_fn(meshes["eye_calm"], h_root @ mat4_translate(sx_e, 0.125, 0.110), emissive=0.95)
-            draw_fn(meshes["eye_glint"], h_root @ mat4_translate(sx_e + 0.005, 0.131, 0.122), emissive=1.85)
+            draw_fn(meshes["eye_calm"], h_root @ mat4_translate(sx_e, 0.125, 0.110), emissive=1.75)
+            draw_fn(meshes["eye_glint"], h_root @ mat4_translate(sx_e + 0.005, 0.131, 0.122), emissive=2.20)
+        # Subtle smoldering ember wisp drifting upward from each eye socket
+        for wi_e in range(2):
+            wu = (t * (1.8 if frenzied else 1.1) + wi_e * 0.5 + (0.25 if sx_e > 0 else 0.0)) % 1.0
+            wx_off = float(np.sin(t * 7.0 + wi_e * 2.3)) * 0.014 * wu
+            draw_fn(
+                meshes["deer_eye_wisp"],
+                h_root @ mat4_translate(sx_e + wx_off, 0.128 + wu * 0.085, 0.116 - wu * 0.012) @ mat4_scale(1.0 - wu * 0.65, 1.0 - wu * 0.65, 1.0 - wu * 0.65),
+                emissive=2.2 if frenzied else 1.55,
+                alpha=0.75 * (1.0 - wu),
+            )
     draw_fn(meshes["cap_socket"], h_root, tex=_stone, emissive=em_b)
     draw_fn(meshes["candle_body"], h_root, emissive=emissive + (0.32 if frenzied else 0.08))
     draw_fn(meshes["candle_wick"], h_root, emissive=emissive + (0.65 if frenzied else 0.05))
@@ -1348,15 +1367,27 @@ def draw_candle_whip(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: 
         d_bob = abs(float(np.sin(t * (9.0 if frenzied else 4.8)))) * 0.045
         d_m = p_root @ mat4_translate(-0.28, -0.32 + d_bob, 0.10 + deer_dart)
         d_em = emissive + (0.12 if frenzied else 0.0)
-    draw_fn(meshes["deer_body"], d_m @ mat4_rot_x(float(np.pi * 0.5)), emissive=d_em, fur="mole")
+    _deer_tex = meshes.get("reindeer_tex")
+    draw_fn(meshes["deer_body"], d_m @ mat4_rot_x(float(np.pi * 0.5)), tex=_deer_tex, emissive=d_em, fur="mole")
+    # Creamy-white fluffy chest ruff & white cotton-puff tail!
+    draw_fn(meshes["deer_chest"], d_m @ mat4_translate(0.0, 0.00, 0.175), emissive=d_em, fur="cheek_fluff")
+    draw_fn(meshes["deer_tail"], d_m @ mat4_translate(0.0, 0.065, -0.175), emissive=d_em, fur="cheek_fluff")
     dn_m = d_m @ mat4_translate(0.0, 0.06, 0.16) @ mat4_rot_x(0.28)
-    draw_fn(meshes["deer_neck"], dn_m, emissive=emissive, fur="mole")
+    draw_fn(meshes["deer_neck"], dn_m, tex=_deer_tex, emissive=emissive, fur="mole")
     dh_m = dn_m @ mat4_translate(0.0, 0.27, 0.02) @ mat4_rot_x(float(np.pi * 0.42))
-    draw_fn(meshes["deer_head"], dh_m, emissive=emissive, fur="mole")
-    # Glowing pastel-ruby Rudolph nose + glossy dark eyes!
+    draw_fn(meshes["deer_head"], dh_m, tex=_deer_tex, emissive=emissive, fur="mole")
+    # Glowing pastel-ruby Rudolph nose + BURNING PASTEL-PURPLE eyes with drifting ember wisps!
     draw_fn(meshes["deer_nose"], dh_m @ mat4_translate(0.0, 0.16, 0.01), emissive=1.35 if frenzied else 0.75)
     for sx_de in (-0.032, 0.032):
-        draw_fn(meshes["deer_eye"], dh_m @ mat4_translate(sx_de, 0.06, -0.025), emissive=emissive)
+        draw_fn(meshes["deer_eye"], dh_m @ mat4_translate(sx_de, 0.06, -0.025), emissive=2.15 if frenzied else 1.85)
+        for wi_d in range(2):
+            du = (t * 2.2 + wi_d * 0.5 + (0.25 if sx_de > 0 else 0.0)) % 1.0
+            draw_fn(
+                meshes["deer_eye_wisp"],
+                dh_m @ mat4_translate(sx_de + float(np.sin(t * 9.0 + wi_d)) * 0.012, 0.06 - du * 0.02, -0.028 - du * 0.065) @ mat4_scale(1.0 - du * 0.6, 1.0 - du * 0.6, 1.0 - du * 0.6),
+                emissive=2.0,
+                alpha=0.80 * (1.0 - du),
+            )
     # Sculpted branching multi-tine antlers!
     for sa in (-1.0, 1.0):
         ant_m = dn_m @ mat4_translate(sa * 0.032, 0.30, -0.02) @ mat4_rot_z(-sa * 0.48) @ mat4_rot_x(-0.22)
@@ -1509,13 +1540,18 @@ def draw_candle_sack(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: 
         _td_bounce = 0.08 * abs(float(np.sin(t * 14.0))) if st in ("SACK_SLAM", "SACK_SWEEP", "STILT_TOPPLE") else 0.02 * float(np.sin(t * 3.5))
         td_m = bag_m @ mat4_translate(0.10, -0.06 + _td_bounce, 0.14) @ mat4_rot_z(-0.24) @ mat4_rot_x(0.18)
         td_em = emissive + 0.06
-    draw_fn(meshes["teddy_head"], td_m, emissive=td_em)
-    draw_fn(meshes["teddy_snout"], td_m @ mat4_translate(0.0, 0.01, 0.082), emissive=td_em)
+    _teddy_tex = meshes.get("sherpa_tex")
+    _plush_eye = meshes.get("plush_eye_tex")
+    draw_fn(meshes["teddy_head"], td_m, tex=_teddy_tex, emissive=td_em, fur="cheek_fluff")
+    draw_fn(meshes["teddy_snout"], td_m @ mat4_translate(0.0, 0.01, 0.082), tex=_teddy_tex, emissive=td_em, fur="cheek_fluff")
+    draw_fn(meshes["teddy_nose"], td_m @ mat4_translate(0.0, 0.018, 0.110), emissive=td_em + 0.08)
     for se in (-0.062, 0.062):
-        draw_fn(meshes["teddy_ear"], td_m @ mat4_translate(se, 0.088, 0.0), emissive=td_em)
-    if st == "TEDDY_JACKBOX" and 0.34 <= u_st <= 0.66:
-        for sx_e in (-0.036, 0.036):
-            draw_fn(meshes["eye_glow"], td_m @ mat4_translate(sx_e, 0.035, 0.078), emissive=1.45)
+        draw_fn(meshes["teddy_ear"], td_m @ mat4_translate(se, 0.088, 0.0), tex=_teddy_tex, emissive=td_em, fur="cheek_fluff")
+    for sx_e in (-0.036, 0.036):
+        if st == "TEDDY_JACKBOX" and 0.34 <= u_st <= 0.66:
+            draw_fn(meshes["eye_glow"], td_m @ mat4_translate(sx_e, 0.035, 0.078), emissive=1.65)
+        else:
+            draw_fn(meshes["teddy_eye"], td_m @ mat4_translate(sx_e, 0.036, 0.076) @ mat4_rot_x(float(np.pi * 0.5)), tex=_plush_eye, emissive=td_em + 0.14)
 
 
 # ---------------------------------------------------------------------------

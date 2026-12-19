@@ -306,6 +306,7 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
     eye_white = upload_mesh(make_octa_puff(0.068, eye_wht))
     eye_ring = upload_mesh(make_octa_puff(0.040, eye_iris))
     eye_dot = upload_mesh(make_octa_puff(0.025, eye_pupil))
+    eye_glint = upload_mesh(make_octa_puff(0.011, (1.00, 0.98, 1.00)))
     brow = upload_mesh(make_box(0.115, 0.034, 0.05, fur_dark))
     ear_outer = upload_mesh(make_lathe([(0.085, 0.0), (0.055, 0.09), (0.01, 0.14)], segs=5, color=fur_light, rz_scale=0.55))
     ear_inner = upload_mesh(make_lathe([(0.055, 0.01), (0.035, 0.07), (0.008, 0.11)], segs=5, color=pink_soft, rz_scale=0.45))
@@ -350,7 +351,7 @@ def build_ham_bear_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> 
         "head_cranium": head_cranium,
         "snout_hole_void": snout_hole_void, "snout_gore_rim": snout_gore_rim,
         "snout_remnant": snout_remnant, "face_flesh_bit": face_flesh_bit, "tooth": tooth,
-        "eye_white": eye_white, "eye_ring": eye_ring, "eye_dot": eye_dot, "brow": brow,
+        "eye_white": eye_white, "eye_ring": eye_ring, "eye_dot": eye_dot, "eye_glint": eye_glint, "brow": brow,
         "ear_outer": ear_outer, "ear_inner": ear_inner,
         "turkey_body": turkey_body, "turkey_cavity_rim": turkey_cavity_rim,
         "turkey_drum_meat": turkey_drum_meat, "turkey_drum_bone": turkey_drum_bone,
@@ -2614,11 +2615,13 @@ def draw_ham_bear(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: flo
     _brow_y = 0.295 if is_hurt else (0.246 if is_aggro else 0.265)
     _brow_ang = 0.22 if is_hurt else (-0.46 if is_aggro else -0.22)
     _iris_em = emissive + (0.55 if (is_aggro or is_hyper) else 0.28)
+    _se_tex = meshes.get("surreal_eye_tex")
     for s_eye, sc_e, px_off in ((-1.0, 1.06, -0.008), (1.0, 0.92, 0.012)):
         ey_m = h_root @ mat4_translate(s_eye * 0.085, 0.195, 0.185) @ mat4_scale(sc_e * _eye_mult, sc_e * 1.15 * _eye_mult, sc_e)
-        draw_fn(meshes["eye_white"], ey_m, emissive=emissive + 0.18)
+        draw_fn(meshes["eye_white"], ey_m, tex=_se_tex, emissive=emissive + 0.18)
         draw_fn(meshes["eye_ring"], ey_m @ mat4_translate(px_off + _px_jit * s_eye, -0.005 + _py_jit, 0.048), emissive=_iris_em)
         draw_fn(meshes["eye_dot"], ey_m @ mat4_translate((px_off + _px_jit * s_eye) * 1.2, -0.008 + _py_jit, 0.068), emissive=emissive)
+        draw_fn(meshes["eye_glint"], ey_m @ mat4_translate((px_off + _px_jit * s_eye) * 1.1 - 0.016, 0.014 + _py_jit, 0.074), emissive=1.45)
         draw_fn(meshes["brow"], h_root @ mat4_translate(s_eye * 0.095, _brow_y, 0.175) @ mat4_rot_z(s_eye * _brow_ang), emissive=emissive)
 
     _ear_pitch = 0.15 if is_hurt else (-0.52 if is_aggro else float(np.sin(t * 6.5)) * 0.08)

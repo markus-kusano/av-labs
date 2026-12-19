@@ -142,9 +142,10 @@ def build_mr_big_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> di
         (0.038, 0.00), (0.032, 0.07), (0.016, 0.12), (0.004, 0.14),
     ], segs=6, color=crown_hi))
 
-    # 3. Iconic Derpy Plushie Face: Bead Eyes w/ Glint, Tiny Brows, Nostrils, Wide Flat Smile + 5 Stubby Teeth!
-    eye_dot = upload_mesh(make_octa_puff(0.030, eye_blk))
-    eye_hi = upload_mesh(make_octa_puff(0.010, eye_glint))
+    # 3. Iconic Derpy Plushie Face: Glossy Doll Bead Eyes w/ Dual Catchlights, Tiny Brows, Nostrils, Wide Flat Smile + 5 Stubby Teeth!
+    eye_dot = upload_mesh(make_lathe([(0.008, -0.022), (0.036, 0.0), (0.008, 0.022)], segs=8, color=(0.94, 0.90, 0.98)))
+    eye_hi = upload_mesh(make_octa_puff(0.012, eye_glint))
+    eye_hi2 = upload_mesh(make_octa_puff(0.006, (0.94, 0.88, 1.00)))
     brow = upload_mesh(make_box(0.048, 0.012, 0.014, eye_blk))
     nostril = upload_mesh(make_octa_puff(0.014, eye_blk))
     mouth_bar = upload_mesh(make_box(0.32, 0.014, 0.018, mouth_line))
@@ -218,7 +219,7 @@ def build_mr_big_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> di
 
     return {
         "bean_body": bean_body, "crown_base": crown_base, "crown_prong": crown_prong,
-        "eye_dot": eye_dot, "eye_hi": eye_hi, "brow": brow, "nostril": nostril,
+        "eye_dot": eye_dot, "eye_hi": eye_hi, "eye_hi2": eye_hi2, "brow": brow, "nostril": nostril,
         "mouth_bar": mouth_bar, "tooth": tooth,
         "upper_arm": upper_arm, "elbow": elbow, "forearm": forearm, "hand": hand,
         "thigh": thigh, "knee": knee, "shin": shin, "stubby_foot": stubby_foot,
@@ -578,8 +579,9 @@ def draw_mr_big(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: float
         # Eyes creep slightly higher & wider as his giant mouth consumes his face!
         ey_y = 0.96 + maw_open * 0.09
         ey_x = sx * (0.135 + maw_open * 0.065)
-        draw_fn(meshes["eye_dot"], body_m @ mat4_translate(ey_x, ey_y, 0.255), emissive=emissive)
-        draw_fn(meshes["eye_hi"], body_m @ mat4_translate(ey_x + 0.008, ey_y + 0.012, 0.282), emissive=emissive + 0.90 + maw_open * 0.85)
+        draw_fn(meshes["eye_dot"], body_m @ mat4_translate(ey_x, ey_y, 0.255) @ mat4_rot_x(float(np.pi * 0.5)), tex=meshes.get("plush_eye_tex"), emissive=emissive + 0.10)
+        draw_fn(meshes["eye_hi"], body_m @ mat4_translate(ey_x - 0.010, ey_y + 0.013, 0.282), emissive=emissive + 1.10 + maw_open * 0.85)
+        draw_fn(meshes["eye_hi2"], body_m @ mat4_translate(ey_x + 0.011, ey_y - 0.010, 0.280), emissive=emissive + 0.85)
         draw_fn(meshes["brow"], body_m @ mat4_translate(ey_x, ey_y + 0.075, 0.225) @ mat4_rot_z(-sx * (0.18 + maw_open * 0.35)), emissive=emissive)
         draw_fn(meshes["nostril"], body_m @ mat4_translate(sx * 0.055, 0.905 + maw_open * 0.08, 0.292), emissive=emissive)
 

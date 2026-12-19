@@ -199,6 +199,7 @@ def build_mr_minion_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) ->
     eye_p = upload_mesh(make_lathe([
         (0.010, 0.032), (0.033, 0.012), (0.033, -0.012), (0.010, -0.032),
     ], segs=8, color=eye_pupil, rx_scale=1.0, rz_scale=0.50))
+    eye_g = upload_mesh(make_octa_puff(0.012, (1.00, 0.98, 1.00)))
     brow = upload_mesh(make_box(0.125, 0.025, 0.030, leaf_dark))
     eyestalk = upload_mesh(make_lathe([
         (0.026, 0.0), (0.018, 0.50), (0.024, 1.0),
@@ -274,7 +275,7 @@ def build_mr_minion_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) ->
     return {
         "torso_lower": torso_lower, "torso_upper": torso_upper,
         "head_dome": head_dome, "mask_band": mask_band, "mask_snout": mask_snout,
-        "eye_white": eye_w, "eye_iris": eye_i, "eye_pupil": eye_p, "brow": brow, "eyestalk": eyestalk,
+        "eye_white": eye_w, "eye_iris": eye_i, "eye_pupil": eye_p, "eye_glint": eye_g, "brow": brow, "eyestalk": eyestalk,
         "mouth_cav": mouth_cav, "tongue": tongue, "teeth": teeth,
         "sprout_stem": sprout_stem, "sprout_leaf": sprout_leaf,
         "upper_arm": upper_arm, "elbow": elbow, "forearm": forearm, "hand": hand,
@@ -652,15 +653,17 @@ def draw_mr_minion(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: fl
     _jit_y = float(np.cos(t * 41.0)) * (0.008 if (is_aggro or is_telegraph or _eye_pop_z > 0.1) else 0.003)
     _br_y = 0.305 if is_hurt else (0.262 if is_aggro else 0.280)
     _br_z = 0.24 if is_hurt else (-0.42 if is_aggro else -0.10)
+    _se_tex = meshes.get("surreal_eye_tex")
     for s_eye, sc_e, px_off in ((-1.0, 1.08, -0.007), (1.0, 0.96, 0.009)):
         if _eye_pop_z > 0.04:
             # Draw fleshy rubber eyestalk bridging mask socket -> popped eyeball!
             st_m = h_root @ mat4_translate(s_eye * 0.088, 0.210, 0.185) @ mat4_rot_x(float(np.pi * 0.5)) @ mat4_scale(1.0, _eye_pop_z, 1.0)
             draw_fn(meshes["eyestalk"], st_m, emissive=emissive + 0.06)
         ey_m = h_root @ mat4_translate(s_eye * 0.088, 0.210, 0.195 + _eye_pop_z) @ mat4_scale(sc_e * _e_sc, sc_e * 1.06 * _e_sc, sc_e)
-        draw_fn(meshes["eye_white"], ey_m, emissive=emissive + 0.16)
-        draw_fn(meshes["eye_iris"], ey_m @ mat4_translate(px_off + _jit_x * s_eye, -0.004 + _jit_y, 0.044), emissive=emissive + 0.12)
+        draw_fn(meshes["eye_white"], ey_m, tex=_se_tex, emissive=emissive + 0.16)
+        draw_fn(meshes["eye_iris"], ey_m @ mat4_translate(px_off + _jit_x * s_eye, -0.004 + _jit_y, 0.044), emissive=emissive + 0.22)
         draw_fn(meshes["eye_pupil"], ey_m @ mat4_translate((px_off + _jit_x * s_eye) * 1.2, -0.006 + _jit_y, 0.058), emissive=emissive)
+        draw_fn(meshes["eye_glint"], ey_m @ mat4_translate((px_off + _jit_x * s_eye) * 1.0 - 0.018, 0.018 + _jit_y, 0.064), emissive=1.45)
         draw_fn(meshes["brow"], h_root @ mat4_translate(s_eye * 0.090, _br_y, 0.210) @ mat4_rot_z(s_eye * _br_z), emissive=emissive)
 
     # Wide manic toothy grin + pink tongue

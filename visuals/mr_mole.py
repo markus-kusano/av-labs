@@ -223,9 +223,16 @@ def build_mr_mole_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> d
     nose = upload_mesh(make_lathe([
         (0.02, -0.045), (0.065, -0.01), (0.072, 0.02), (0.055, 0.055), (0.02, 0.068),
     ], segs=8, color=nose_black, rx_scale=1.18, rz_scale=0.95))
+    nose_glint = upload_mesh(make_lathe([
+        (0.004, -0.014), (0.018, 0.0), (0.004, 0.014),
+    ], segs=6, color=(0.98, 0.99, 1.00), rx_scale=1.55, rz_scale=0.55))
+    nose_glint2 = upload_mesh(make_octa_puff(0.007, (0.96, 0.98, 1.00)))
     tooth = upload_mesh(make_box(0.042, 0.078, 0.028, cheek_white))
-    squint_eye = upload_mesh(make_box(0.072, 0.016, 0.018, nose_black))
-    whisker = upload_mesh(make_box(0.18, 0.008, 0.008, nose_black))
+    squint_eye = upload_mesh(make_box(0.076, 0.018, 0.020, nose_black))
+    brow_ridge = upload_mesh(make_box(0.088, 0.022, 0.028, mole_shade))
+    eye_glint_dot = upload_mesh(make_octa_puff(0.008, (1.00, 0.92, 0.98)))
+    whisker = upload_mesh(make_lathe([(0.009, 0.0), (0.006, 0.09), (0.003, 0.16)], segs=5, color=nose_black))
+    whisker_tip = upload_mesh(make_lathe([(0.005, 0.0), (0.003, 0.06), (0.0012, 0.12)], segs=5, color=(0.16, 0.14, 0.20)))
 
     # 3. Smooth Muscular Arms & Legs (warm golden Monty Mole fur, no armor!) + Digging Claws!
     upper_arm = upload_mesh(make_lathe([
@@ -287,7 +294,9 @@ def build_mr_mole_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> d
         "spore_mote_g": spore_mote_g, "spore_mote_p": spore_mote_p,
         "pustule_pink": pustule_pink, "pustule_red": pustule_red, "pustule_tip": pustule_tip,
         "puff_blood": puff_blood, "puff_green": puff_green, "puff_yellow": puff_yellow,
-        "head": head, "cheek": cheek, "nose": nose, "tooth": tooth, "squint_eye": squint_eye, "whisker": whisker,
+        "head": head, "cheek": cheek, "nose": nose, "nose_glint": nose_glint, "nose_glint2": nose_glint2,
+        "tooth": tooth, "squint_eye": squint_eye, "brow_ridge": brow_ridge, "eye_glint_dot": eye_glint_dot,
+        "whisker": whisker, "whisker_tip": whisker_tip,
         "upper_arm": upper_arm, "elbow": elbow, "forearm": forearm, "hand": hand, "claw": claw,
         "thigh": thigh, "knee": knee, "shin": shin, "foot": foot, "foot_pad": foot_pad,
         "gs_hilt": gs_hilt, "gs_guard": gs_guard, "gs_blade": gs_blade, "gs_fuller": gs_fuller,
@@ -932,13 +941,32 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
     h_tw_v, h_tw_s = _mole_sh_glitch(t, slot_dur=0.28 if not phase2 else 0.20, prob=0.26 if not phase2 else 0.44, seed=73)
     h_draw = h_root @ mat4_rot_y(h_tw_v * 0.42) @ mat4_rot_z(h_tw_s * 0.24)
     draw_fn(meshes["head"], h_draw, tex=_vtex, emissive=emissive, fur="mole")
-    draw_fn(meshes["nose"], h_draw @ mat4_translate(0.0, 0.20, 0.23), emissive=emissive + 0.08)
+    # Glossy wet black nose with dual crisp specular catchlights!
+    nose_m = h_draw @ mat4_translate(0.0, 0.20, 0.23)
+    draw_fn(meshes["nose"], nose_m, emissive=emissive + 0.06)
+    draw_fn(meshes["nose_glint"], nose_m @ mat4_translate(-0.024, 0.036, 0.054) @ mat4_rot_z(0.45), emissive=1.35)
+    draw_fn(meshes["nose_glint2"], nose_m @ mat4_translate(0.026, 0.014, 0.062), emissive=1.15)
+    is_atk_brow = st in ("SCISSOR_CLAP", "PAIRED_FLURRY", "SPARKLE_DRAG", "BURROW_UPPERCUT", "HAM_VOLLEY")
+    brow_tilt = 0.48 if is_atk_brow else 0.28
+    w_twitch = float(np.sin(t * (22.0 if is_atk_brow else 6.0))) * (0.06 if is_atk_brow else 0.02)
     for sx in (-1.0, 1.0):
-        draw_fn(meshes["cheek"], h_draw @ mat4_translate(sx * 0.115, 0.12, 0.195), emissive=emissive + 0.05)
+        # Ultra-soft velvety plush white cheeks!
+        draw_fn(meshes["cheek"], h_draw @ mat4_translate(sx * 0.115, 0.12, 0.195), tex=_vtex, emissive=emissive + 0.04, fur="cheek_fluff")
         draw_fn(meshes["tooth"], h_draw @ mat4_translate(sx * 0.026, 0.035, 0.225), emissive=emissive + 0.10)
-        draw_fn(meshes["squint_eye_p2" if phase2 else "squint_eye"], h_draw @ mat4_translate(sx * 0.085, 0.265, 0.215) @ mat4_rot_z(sx * 0.34), emissive=1.55 if phase2 else emissive)
-        for wy, wa in ((0.145, 0.14), (0.105, -0.10)):
-            draw_fn(meshes["whisker"], h_draw @ mat4_translate(sx * 0.22, wy, 0.17) @ mat4_rot_z(sx * wa), emissive=emissive)
+        # Option 4: Expressive sculpted brow ridges + smug ^ ^ Monty Mole squints + subtle glint!
+        draw_fn(meshes["brow_ridge"], h_draw @ mat4_translate(sx * 0.088, 0.286, 0.214) @ mat4_rot_z(sx * brow_tilt), tex=_vtex, emissive=emissive)
+        draw_fn(meshes["squint_eye_p2" if phase2 else "squint_eye"], h_draw @ mat4_translate(sx * 0.085, 0.262, 0.218) @ mat4_rot_z(sx * (brow_tilt * 0.85)), emissive=1.75 if phase2 else emissive)
+        draw_fn(meshes["eye_glint_dot"], h_draw @ mat4_translate(sx * 0.072, 0.256, 0.228), emissive=1.55 if phase2 else 0.95)
+        # 3 curved, tapered 2-segment whiskers per side arching outward & drooping gracefully!
+        for wi, (wy, wa, wz_ang) in enumerate(((0.158, 0.26, 0.12), (0.125, 0.04, 0.06), (0.092, -0.18, 0.02))):
+            w_m = (
+                h_draw
+                @ mat4_translate(sx * 0.145, wy, 0.185)
+                @ mat4_rot_y(sx * (-0.28 + wz_ang))
+                @ mat4_rot_z(-sx * (1.57 - wa - w_twitch * (1.0 + wi * 0.3)))
+            )
+            draw_fn(meshes["whisker"], w_m, emissive=emissive)
+            draw_fn(meshes["whisker_tip"], w_m @ mat4_translate(0.0, 0.145, 0.0) @ mat4_rot_z(-sx * 0.26) @ mat4_rot_x(0.14), emissive=emissive)
 
     springs = _ensure_mole_springs(actor, p_root, u_torso)
 

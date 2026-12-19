@@ -168,6 +168,14 @@ FUR_PRESETS = {
         "thickness": 0.80,
         "rim_col": (0.98, 0.88, 1.00),
     },
+    "cheek_fluff": {
+        "shells": 20,
+        "fur_len": 0.032,
+        "density": 42.0,
+        "curl": 0.14,
+        "thickness": 0.94,
+        "rim_col": (1.00, 0.96, 0.98),
+    },
 }
 
 
@@ -495,4 +503,128 @@ def make_filigree_armor_texture(size: int = 256, seed: int = 333) -> Image.Image
     # Vertical center spine ridge line
     d.line([(size // 2, 0), (size // 2, size)], fill=(255, 242, 250), width=3)
     d.line([(size // 2 + 3, 0), (size // 2 + 3, size)], fill=(172, 112, 148), width=2)
+    return im
+
+
+def make_reindeer_coat_texture(size: int = 256, seed: int = 626) -> Image.Image:
+    """Realistic pastel-pink & warm cocoa-brown dappled reindeer coat with creamy-white markings."""
+    im = Image.new("RGB", (size, size), (196, 146, 134))  # Warm pastel cocoa-rose base
+    d = ImageDraw.Draw(im)
+    rng = np.random.default_rng(seed)
+    # Soft pastel-pink & cocoa-brown coat mottling
+    for _ in range(110):
+        px, py = int(rng.integers(0, size)), int(rng.integers(0, size))
+        rx, ry = int(rng.integers(10, 30)), int(rng.integers(10, 26))
+        roll = rng.random()
+        if roll < 0.42:
+            col = (228, 170, 178)  # Pastel dusty rose-pink patch
+        elif roll < 0.78:
+            col = (158, 110, 94)   # Warm cocoa-brown patch
+        else:
+            col = (248, 238, 234)  # Creamy-white fawn fleck!
+        d.ellipse([px - rx, py - ry, px + rx, py + ry], fill=col)
+    # Fine directional fur hair strokes in warm brown, blush-pink & cream white
+    for _ in range(720):
+        x, y = int(rng.integers(0, size)), int(rng.integers(0, size))
+        roll = rng.random()
+        if roll < 0.30:
+            c = (250, 242, 238)
+        elif roll < 0.65:
+            c = (232, 178, 188)
+        else:
+            c = (134, 88, 74)
+        d.line([(x, y), (x + int(rng.integers(-2, 3)), y + int(rng.integers(5, 13)))], fill=c, width=2)
+    return im
+
+
+def make_scratched_sword_texture(size: int = 256, seed: int = 727) -> Image.Image:
+    """Battle-worn brushed steel & subtle Damascus grain with diagonal combat scratches & edge nicks."""
+    rng = np.random.default_rng(seed)
+    arr = np.zeros((size, size, 3), dtype=np.float32)
+    xs = np.linspace(0.0, 1.0, size)[None, :]
+    fuller = 1.0 - 0.24 * np.exp(-((xs - 0.5) * 6.5) ** 2)
+    edge_gleam = 1.0 + 0.14 * np.exp(-((np.abs(xs - 0.5) - 0.46) * 14.0) ** 2)
+    ys = np.linspace(0.0, 1.0, size)[:, None]
+    damascus = 0.06 * np.sin(xs * 22.0 + np.sin(ys * 18.0) * 1.8)
+    val = np.clip((0.78 * fuller * edge_gleam + damascus), 0.35, 0.98)
+    arr[:, :, 0] = val * 228.0
+    arr[:, :, 1] = val * 204.0
+    arr[:, :, 2] = val * 234.0
+    im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+    d = ImageDraw.Draw(im)
+    # Fine vertical brushed metal lines
+    for _ in range(180):
+        x = int(rng.integers(0, size))
+        y0 = int(rng.integers(0, size))
+        y1 = min(size, y0 + int(rng.integers(14, 52)))
+        sh = int(rng.integers(168, 240))
+        d.line([(x, y0), (x, y1)], fill=(sh, int(sh * 0.90), min(255, int(sh * 1.04))), width=1)
+    # Bold diagonal battle scratches (dark gouge + bright raised metal burr!)
+    for _ in range(56):
+        x0 = int(rng.integers(0, size))
+        y0 = int(rng.integers(0, size))
+        ang = float(rng.uniform(-0.75, 0.75)) + (0.45 if rng.random() < 0.5 else -0.45)
+        ln = float(rng.uniform(18, 76))
+        x1 = int(x0 + np.cos(ang) * ln)
+        y1 = int(y0 + np.sin(ang) * ln)
+        d.line([(x0, y0), (x1, y1)], fill=(68, 52, 80), width=2)
+        d.line([(x0 + 1, y0 + 1), (x1 + 1, y1 + 1)], fill=(252, 238, 250), width=1)
+    # Chipped edge nicks along left & right borders
+    for _ in range(18):
+        ny = int(rng.integers(6, size - 6))
+        side = 0 if rng.random() < 0.5 else size - 1
+        dx = 7 if side == 0 else -7
+        d.polygon([(side, ny - 3), (side + dx, ny), (side, ny + 3)], fill=(58, 42, 68))
+    return im
+
+
+def make_surreal_iris_texture(size: int = 128, seed: int = 828) -> Image.Image:
+    """Hyper-detailed veined sclera + hypnotic concentric iris rings for Ham Bear & Mr. Minion."""
+    im = Image.new("RGB", (size, size), (248, 238, 244))
+    d = ImageDraw.Draw(im)
+    rng = np.random.default_rng(seed)
+    cx, cy = size // 2, size // 2
+    # Subtle pastel-rose bloodshot veins radiating inward from outer sclera
+    for _ in range(22):
+        ang = float(rng.uniform(0, 2.0 * np.pi))
+        r0 = size * 0.49
+        pts = [(cx + np.cos(ang) * r0, cy + np.sin(ang) * r0)]
+        for _ in range(4):
+            r0 -= size * 0.065
+            ang += float(rng.uniform(-0.22, 0.22))
+            pts.append((cx + np.cos(ang) * r0, cy + np.sin(ang) * r0))
+        d.line(pts, fill=(224, 118, 154), width=1)
+    # Hypnotic concentric pastel-magenta & lavender iris rings
+    for r, col in [
+        (int(size * 0.30), (146, 54, 128)),
+        (int(size * 0.25), (244, 134, 212)),
+        (int(size * 0.19), (168, 224, 252)),
+        (int(size * 0.14), (252, 168, 224)),
+    ]:
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=col)
+    # Radial iris striations
+    for i in range(28):
+        a = i * (2.0 * np.pi / 28.0)
+        d.line([
+            (cx + np.cos(a) * size * 0.10, cy + np.sin(a) * size * 0.10),
+            (cx + np.cos(a) * size * 0.29, cy + np.sin(a) * size * 0.29),
+        ], fill=(116, 38, 108), width=1)
+    # Deep black pupil + dual crisp glossy catchlights
+    pr = int(size * 0.10)
+    d.ellipse([cx - pr, cy - pr, cx + pr, cy + pr], fill=(14, 10, 22))
+    d.ellipse([cx - pr - 7, cy - pr - 7, cx - pr + 3, cy - pr + 3], fill=(255, 255, 255))
+    d.ellipse([cx + pr - 1, cy + pr - 2, cx + pr + 4, cy + pr + 3], fill=(255, 244, 255))
+    return im
+
+
+def make_plush_eye_texture(size: int = 128, seed: int = 929) -> Image.Image:
+    """Glossy Nintendo-plush / doll eye with warm radial iris depth & dual white catchlights."""
+    im = Image.new("RGB", (size, size), (22, 16, 30))
+    d = ImageDraw.Draw(im)
+    cx, cy = size // 2, size // 2
+    d.ellipse([cx - 46, cy - 46, cx + 46, cy + 46], fill=(54, 34, 62))
+    d.ellipse([cx - 36, cy - 36, cx + 36, cy + 36], fill=(28, 18, 36))
+    d.arc([cx - 34, cy - 34, cx + 34, cy + 34], start=20, end=110, fill=(148, 112, 168), width=5)
+    d.ellipse([cx - 24, cy - 26, cx - 4, cy - 6], fill=(255, 252, 255))
+    d.ellipse([cx + 10, cy + 12, cx + 20, cy + 22], fill=(246, 232, 255))
     return im
