@@ -162,6 +162,7 @@ out vec3 v_col;
 out vec3 v_world_pos;
 out vec4 v_light_pos;
 out float v_h;
+out float v_phase;
 
 void main() {
     float c = cos(inst_rot);
@@ -198,6 +199,7 @@ void main() {
     v_light_pos = u_light_vp * vec4(wp, 1.0);
     v_col = in_col;
     v_h = in_h;
+    v_phase = inst_phase;
     gl_Position = u_vp * vec4(wp, 1.0);
 }
 """
@@ -208,6 +210,7 @@ in vec3 v_col;
 in vec3 v_world_pos;
 in vec4 v_light_pos;
 in float v_h;
+in float v_phase;
 
 uniform vec3 u_cam_pos;
 uniform vec3 u_fog_col;
@@ -235,10 +238,20 @@ float sample_shadow(vec4 lpos) {
 
 void main() {
     float sh = sample_shadow(v_light_pos);
-    // Deep mossy root AO -> lush lit emerald-sage -> pastel aurora tip shimmer!
-    float ao = mix(0.28, 1.08, pow(v_h, 0.75));
-    vec3 tip_glow = vec3(0.98, 0.58, 0.90) * (v_h * v_h * 0.36 * sh);
-    vec3 lit = v_col * ao * (0.45 + 0.65 * sh) + tip_glow;
+    // Deep mossy root AO -> lush lit pastel-mint -> dewy moonlight shimmer + tiny pastel wildflowers!
+    float ao = mix(0.24, 1.12, pow(v_h, 0.72));
+    vec3 base_c = v_col;
+    float flower_roll = fract(v_phase * 13.73 + floor(v_world_pos.x * 2.0) * 0.17);
+    float is_bud = step(0.925, flower_roll) * smoothstep(0.66, 0.84, v_h);
+    if (is_bud > 0.01) {
+        float c_pick = fract(v_phase * 5.31);
+        vec3 bud_col = (c_pick < 0.36) ? vec3(1.00, 0.70, 0.88) :
+                       (c_pick < 0.68) ? vec3(1.00, 0.72, 0.56) :
+                                         vec3(0.96, 0.32, 0.48);
+        base_c = mix(base_c, bud_col * 1.25, is_bud);
+    }
+    vec3 tip_glow = vec3(0.98, 0.66, 0.92) * (v_h * v_h * 0.38 * sh) + vec3(0.86, 1.00, 0.94) * (pow(v_h, 4.0) * 0.22 * sh);
+    vec3 lit = base_c * ao * (0.44 + 0.68 * sh) + tip_glow + base_c * (is_bud * 0.42);
 
     float cam_dist = length(u_cam_pos - v_world_pos);
     float fog_f = clamp(1.0 - exp(-pow(cam_dist * u_fog_density, 2.0)), 0.0, 0.94);
@@ -892,6 +905,136 @@ class RoseBulbField:
                 mr = 0.14 + mu * 0.26
                 mm_p = bloom_m @ mat4_translate(math.cos(ma) * mr, 0.24 + mu * 0.72, math.sin(ma) * mr)
                 draw_fn(meshes["pollen_mote"], mm_p, emissive=1.85, alpha=math.sin(mu * math.pi) * 0.85)
+
+
+def build_tree_vine_meshes(upload_mesh, height: float = 7.6, seed: int = 808) -> dict:
+    """Spiraling pastel-green rose vines wrapping up Shadow Forest trunks with pastel pink, red & pastel orange roses!"""
+    rng = np.random.default_rng(seed)
+    profile = [
+        (0.00, 0.54, 0.00, 0.00),
+        (0.09, 0.34, 0.05, 0.02),
+        (0.22, 0.25, 0.14, -0.06),
+        (0.38, 0.21, 0.18, -0.14),
+        (0.54, 0.17, 0.06, -0.10),
+        (0.70, 0.14, -0.10, 0.04),
+        (0.86, 0.10, -0.16, 0.12),
+        (1.00, 0.05, -0.12, 0.16),
+    ]
+
+    def sample_trunk(fy: float):
+        for i in range(len(profile) - 1):
+            f0, r0, x0, z0 = profile[i]
+            f1, r1, x1, z1 = profile[i + 1]
+            if f0 <= fy <= f1:
+                u = (fy - f0) / max(1e-5, f1 - f0)
+                return (
+                    r0 + (r1 - r0) * u,
+                    x0 + (x1 - x0) * u,
+                    z0 + (z1 - z0) * u,
+                )
+        return profile[-1][1], profile[-1][2], profile[-1][3]
+
+    stem_verts = []
+    leaf_verts = []
+    rose_verts = []
+
+    def add_quad(dst, p0, p1, p2, p3, uv0, uv1, uv2, uv3, col):
+        e1 = p1 - p0
+        e2 = p3 - p0
+        n = np.cross(e1, e2)
+        nl = float(np.linalg.norm(n))
+        n = n / nl if nl > 1e-6 else np.array([0.0, 1.0, 0.0], dtype=np.float32)
+        for tri, uvs in (((p0, p1, p2), (uv0, uv1, uv2)), ((p0, p2, p3), (uv0, uv2, uv3)),
+                         ((p0, p2, p1), (uv0, uv2, uv1)), ((p0, p3, p2), (uv0, uv3, uv2))):
+            for pt, uv in zip(tri, uvs):
+                dst.extend([float(pt[0]), float(pt[1]), float(pt[2]), float(n[0]), float(n[1]), float(n[2]), uv[0], uv[1], col[0], col[1], col[2]])
+
+    def add_mini_rose(dst, center, out_dir, col_outer, col_inner, rad: float):
+        out_n = out_dir / (float(np.linalg.norm(out_dir)) + 1e-6)
+        up_ref = np.array([0.0, 1.0, 0.0], dtype=np.float32) if abs(out_n[1]) < 0.9 else np.array([1.0, 0.0, 0.0], dtype=np.float32)
+        t1 = np.cross(up_ref, out_n)
+        t1 = t1 / (float(np.linalg.norm(t1)) + 1e-6)
+        t2 = np.cross(out_n, t1)
+        # 5 outer cupped petals + 3 inner upright bud petals!
+        for ring_i, (n_pet, r_p, tilt, col) in enumerate(((5, rad, 0.42, col_outer), (3, rad * 0.62, 0.82, col_inner))):
+            for pi in range(n_pet):
+                a = (pi / float(n_pet)) * 2.0 * math.pi + ring_i * 0.55
+                rdir = t1 * math.cos(a) + t2 * math.sin(a)
+                sdir = -t1 * math.sin(a) + t2 * math.cos(a)
+                p_base = center + out_n * (0.02 + ring_i * 0.035)
+                p_tip = p_base + (rdir * (1.0 - tilt * 0.45) + out_n * tilt) * r_p
+                p_l = p_base + (rdir * 0.55 + out_n * (tilt * 0.5) - sdir * 0.52) * r_p
+                p_r = p_base + (rdir * 0.55 + out_n * (tilt * 0.5) + sdir * 0.52) * r_p
+                add_quad(dst, p_base, p_l, p_tip, p_r, (0.5, 0.0), (0.0, 0.5), (0.5, 1.0), (1.0, 0.5), col)
+
+    rose_palettes = [
+        ((1.00, 0.72, 0.88), (1.00, 0.52, 0.76)),  # Pastel pink rose
+        ((0.94, 0.24, 0.40), (1.00, 0.46, 0.58)),  # Rich rose-red
+        ((1.00, 0.72, 0.54), (1.00, 0.54, 0.42)),  # Pastel peach-orange rose
+    ]
+    vine_col = (0.48, 0.78, 0.56)
+    leaf_col = (0.76, 0.96, 0.82)
+
+    # 2 intertwining helical vines climbing from base roots (fy=0.05) up into the branches (fy=0.76)!
+    for strand in range(2):
+        n_steps = 36
+        base_ang = strand * math.pi + 0.4
+        pts_c = []
+        outs = []
+        for s in range(n_steps + 1):
+            u = s / float(n_steps)
+            fy = 0.05 + u * 0.71
+            rad, ox, oz = sample_trunk(fy)
+            ang = base_ang + u * (2.0 * math.pi * 2.45) * (1.0 if strand == 0 else -1.0)
+            r_v = rad + 0.032 + 0.015 * math.sin(u * 19.0 + strand)
+            px = ox + math.cos(ang) * r_v
+            py = fy * height
+            pz = oz + math.sin(ang) * r_v
+            pts_c.append(np.array([px, py, pz], dtype=np.float32))
+            outs.append(np.array([math.cos(ang), 0.12, math.sin(ang)], dtype=np.float32))
+
+        # Build 4-sided vine stem tube
+        vine_r = 0.026
+        for s in range(n_steps):
+            p0, p1 = pts_c[s], pts_c[s + 1]
+            tang = p1 - p0
+            tang = tang / (float(np.linalg.norm(tang)) + 1e-6)
+            o0 = outs[s] / (float(np.linalg.norm(outs[s])) + 1e-6)
+            side = np.cross(tang, o0)
+            side = side / (float(np.linalg.norm(side)) + 1e-6)
+            ring0 = [p0 + o0 * vine_r, p0 + side * vine_r, p0 - o0 * vine_r, p0 - side * vine_r]
+            ring1 = [p1 + o0 * vine_r, p1 + side * vine_r, p1 - o0 * vine_r, p1 - side * vine_r]
+            for j in range(4):
+                jn = (j + 1) % 4
+                add_quad(stem_verts, ring0[j], ring0[jn], ring1[jn], ring1[j], (0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0), vine_col)
+
+            # Pastel-green botanical leaves sprouting along the vine
+            if s % 2 == 1:
+                out_v = o0
+                l_side = side * (1.0 if (s + strand) % 2 == 0 else -1.0)
+                l_dir = out_v * 0.72 + l_side * 0.58 + np.array([0.0, -0.22, 0.0], dtype=np.float32)
+                l_dir = l_dir / (float(np.linalg.norm(l_dir)) + 1e-6)
+                l_w = np.cross(l_dir, np.array([0.0, 1.0, 0.0], dtype=np.float32))
+                l_w = l_w / (float(np.linalg.norm(l_w)) + 1e-6)
+                l_len = float(rng.uniform(0.24, 0.38))
+                l_wid = l_len * 0.44
+                lb = p0 + out_v * 0.02
+                lt = lb + l_dir * l_len
+                ll = lb + l_dir * (l_len * 0.48) - l_w * l_wid
+                lr = lb + l_dir * (l_len * 0.48) + l_w * l_wid
+                add_quad(leaf_verts, lb, ll, lt, lr, (0.5, 0.0), (0.0, 0.5), (0.5, 1.0), (1.0, 0.5), leaf_col)
+
+            # Pastel pink, rich red, & pastel orange roses blooming along the vine!
+            if s >= 2 and s % 3 == 0:
+                c_out, c_in = rose_palettes[(s // 3 + strand) % 3]
+                r_rad = float(rng.uniform(0.13, 0.21))
+                add_mini_rose(rose_verts, p0 + o0 * 0.04, o0, c_out, c_in, r_rad)
+
+    return {
+        "stem": upload_mesh(np.array(stem_verts, dtype=np.float32)),
+        "leaves": upload_mesh(np.array(leaf_verts, dtype=np.float32)),
+        "roses": upload_mesh(np.array(rose_verts, dtype=np.float32)),
+    }
 
 
 # ---------------------------------------------------------------------------

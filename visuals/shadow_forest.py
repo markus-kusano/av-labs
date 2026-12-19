@@ -86,6 +86,7 @@ from environment_fx import (
     ShadowMapRenderer,
     WaterRenderer,
     build_rose_bulb_meshes,
+    build_tree_vine_meshes,
     make_leaf_card_texture,
     make_leaf_crown_cluster,
 )
@@ -1420,6 +1421,21 @@ void main() {
         float root_ao = 1.0 - moss_mask * 0.16 * (0.5 + 0.5 * g_noise(wp * 1.4));
         base *= root_ao;
 
+        // Lush scattered fallen pastel-pink, rose-red & pastel-orange petals resting on the forest floor!
+        vec2 p_cell = floor(wp * 3.8);
+        vec2 p_f = fract(wp * 3.8) - 0.5;
+        float p_rnd = g_hash21(p_cell + vec2(19.3, 47.1));
+        if (p_rnd > 0.80) {
+            vec2 p_off = (vec2(g_hash21(p_cell + 3.1), g_hash21(p_cell + 9.7)) - 0.5) * 0.58;
+            float pd = length((p_f - p_off) * vec2(1.0, 1.45));
+            float p_mask = smoothstep(0.16, 0.05, pd);
+            float pc_pick = fract(p_rnd * 17.3);
+            vec3 petal_c = (pc_pick < 0.42) ? vec3(1.00, 0.74, 0.90) :
+                           (pc_pick < 0.72) ? vec3(1.00, 0.72, 0.56) :
+                                              vec3(0.95, 0.30, 0.46);
+            base = mix(base, petal_c, p_mask * 0.88);
+        }
+
         // Wet glossy shoreline darkening & sheen where terrain dips into shimmering pond basins
         float wet = smoothstep(-0.08, -0.45, v_world_pos.y);
         base = mix(base, base * vec3(0.64, 0.58, 0.74), wet * 0.65);
@@ -1722,6 +1738,7 @@ def main():
     rose_bulb_meshes["bulb_tex"] = tex_bulb
     rose_bulb_meshes["petal_tex"] = tex_petal
     rose_bulb_meshes["leaf_tex"] = tex_bot_leaf
+    tree_vine_meshes = build_tree_vine_meshes(upload_mesh, height=7.6, seed=808)
     rose_bulbs = RoseBulbField(terrain_h, is_pond_fn=_is_in_pond, seed=4242)
     tex_bush_leaves = ctx.texture((64, 64), 3, make_pastel_green_bush_texture().tobytes())
     tex_bush_leaves.filter = (moderngl.NEAREST, moderngl.NEAREST)
@@ -5987,6 +6004,10 @@ def main():
                 tr_mat = mat4_translate(tx, ty, tz) @ mat4_rot_y(rot_t) @ mat4_rot_x(lean_x) @ mat4_rot_z(lean_z) @ mat4_scale(sc_t, sc_t, sc_t)
                 # Tall twisting spindly trunk (with gnarled wood-bark texture!)
                 draw(trunk_mesh, tr_mat, tex=tex_wood)
+                # Spiraling lush pastel-green rose vines with pastel pink, red & pastel orange roses wrapping the trunk!
+                draw(tree_vine_meshes["stem"], tr_mat, emissive=0.06)
+                draw(tree_vine_meshes["leaves"], tr_mat, tex=tex_bot_leaf, emissive=0.14)
+                draw(tree_vine_meshes["roses"], tr_mat, tex=tex_petal, emissive=0.30)
                 # 4 gnarled buttress roots gripping the shadowy forest floor!
                 for r_i in range(4):
                     r_ang = r_i * (0.5 * np.pi) + cell_hash(gx, gz, 210 + r_i) * 0.65
