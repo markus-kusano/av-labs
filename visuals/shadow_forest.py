@@ -2157,6 +2157,7 @@ def main():
     level_stages = []
     level_stage_idx = 0
     level_stage_t = 0.0
+    duel_cam_yaw = None
     if DEMO_LEVEL:
         player_hp = max_hp
         player_hp_trail = max_hp
@@ -5180,16 +5181,22 @@ def main():
                 pz + (lz_vec / ld_vec) * look_mag
             ], dtype=np.float32)
             if DEMO_FIGHT and generic_enemies:
-                # Cinematic 3/4 duel camera framing BOTH Mr. Teehee & the enemy — or focusing closely on a DYING enemy!
+                # Cinematic 3/4 duel camera with rate-limited orbit yaw so aerial dives (e.g. Mr. Minion heli) never whip the camera!
                 hb0 = generic_enemies[0]
+                sep = float(np.hypot(hb0["x"] - px, hb0["z"] - pz))
+                raw_yaw = float(np.arctan2(hb0["x"] - px, hb0["z"] - pz))
+                if duel_cam_yaw is None:
+                    duel_cam_yaw = raw_yaw
+                elif (not hb0.get("dying", False)) and sep >= 1.45:
+                    _dy_c = (raw_yaw - duel_cam_yaw + np.pi) % (2.0 * np.pi) - np.pi
+                    _max_rot = 1.15 * dt_p
+                    duel_cam_yaw += float(np.clip(_dy_c, -_max_rot, _max_rot))
+                duel_dir_x = float(np.sin(duel_cam_yaw))
+                duel_dir_z = float(np.cos(duel_cam_yaw))
                 if hb0.get("dying", False):
                     # Keep camera focused directly on the dying enemy so we clearly see its collapse & dissolution!
-                    dx_d = hb0["x"] - px
-                    dz_d = hb0["z"] - pz
-                    dn_d = float(np.hypot(dx_d, dz_d)) + 1e-6
-                    dir_x, dir_z = dx_d / dn_d, dz_d / dn_d
-                    side_x = -dir_z * 0.72 - dir_x * 0.68
-                    side_z =  dir_x * 0.72 - dir_z * 0.68
+                    side_x = -duel_dir_z * 0.72 - duel_dir_x * 0.68
+                    side_z =  duel_dir_x * 0.72 - duel_dir_z * 0.68
                     sn = float(np.hypot(side_x, side_z)) + 1e-6
                     side_x, side_z = side_x / sn, side_z / sn
                     d_cam = 4.65
@@ -5203,9 +5210,6 @@ def main():
                     mx = 0.5 * (px + hb0["x"])
                     mz = 0.5 * (pz + hb0["z"])
                     my = 0.5 * (py + hb0["y"])
-                    sep = float(np.hypot(hb0["x"] - px, hb0["z"] - pz))
-                    duel_dir_x = (hb0["x"] - px) / (sep + 1e-6)
-                    duel_dir_z = (hb0["z"] - pz) / (sep + 1e-6)
                     # Perpendicular side vector (slightly behind Teehee's right shoulder for awesome 3/4 duel angle)
                     side_x = -duel_dir_z * 0.88 - duel_dir_x * 0.48
                     side_z =  duel_dir_x * 0.88 - duel_dir_z * 0.48
