@@ -381,7 +381,7 @@ def build_candle_wraith_meshes(upload_mesh, make_lathe, make_box, make_octa_puff
     whip_seg_link   = upload_mesh(make_lathe([(0.015, 0.0), (0.015, 0.22)], segs=6, color=whip_rope))
 
     # Spindly Pastel-Pink, Cocoa-Brown & White Reindeer Familiar w/ Burning Pastel-Purple Eyes & Golden Bell!
-    deer_coat_col = (0.98, 0.86, 0.84)
+    deer_coat_col = (0.78, 0.56, 0.56)
     deer_cream    = (0.99, 0.96, 0.95)
     deer_body = upload_mesh(make_lathe([
         (0.045, -0.16), (0.082, -0.06), (0.085, 0.08), (0.062, 0.18), (0.020, 0.22),
@@ -1368,14 +1368,14 @@ def draw_candle_whip(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: 
         d_m = p_root @ mat4_translate(-0.28, -0.32 + d_bob, 0.10 + deer_dart)
         d_em = emissive + (0.12 if frenzied else 0.0)
     _deer_tex = meshes.get("reindeer_tex")
-    draw_fn(meshes["deer_body"], d_m @ mat4_rot_x(float(np.pi * 0.5)), tex=_deer_tex, emissive=d_em, fur="mole")
+    draw_fn(meshes["deer_body"], d_m @ mat4_rot_x(float(np.pi * 0.5)), tex=_deer_tex, emissive=d_em, fur="reindeer_fuzz")
     # Creamy-white fluffy chest ruff & white cotton-puff tail!
     draw_fn(meshes["deer_chest"], d_m @ mat4_translate(0.0, 0.00, 0.175), emissive=d_em, fur="cheek_fluff")
     draw_fn(meshes["deer_tail"], d_m @ mat4_translate(0.0, 0.065, -0.175), emissive=d_em, fur="cheek_fluff")
     dn_m = d_m @ mat4_translate(0.0, 0.06, 0.16) @ mat4_rot_x(0.28)
-    draw_fn(meshes["deer_neck"], dn_m, tex=_deer_tex, emissive=emissive, fur="mole")
+    draw_fn(meshes["deer_neck"], dn_m, tex=_deer_tex, emissive=emissive, fur="reindeer_fuzz")
     dh_m = dn_m @ mat4_translate(0.0, 0.27, 0.02) @ mat4_rot_x(float(np.pi * 0.42))
-    draw_fn(meshes["deer_head"], dh_m, tex=_deer_tex, emissive=emissive, fur="mole")
+    draw_fn(meshes["deer_head"], dh_m, tex=_deer_tex, emissive=emissive, fur="reindeer_fuzz")
     # Glowing pastel-ruby Rudolph nose + BURNING PASTEL-PURPLE eyes with drifting ember wisps!
     draw_fn(meshes["deer_nose"], dh_m @ mat4_translate(0.0, 0.16, 0.01), emissive=1.35 if frenzied else 0.75)
     for sx_de in (-0.032, 0.032):

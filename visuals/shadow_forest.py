@@ -1817,6 +1817,7 @@ def main():
     mr_mole_meshes = build_mr_mole_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
     mr_mole_meshes["hb_real"] = ham_bear_meshes
     mr_mole_meshes["velvet_tex"] = tex_velvet
+    mr_mole_meshes["sword_tex"] = tex_sword
     mole_demo_actor = {"state": "STRUT_WALK", "u": 0.0, "hit_bone": None, "hp": 360, "max_hp": 360, "phase2": False}
     mr_big_meshes = build_mr_big_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
     mr_big_meshes["plush_eye_tex"] = tex_plush_eye

@@ -267,7 +267,7 @@ def build_mr_mole_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> d
     gs_guard = upload_mesh(make_box(0.075, 0.060, 0.30, rose_gold))
     gs_blade = upload_mesh(make_lathe([
         (0.094, 0.04), (0.098, 0.34), (0.088, 0.76), (0.074, 1.12), (0.050, 1.34), (0.008, 1.48),
-    ], segs=6, color=pink_steel, rx_scale=0.24, rz_scale=1.18))
+    ], segs=6, color=pink_steel, rx_scale=0.24, rz_scale=1.18, uv_u_repeat=2.0))
     gs_fuller = upload_mesh(make_box(0.028, 1.18, 0.044, pink_bright))
 
     # 5. Sakurai Cloud Bursts + Captain-Falcon F-Smash 4-Point Cross Glint Shimmer!
@@ -993,9 +993,10 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
         blade_pitch = 0.35 if is_burrow_dive else 2.15
         blade_roll = (float(np.pi * 0.5) * (1.0 if hi_idx == 0 else -1.0)) if is_horiz_slash else 0.0
         sm = h_mat @ mat4_translate(0.0, -0.06, 0.04) @ mat4_rot_x(blade_pitch) @ mat4_rot_y(blade_roll) @ mat4_scale(sw_pop, sw_pop, sw_pop)
-        draw_fn(meshes["gs_hilt"], sm, emissive=emissive + 0.10)
-        draw_fn(meshes["gs_guard"], sm, emissive=emissive + 0.18)
-        draw_fn(meshes["gs_blade"], sm, emissive=emissive + (0.34 if is_sw_active else 0.10))
+        _sw_tex = meshes.get("sword_tex")
+        draw_fn(meshes["gs_hilt"], sm, tex=_sw_tex, emissive=emissive + 0.10)
+        draw_fn(meshes["gs_guard"], sm, tex=_sw_tex, emissive=emissive + 0.18)
+        draw_fn(meshes["gs_blade"], sm, tex=_sw_tex, emissive=emissive + (0.34 if is_sw_active else 0.10))
         draw_fn(meshes["gs_fuller"], sm @ mat4_translate(0.0, 0.66, 0.0), emissive=emissive + (1.25 if glint_env > 0.1 else (0.75 if is_sw_active else 0.42)))
         # Crisp Captain Falcon anticipation glint right near the blade tip!
         if glint_env > 0.08:
