@@ -69,6 +69,13 @@ from mr_mole import (
     draw_mr_mole,
     eval_mr_mole_pose,
 )
+from mr_big import (
+    MR_BIG_RIG,
+    MR_BIG_SPEC,
+    build_mr_big_meshes,
+    draw_mr_big,
+    eval_mr_big_pose,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = REPO_ROOT / "out"
@@ -83,11 +90,13 @@ DEMO_MINION_MOVE = None
 DEMO_WHIP = False
 DEMO_SACK = False
 DEMO_MOLE = False
+DEMO_BIG = False
 DEMO_FIGHT = False
 DEMO_FIGHT_MINION = False
 DEMO_FIGHT_WHIP = False
 DEMO_FIGHT_SACK = False
 DEMO_FIGHT_MOLE = False
+DEMO_FIGHT_BIG = False
 USE_NVENC = "--no-nvenc" not in sys.argv
 for _ai, _arg in enumerate(sys.argv[1:], 1):
     if _arg.startswith("--demo="):
@@ -110,6 +119,8 @@ for _ai, _arg in enumerate(sys.argv[1:], 1):
         DEMO_SACK = True
     elif _arg == "--demo-mole":
         DEMO_MOLE = True
+    elif _arg == "--demo-big":
+        DEMO_BIG = True
     elif _arg == "--demo-fight":
         DEMO_FIGHT = True
     elif _arg == "--demo-fight-minion":
@@ -124,7 +135,10 @@ for _ai, _arg in enumerate(sys.argv[1:], 1):
     elif _arg == "--demo-fight-mole":
         DEMO_FIGHT = True
         DEMO_FIGHT_MOLE = True
-MOVESET_DEMO = ("--demo" in sys.argv) or (DEMO_MOVE is not None) or DEMO_BEAR or DEMO_MINION or DEMO_WHIP or DEMO_SACK or DEMO_MOLE
+    elif _arg == "--demo-fight-big":
+        DEMO_FIGHT = True
+        DEMO_FIGHT_BIG = True
+MOVESET_DEMO = ("--demo" in sys.argv) or (DEMO_MOVE is not None) or DEMO_BEAR or DEMO_MINION or DEMO_WHIP or DEMO_SACK or DEMO_MOLE or DEMO_BIG
 _DEFAULT_SH_WAV = OUT_DIR / "silent_hill_dark_ambient.wav"
 WAV_PATH = str(_DEFAULT_SH_WAV if _DEFAULT_SH_WAV.exists() else (OUT_DIR / "stage15_b_bukem_dnb_extended.wav"))
 for _mi, _marg in enumerate(sys.argv[1:], 1):
@@ -132,7 +146,9 @@ for _mi, _marg in enumerate(sys.argv[1:], 1):
         WAV_PATH = _marg.split("=", 1)[1].strip()
     elif _marg == "--music" and _mi + 1 < len(sys.argv):
         WAV_PATH = sys.argv[_mi + 1].strip()
-if DEMO_FIGHT_MOLE:
+if DEMO_FIGHT_BIG:
+    OUT_MP4 = str(OUT_DIR / "teehee_vs_mr_big.mp4")
+elif DEMO_FIGHT_MOLE:
     OUT_MP4 = str(OUT_DIR / "teehee_vs_mr_mole.mp4")
 elif DEMO_FIGHT_WHIP:
     OUT_MP4 = str(OUT_DIR / "teehee_vs_candle_whip.mp4")
@@ -142,6 +158,8 @@ elif DEMO_FIGHT_MINION:
     OUT_MP4 = str(OUT_DIR / "teehee_vs_mr_minion.mp4")
 elif DEMO_FIGHT:
     OUT_MP4 = str(OUT_DIR / "teehee_vs_hambear.mp4")
+elif DEMO_BIG:
+    OUT_MP4 = str(OUT_DIR / "mr_big_demo.mp4")
 elif DEMO_MOLE:
     OUT_MP4 = str(OUT_DIR / "mr_mole_demo.mp4")
 elif DEMO_WHIP:
@@ -165,6 +183,8 @@ W, H = 960, 720
 FPS = 30
 if DEMO_FIGHT:
     DURATION = 16.0
+elif DEMO_BIG:
+    DURATION = 14.0
 elif DEMO_MOLE:
     DURATION = 21.5
 elif DEMO_WHIP:
@@ -1596,6 +1616,8 @@ def main():
     mr_mole_meshes = build_mr_mole_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
     mr_mole_meshes["hb_real"] = ham_bear_meshes
     mole_demo_actor = {"state": "STRUT_WALK", "u": 0.0, "hit_bone": None, "hp": 360, "max_hp": 360, "phase2": False}
+    mr_big_meshes = build_mr_big_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
+    big_demo_actor = {"state": "WAVE_WALK", "u": 0.0, "hit_bone": None}
     if MOVESET_DEMO:
         hud_quad = upload_mesh(np.array([
             -0.78, 0.77, 0.0,  0, 0, 1,  0, 1,  1, 1, 1,
@@ -2056,7 +2078,9 @@ def main():
         player_hp = max_hp
         player_hp_trail = max_hp
         tex_hud.write(make_hud_hearts_image(player_hp, max_hp, player_stamina, max_stamina, hp_trail=player_hp_trail).tobytes())
-        if DEMO_FIGHT_MOLE:
+        if DEMO_FIGHT_BIG:
+            _hb0 = spawn_actor(MR_BIG_SPEC, 0.0, -23.0, 0.0, terrain_h, mr_big_meshes)
+        elif DEMO_FIGHT_MOLE:
             _hb0 = spawn_actor(MR_MOLE_SPEC, 0.0, -23.0, 0.0, terrain_h, mr_mole_meshes)
         elif DEMO_FIGHT_WHIP:
             _hb0 = spawn_actor(CANDLE_WHIP_SPEC, 0.0, -23.0, 0.0, terrain_h, candle_wraith_meshes)
@@ -5074,6 +5098,31 @@ def main():
                 des_eye = np.array([px + np.sin(d_ang) * 5.2, py + 2.10, pz + np.cos(d_ang) * 5.2], dtype=np.float32)
                 des_tgt = np.array([px, py + 0.62, pz - 0.35], dtype=np.float32)
 
+        if DEMO_BIG:
+            bt_d = i / FPS
+            show_player = False
+            bg_x, bg_z, bg_yaw, bg_wph = 0.0, -22.2, np.pi, 0.0
+            if bt_d < 2.4:
+                bg_st, bg_u, demo_label, bg_ang, bg_wph = "WAVE_WALK", (bt_d % 1.0), "MR. BIG: CHUBBY DINO PLUSHIE", -0.50 + bt_d * 0.44, bt_d * 5.6
+            elif bt_d < 6.4:
+                bg_st, bg_u, demo_label, bg_ang = "WAVE_ZOOM_HEADBUTT", min(1.0, (bt_d - 2.4) / 3.45), "WAVE-ZOOM HEADBUTT!", -1.05
+            elif bt_d < 9.0:
+                bg_st, bg_u, demo_label, bg_ang = "CROWN_BONK_HOP", min(1.0, (bt_d - 6.4) / 2.15), "CHIBI: CROWN BONK HOP", -0.82
+            elif bt_d < 11.2:
+                bg_st, bg_u, demo_label, bg_ang = "BELLY_WADDLE_SLAP", min(1.0, (bt_d - 9.0) / 1.90), "CHIBI: BELLY WADDLE SLAP", -0.78
+            else:
+                bg_st, bg_u, demo_label, bg_ang = "WAVE_ZOOM_HEADBUTT", min(1.0, (bt_d - 11.2) / 2.65), "FRONT: WAVE-SWAY HEADBUTT!", -0.28
+            bg_pose, bg_py_off, bg_step, bg_hit = eval_mr_big_pose(bg_st, bg_u, bg_wph, bt_d)
+            bg_z -= bg_step * MR_BIG_RIG.root_scale
+            bg_y = terrain_h(bg_x, bg_z) + bg_py_off * MR_BIG_RIG.height_scale
+            big_demo_actor["state"], big_demo_actor["u"], big_demo_actor["hit_bone"] = bg_st, bg_u, bg_hit
+            px, py, pz = bg_x, bg_y, bg_z
+            navi_pos = (bg_x, bg_y - 50.0, bg_z)
+            bg_dist = 4.9
+            _bg_cam_y = max(bg_y, terrain_h(bg_x, bg_z) + 0.65)
+            des_eye = np.array([bg_x + np.sin(bg_ang) * bg_dist, _bg_cam_y + 1.45, bg_z - np.cos(bg_ang) * bg_dist], dtype=np.float32)
+            des_tgt = np.array([bg_x, _bg_cam_y + 0.62, bg_z], dtype=np.float32)
+
         if DEMO_MOLE:
             mt_m = i / FPS
             show_player = False
@@ -6014,6 +6063,11 @@ def main():
                 })
                 if len(afterimages) > 10:
                     afterimages.pop(0)
+
+        if DEMO_BIG:
+            draw(shadow_mesh, mat4_translate(bg_x, terrain_h(bg_x, bg_z) + 0.03, bg_z) @ mat4_scale(1.10, 1.0, 1.10))
+            bgj = eval_skeleton(bg_pose, MR_BIG_RIG, bg_x, bg_y, bg_z, bg_yaw, terrain_h_fn=terrain_h)
+            draw_mr_big(draw, bgj, mr_big_meshes, bg_pose, t=bt_d, actor=big_demo_actor)
 
         if DEMO_MOLE:
             draw(shadow_mesh, mat4_translate(ml_x, terrain_h(ml_x, ml_z) + 0.03, ml_z) @ mat4_scale(1.65, 1.0, 1.65))
