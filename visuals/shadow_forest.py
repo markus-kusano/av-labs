@@ -86,7 +86,7 @@ from environment_fx import (
     make_leaf_card_texture,
     make_leaf_crown_cluster,
 )
-from fur_fx import ShellFurRenderer, make_sherpa_curl_texture
+from fur_fx import ShellFurRenderer, make_sherpa_curl_texture, make_statue_stone_texture
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = REPO_ROOT / "out"
@@ -947,29 +947,28 @@ def make_dirty_pink_brick_texture() -> Image.Image:
 
 
 def make_forest_ground_texture() -> Image.Image:
-    """64x64 procedural N64 shadowy grass & dirt texture."""
+    """64x64 procedural dreamy pastel-lavender / lilac forest meadow ground texture."""
     rng = np.random.default_rng(4242)
     arr = np.zeros((64, 64, 3), dtype=np.int32)
-    arr[:, :] = [86, 70, 96]
+    arr[:, :] = [174, 146, 204]
     im = Image.fromarray(arr.astype(np.uint8), "RGB")
     d = ImageDraw.Draw(im)
-    # Mottled grass tufts & dirt patches
+    # Soft pastel lavender, blush-lilac, and mint-moss dapples
     for _ in range(95):
         x, y = int(rng.integers(0, 64)), int(rng.integers(0, 64))
         w, h = int(rng.integers(2, 7)), int(rng.integers(2, 6))
         if rng.random() < 0.55:
-            # Shadowy moss-grass tuft
-            col = (int(rng.integers(72, 106)), int(rng.integers(82, 114)), int(rng.integers(76, 108)))
+            # Soft pastel lilac-moss patch
+            col = (int(rng.integers(156, 192)), int(rng.integers(164, 198)), int(rng.integers(198, 228)))
         else:
-            # Earthy plum-dirt patch
-            col = (int(rng.integers(98, 134)), int(rng.integers(72, 98)), int(rng.integers(82, 110)))
+            # Dreamy pastel pink-lavender petal/earth patch
+            col = (int(rng.integers(186, 218)), int(rng.integers(142, 174)), int(rng.integers(196, 226)))
         d.ellipse([x, y, x + w, y + h], fill=col)
-    # Tiny grass blade strokes
     for _ in range(70):
         x, y = int(rng.integers(0, 64)), int(rng.integers(2, 63))
-        d.line([(x, y), (x + int(rng.integers(-1, 2)), y - 2)], fill=(116, 128, 110))
-    arr = np.asarray(im).astype(np.int32) + rng.integers(-10, 10, size=(64, 64, 1))
-    return Image.fromarray(np.clip(arr, 24, 220).astype(np.uint8), "RGB")
+        d.line([(x, y), (x + int(rng.integers(-1, 2)), y - 2)], fill=(192, 214, 198))
+    arr = np.asarray(im).astype(np.int32) + rng.integers(-8, 8, size=(64, 64, 1))
+    return Image.fromarray(np.clip(arr, 90, 245).astype(np.uint8), "RGB")
 
 
 def make_pink_water_texture() -> Image.Image:
@@ -1746,6 +1745,12 @@ def main():
     mr_minion_meshes = build_mr_minion_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
     minion_demo_actor = {"state": "CRAB_WALK", "u": 0.0, "hit_bone": None}
     candle_wraith_meshes = build_candle_wraith_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
+    tex_statue_stone = ctx.texture((256, 256), 3, make_statue_stone_texture(256, seed=707).tobytes())
+    tex_statue_stone.filter = (moderngl.LINEAR, moderngl.LINEAR)
+    tex_statue_stone.repeat_x = True
+    tex_statue_stone.repeat_y = True
+    candle_wraith_meshes["stone_tex"] = tex_statue_stone
+    candle_wraith_meshes["sherpa_tex"] = tex_sherpa
     candle_demo_actor = {"state": "CREEP_WALK", "u": 0.0, "hit_bone": None, "combat_time": 0.0, "frenzied": False}
     mr_mole_meshes = build_mr_mole_meshes(upload_mesh, make_lathe, make_box, make_octa_puff)
     mr_mole_meshes["hb_real"] = ham_bear_meshes
@@ -5575,7 +5580,7 @@ def main():
         target = (float(cam_tgt_s[0] + sh_x * 0.5), float(cam_tgt_s[1] + sh_y * 0.5), float(cam_tgt_s[2]))
         view = mat4_look_at(eye, target)
 
-        fog_col = (0.12, 0.075, 0.17) if pz > -14.0 else (0.19, 0.12, 0.25)
+        fog_col = (0.18, 0.13, 0.24) if pz > -14.0 else (0.28, 0.20, 0.36)
         cur_fur_ctx["t"] = t
         cur_fur_ctx["eye"] = eye
         cur_fur_ctx["fog"] = fog_col

@@ -159,6 +159,14 @@ FUR_PRESETS = {
         "thickness": 0.90,
         "rim_col": (1.00, 0.84, 0.94),
     },
+    "statue_fur": {
+        "shells": 16,
+        "fur_len": 0.068,
+        "density": 24.0,
+        "curl": 0.85,
+        "thickness": 0.80,
+        "rim_col": (0.98, 0.88, 1.00),
+    },
 }
 
 
@@ -360,3 +368,32 @@ def make_wool_bobble_cluster_mesh(radius: float = 0.052, col=(0.74, 0.72, 0.79),
                 for p in (p00, p11, p10, p00, p01, p11):
                     verts.extend([p[0], p[1], p[2], p[3], p[4], p[5], p[6] * 1.5, p[7] * 1.5, c[0], c[1], c[2]])
     return np.array(verts, dtype=np.float32)
+
+
+def make_statue_stone_texture(size: int = 256, seed: int = 707) -> Image.Image:
+    """Weathered antique pastel-marble & carved fluted-column stone texture for giant statues."""
+    im = Image.new("RGB", (size, size), (194, 190, 206))
+    d = ImageDraw.Draw(im)
+    rng = np.random.default_rng(seed)
+    # Vertical carved Greek/cathedral fluting grooves
+    for gx in range(0, size, 16):
+        d.rectangle([gx, 0, gx + 3, size], fill=(156, 150, 172))
+        d.rectangle([gx + 4, 0, gx + 6, size], fill=(224, 220, 236))
+    # Subtle marbled pastel-lavender & rose-pewter stone veins
+    for _ in range(36):
+        x0 = float(rng.uniform(0, size))
+        y0 = float(rng.uniform(0, size))
+        pts = [(x0, y0)]
+        for _ in range(6):
+            x0 += float(rng.uniform(-22, 22))
+            y0 += float(rng.uniform(8, 28))
+            pts.append((x0, y0))
+        vc = (int(rng.integers(145, 178)), int(rng.integers(136, 168)), int(rng.integers(168, 204)))
+        d.line(pts, fill=vc, width=int(rng.integers(1, 4)))
+    # Weathered stone pores & tiny pastel-mint moss speckles
+    for _ in range(260):
+        px, py = int(rng.integers(0, size)), int(rng.integers(0, size))
+        r = int(rng.integers(1, 4))
+        c = (158, 190, 176) if rng.random() < 0.22 else (142, 136, 158)
+        d.ellipse([px - r, py - r, px + r, py + r], fill=c)
+    return im

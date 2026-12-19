@@ -257,12 +257,12 @@ class GrassField:
         self.ctx = ctx
         self.prog = ctx.program(vertex_shader=GRASS_VERT, fragment_shader=GRASS_FRAG)
 
-        # Build a lush 5-blade multi-height curved grass & undergrowth tuft!
+        # Build a lush 5-blade multi-height curved pastel-green grass & undergrowth tuft!
         verts = []
-        base_c = (0.12, 0.20, 0.19)
-        mid_c  = (0.24, 0.44, 0.34)
-        tip_c  = (0.56, 0.76, 0.60)
-        tip_l  = (0.68, 0.66, 0.84)  # occasional soft lavender-tipped blade
+        base_c = (0.34, 0.56, 0.44)
+        mid_c  = (0.50, 0.80, 0.62)
+        tip_c  = (0.74, 0.96, 0.82)
+        tip_l  = (0.84, 0.80, 0.98)  # occasional soft pastel lavender-tipped blade
         blade_specs = [
             (0.00, 0.00, 0.00, 0.044, 0.50, 0.09, tip_c),
             (1.26, 0.05, 0.03, 0.040, 0.46, 0.10, tip_c),

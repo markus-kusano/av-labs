@@ -22,6 +22,7 @@ Shared Candle Frenzy mechanic:
 
 import numpy as np
 from combat_actor import ActorSpec
+from fur_fx import make_corkscrew_coil_mesh
 from rig import (
     ArmPose,
     Pose,
@@ -251,17 +252,36 @@ def build_candle_wraith_meshes(upload_mesh, make_lathe, make_box, make_octa_puff
     belt = upload_mesh(make_lathe([(0.146, 0.46), (0.150, 0.52), (0.146, 0.54)], segs=10, color=pewter_dark, rx_scale=1.08, rz_scale=0.92))
     buckle = upload_mesh(make_box(0.085, 0.068, 0.042, pewter_hi))
 
-    # 2. Gaunt bearded Father Christmas head + cylindrical candle-holder cap + RED TAPER CANDLE!
+    # Dressed-Up Plush Statue Fur Jacket: pastel dusty-lavender/cream winter mantle + plush fur shoulder collar + fur wrist cuffs!
+    jacket_fur_col = (0.86, 0.80, 0.92)
+    collar_fur_col = (0.95, 0.90, 0.96)
+    fur_jacket = upload_mesh(make_lathe([
+        (0.165, 0.44), (0.185, 0.66), (0.195, 0.88), (0.178, 1.00), (0.115, 1.06),
+    ], segs=12, color=jacket_fur_col, rx_scale=1.10, rz_scale=0.94))
+    fur_collar = upload_mesh(make_lathe([
+        (0.145, 0.94), (0.215, 0.98), (0.220, 1.05), (0.165, 1.11), (0.105, 1.12),
+    ], segs=12, color=collar_fur_col, rx_scale=1.14, rz_scale=1.02))
+    fur_cuff = upload_mesh(make_lathe([
+        (0.058, -0.35), (0.078, -0.30), (0.076, -0.23), (0.056, -0.21),
+    ], segs=10, color=collar_fur_col))
+
+    # 2. Gaunt bearded Father Christmas head + Carved Eyes + Flowing 3D Curly Beard + RED TAPER CANDLE!
     head = upload_mesh(make_lathe([
         (0.065, -0.04), (0.108, 0.02), (0.115, 0.11), (0.105, 0.19), (0.085, 0.24),
     ], segs=10, color=pewter_hi, rx_scale=0.94, rz_scale=1.02))
     beard = upload_mesh(make_lathe([
         (0.015, -0.32), (0.052, -0.20), (0.092, -0.06), (0.105, 0.04), (0.060, 0.06),
     ], segs=8, color=pewter_dark, rx_scale=1.08, rz_scale=0.68))
+    beard_curl = upload_mesh(make_corkscrew_coil_mesh(turns=2.4, helix_r=0.026, tube_r=0.013, length=0.22, col=(0.82, 0.80, 0.88)))
+    beard_curl_short = upload_mesh(make_corkscrew_coil_mesh(turns=1.8, helix_r=0.022, tube_r=0.012, length=0.14, col=(0.74, 0.72, 0.80)))
     cap_socket = upload_mesh(make_lathe([
         (0.115, 0.18), (0.122, 0.24), (0.110, 0.36), (0.102, 0.44), (0.075, 0.45),
     ], segs=10, color=pewter_mid))
-    eye_glow = upload_mesh(make_octa_puff(0.018, (1.0, 0.52, 0.18)))
+    eye_socket = upload_mesh(make_octa_puff(0.024, (0.16, 0.14, 0.22)))
+    eye_calm   = upload_mesh(make_octa_puff(0.016, (0.64, 0.88, 1.00)))
+    eye_glint  = upload_mesh(make_octa_puff(0.007, (1.00, 0.98, 1.00)))
+    eye_brow   = upload_mesh(make_box(0.044, 0.012, 0.022, pewter_dark))
+    eye_glow   = upload_mesh(make_octa_puff(0.019, (1.00, 0.48, 0.88)))
 
     # Shorter crimson red taper candle jutting from his crown + wick + flickering frenzy flame!
     candle_body = upload_mesh(make_lathe([
@@ -376,7 +396,10 @@ def build_candle_wraith_meshes(upload_mesh, make_lathe, make_box, make_octa_puff
     return {
         "robe_lower": robe_lower, "robe_hem": robe_hem, "torso_upper": torso_upper,
         "coat_trim": coat_trim, "belt": belt, "buckle": buckle,
-        "head": head, "beard": beard, "cap_socket": cap_socket, "eye_glow": eye_glow,
+        "fur_jacket": fur_jacket, "fur_collar": fur_collar, "fur_cuff": fur_cuff,
+        "head": head, "beard": beard, "beard_curl": beard_curl, "beard_curl_short": beard_curl_short,
+        "cap_socket": cap_socket,
+        "eye_socket": eye_socket, "eye_calm": eye_calm, "eye_glint": eye_glint, "eye_brow": eye_brow, "eye_glow": eye_glow,
         "candle_body": candle_body, "candle_wick": candle_wick,
         "flame_in": flame_in, "flame_out": flame_out,
         "upper_arm": upper_arm, "elbow": elbow, "forearm": forearm, "hand": hand,
@@ -834,32 +857,65 @@ def _draw_candle_body(draw_fn, joints: dict, meshes: dict, emissive: float, t: f
     f_flick = (0.14 + 0.08 * float(np.sin(t * 29.0))) if frenzied else 0.0
     em_b = emissive + f_flick * 0.45
 
-    draw_fn(meshes["robe_lower"], p_root, emissive=em_b)
-    draw_fn(meshes["robe_hem"], p_root, emissive=em_b)
-    draw_fn(meshes["torso_upper"], u_torso, emissive=em_b)
-    draw_fn(meshes["coat_trim"], u_torso @ mat4_translate(0.0, 0.25, 0.14), emissive=em_b)
+    _stone = meshes.get("stone_tex")
+    _sherpa = meshes.get("sherpa_tex")
+    draw_fn(meshes["robe_lower"], p_root, tex=_stone, emissive=em_b)
+    draw_fn(meshes["robe_hem"], p_root, tex=_sherpa, emissive=em_b, fur="statue_fur")
+    draw_fn(meshes["torso_upper"], u_torso, tex=_stone, emissive=em_b)
+    # Dressed-up plush multi-shell fur winter jacket & high fur shoulder collar!
+    draw_fn(meshes["fur_jacket"], u_torso, tex=_sherpa, emissive=em_b, fur="statue_fur")
+    draw_fn(meshes["fur_collar"], u_torso, tex=_sherpa, emissive=em_b + 0.04, fur="statue_fur")
+    draw_fn(meshes["coat_trim"], u_torso @ mat4_translate(0.0, 0.25, 0.16), tex=_sherpa, emissive=em_b, fur="statue_fur")
     draw_fn(meshes["belt"], p_root, emissive=em_b)
-    draw_fn(meshes["buckle"], p_root @ mat4_translate(0.0, 0.49, 0.145), emissive=em_b + 0.08)
+    draw_fn(meshes["buckle"], p_root @ mat4_translate(0.0, 0.49, 0.165), emissive=em_b + 0.10)
 
-    # Spindly Slenderman arms (legs mostly hidden inside long pewter robe column)
-    draw_limbs(draw_fn, joints, meshes, emissive=em_b)
+    # Spindly Slenderman arms coated in weathered statue stone + plush fur wrist cuffs!
+    def _stone_limb_draw(mesh, model, emissive=0.0, alpha=1.0, **kw):
+        draw_fn(mesh, model, tex=_stone, emissive=emissive, alpha=alpha, **kw)
+    draw_limbs(_stone_limb_draw, joints, meshes, emissive=em_b)
+    for fk in ("elbow_l", "elbow_r"):
+        if fk in joints:
+            draw_fn(meshes["fur_cuff"], joints[fk], tex=_sherpa, emissive=em_b, fur="statue_fur")
 
-    # Gaunt bearded Father Christmas head + cylindrical cap socket + RED TAPER CANDLE!
-    draw_fn(meshes["head"], h_root, emissive=em_b)
-    draw_fn(meshes["beard"], h_root @ mat4_translate(0.0, 0.02, 0.095), emissive=em_b)
-    draw_fn(meshes["cap_socket"], h_root, emissive=em_b)
+    # Gaunt carved statue head + Expressive Eyes + Cascading 7-Lock 3D Curly Beard + RED TAPER CANDLE!
+    draw_fn(meshes["head"], h_root, tex=_stone, emissive=em_b)
+    draw_fn(meshes["beard"], h_root @ mat4_translate(0.0, 0.02, 0.095), tex=_sherpa, emissive=em_b, fur="ham_curl")
+    # 7 cascading corkscrew statue beard curls hanging down over the fur collar!
+    for bi, (bx, by, bz, brx, brz, is_long) in enumerate((
+        (0.0, 0.03, 0.115, 2.95, 0.0, True),
+        (-0.042, 0.04, 0.108, 2.90, 0.22, True),
+        (0.042, 0.04, 0.108, 2.90, -0.22, True),
+        (-0.078, 0.05, 0.092, 2.82, 0.42, False),
+        (0.078, 0.05, 0.092, 2.82, -0.42, False),
+        (-0.024, 0.01, 0.122, 2.98, 0.10, True),
+        (0.024, 0.01, 0.122, 2.98, -0.10, True),
+    )):
+        sw = float(np.sin(t * 4.5 + bi * 1.1)) * 0.06
+        draw_fn(
+            meshes["beard_curl" if is_long else "beard_curl_short"],
+            h_root @ mat4_translate(bx, by, bz) @ mat4_rot_x(brx + sw) @ mat4_rot_z(brz),
+            emissive=em_b,
+        )
+    # Carved sunken statue eyes + furrowed brows + glossy pastel irises (always visible, flaring HDR when frenzied!)
+    for sx_e in (-0.044, 0.044):
+        draw_fn(meshes["eye_socket"], h_root @ mat4_translate(sx_e, 0.125, 0.098), emissive=emissive)
+        draw_fn(meshes["eye_brow"], h_root @ mat4_translate(sx_e, 0.156, 0.106) @ mat4_rot_z(-sx_e * 3.8), tex=_stone, emissive=em_b)
+        if frenzied:
+            draw_fn(meshes["eye_glow"], h_root @ mat4_translate(sx_e, 0.125, 0.112), emissive=2.45)
+        else:
+            draw_fn(meshes["eye_calm"], h_root @ mat4_translate(sx_e, 0.125, 0.110), emissive=0.95)
+            draw_fn(meshes["eye_glint"], h_root @ mat4_translate(sx_e + 0.005, 0.131, 0.122), emissive=1.85)
+    draw_fn(meshes["cap_socket"], h_root, tex=_stone, emissive=em_b)
     draw_fn(meshes["candle_body"], h_root, emissive=emissive + (0.28 if frenzied else 0.05))
     draw_fn(meshes["candle_wick"], h_root, emissive=emissive + (0.65 if frenzied else 0.05))
 
     if frenzied:
-        # FRENZY IGNITION: flickering hot candle flame + glowing ember eyes!
+        # FRENZY IGNITION: flickering hot candle flame!
         fl_sy = 0.92 + 0.24 * float(np.sin(t * 38.0))
         fl_sx = 0.90 + 0.16 * float(np.cos(t * 31.0))
         fl_m = h_root @ mat4_translate(0.0, 0.80, 0.0) @ mat4_scale(fl_sx, fl_sy, fl_sx) @ mat4_translate(0.0, -0.80, 0.0)
         draw_fn(meshes["flame_out"], fl_m, emissive=1.85, alpha=0.86)
         draw_fn(meshes["flame_in"], fl_m, emissive=2.65)
-        for sx_e in (-0.042, 0.042):
-            draw_fn(meshes["eye_glow"], h_root @ mat4_translate(sx_e, 0.125, 0.105), emissive=2.25)
 
 
 def _draw_psychic_ring(draw_fn, meshes: dict, center: np.ndarray, radius: float, emissive: float, alpha: float, rot_x: float = 0.0, rot_y: float = 0.0) -> None:

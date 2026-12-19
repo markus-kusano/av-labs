@@ -253,15 +253,15 @@ def build_mr_mole_meshes(upload_mesh, make_lathe, make_box, make_octa_puff) -> d
     ], segs=8, color=mole_gold, rx_scale=1.12, rz_scale=1.65))
     foot_pad = upload_mesh(make_octa_puff(0.075, paw_pad))
 
-    # 4. COLOSSAL ROSE-STEEL GREATSWORDS (sharp cutting edge along +-Z, broad flat faces along +-X!)
+    # 4. BALANCED ROSE-STEEL GREATSWORDS (trimmed ~22% so they feel crisp & heroic on his colossal body!)
     gs_hilt = upload_mesh(make_lathe([
-        (0.040, -0.28), (0.028, -0.22), (0.024, -0.02), (0.032, 0.04),
+        (0.038, -0.24), (0.026, -0.19), (0.022, -0.02), (0.030, 0.04),
     ], segs=7, color=pink_deep))
-    gs_guard = upload_mesh(make_box(0.085, 0.068, 0.36, rose_gold))
+    gs_guard = upload_mesh(make_box(0.075, 0.060, 0.30, rose_gold))
     gs_blade = upload_mesh(make_lathe([
-        (0.112, 0.04), (0.118, 0.42), (0.108, 0.96), (0.092, 1.40), (0.062, 1.68), (0.010, 1.88),
+        (0.094, 0.04), (0.098, 0.34), (0.088, 0.76), (0.074, 1.12), (0.050, 1.34), (0.008, 1.48),
     ], segs=6, color=pink_steel, rx_scale=0.24, rz_scale=1.18))
-    gs_fuller = upload_mesh(make_box(0.034, 1.52, 0.052, pink_bright))
+    gs_fuller = upload_mesh(make_box(0.028, 1.18, 0.044, pink_bright))
 
     # 5. Sakurai Cloud Bursts + Captain-Falcon F-Smash 4-Point Cross Glint Shimmer!
     cloud_puff = upload_mesh(make_octa_puff(0.28, cloud_pink))
@@ -967,10 +967,10 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
         draw_fn(meshes["gs_hilt"], sm, emissive=emissive + 0.10)
         draw_fn(meshes["gs_guard"], sm, emissive=emissive + 0.18)
         draw_fn(meshes["gs_blade"], sm, emissive=emissive + (0.34 if is_sw_active else 0.10))
-        draw_fn(meshes["gs_fuller"], sm @ mat4_translate(0.0, 0.84, 0.0), emissive=emissive + (1.25 if glint_env > 0.1 else (0.75 if is_sw_active else 0.42)))
+        draw_fn(meshes["gs_fuller"], sm @ mat4_translate(0.0, 0.66, 0.0), emissive=emissive + (1.25 if glint_env > 0.1 else (0.75 if is_sw_active else 0.42)))
         # Crisp Captain Falcon anticipation glint right near the blade tip!
         if glint_env > 0.08:
-            g_pos = (sm @ np.array([0.0, 1.55, 0.0, 1.0], dtype=np.float32))[:3]
+            g_pos = (sm @ np.array([0.0, 1.24, 0.0, 1.0], dtype=np.float32))[:3]
             _draw_falcon_glint(draw_fn, meshes, g_pos, 1.25 * glint_env, t, alpha=0.95 * glint_env)
         # Occasional tiny fleeting shimmer along the blade (no rotating orbs!)
         sh_wave = float(np.sin(t * 9.0 + hi_idx * 2.7))
@@ -987,8 +987,8 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
             if hist is None:
                 hist = []
                 actor[tr_k] = hist
-            tip_now = (sm @ np.array([0.0, 1.72, 0.0, 1.0], dtype=np.float32))[:3]
-            mid_now = (sm @ np.array([0.0, 1.10, 0.0, 1.0], dtype=np.float32))[:3]
+            tip_now = (sm @ np.array([0.0, 1.38, 0.0, 1.0], dtype=np.float32))[:3]
+            mid_now = (sm @ np.array([0.0, 0.86, 0.0, 1.0], dtype=np.float32))[:3]
             if is_sw_active and not is_burrow_dive:
                 hist.append((tip_now, mid_now))
                 if len(hist) > 4:
@@ -1187,9 +1187,9 @@ MR_MOLE_SPEC = ActorSpec(
     walk_state="STRUT_WALK",
     flinch_state="FLINCH",
     hit_capsules={
-        "sword_r":      ("hand_r", (0.0, 0.0, 0.0), "pelvis", (0.0, 0.85, 2.35), 0.42),
-        "sword_l":      ("hand_l", (0.0, 0.0, 0.0), "pelvis", (0.0, 0.85, 2.35), 0.42),
-        "dual_swords":  ("hand_r", (0.0, 0.0, 0.0), "pelvis", (0.0, 0.85, 2.35), 0.48),
+        "sword_r":      ("hand_r", (0.0, 0.0, 0.0), "pelvis", (0.0, 0.85, 1.88), 0.40),
+        "sword_l":      ("hand_l", (0.0, 0.0, 0.0), "pelvis", (0.0, 0.85, 1.88), 0.40),
+        "dual_swords":  ("hand_r", (0.0, 0.0, 0.0), "pelvis", (0.0, 0.85, 1.88), 0.45),
         "burrow_erupt": ("pelvis", (0.0, 0.25, 0.0), "head",  (0.0, 1.35, 0.45), 0.72),
         "flex":         ("pelvis", (0.0, 0.20, 0.0), "pelvis", (0.0, 1.25, 0.0), 1.45),
         "ham_lash":     ("torso",  (0.0, 0.55, 0.0), "pelvis", (0.0, 0.65, 2.85), 0.48),
