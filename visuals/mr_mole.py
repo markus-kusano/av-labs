@@ -612,8 +612,8 @@ def eval_mr_mole_pose(state: str, u: float, wph: float, t: float) -> tuple:
         rl_b = heval(u, [(0.00, 0.48, 0.0), (0.12, 0.06, 0.0), (0.26, 0.06, 0.0), (0.54, 0.28, 0.0), (1.00, 0.48, 0.0)])
         pose.arm_r = ArmPose(mode="fk", swing=sw_r, yaw=yw_r, roll=rl_b, elbow=el_b)
         pose.arm_l = ArmPose(mode="fk", swing=sw_l, yaw=yw_l, roll=-rl_b, elbow=el_b)
-        if 0.56 <= u <= 0.80:
-            hit_bone = "dual_swords"
+        if 0.56 <= u <= 0.76:
+            hit_bone = "burrow_erupt"
         return pose, py_off, step_d, hit_bone
 
     if state == "FLEX_SHOCKWAVE":
@@ -1172,11 +1172,12 @@ MR_MOLE_SPEC = ActorSpec(
     walk_state="STRUT_WALK",
     flinch_state="FLINCH",
     hit_capsules={
-        "sword_r":     ("hand_r", (0.0, 0.0, 0.0), "pelvis", (0.0, 0.90, 3.85), 0.55),
-        "sword_l":     ("hand_l", (0.0, 0.0, 0.0), "pelvis", (0.0, 0.90, 3.85), 0.55),
-        "dual_swords": ("hand_r", (0.0, 0.0, 0.0), "pelvis", (0.0, 0.85, 3.85), 0.65),
-        "flex":        ("pelvis", (0.0, 0.20, 0.0), "pelvis", (0.0, 1.25, 0.0), 2.15),
-        "ham_lash":    ("torso",  (0.0, 0.55, 0.0), "pelvis", (0.0, 0.65, 4.45), 0.58),
+        "sword_r":      ("hand_r", (0.0, 0.0, 0.0), "pelvis", (0.0, 0.85, 2.35), 0.42),
+        "sword_l":      ("hand_l", (0.0, 0.0, 0.0), "pelvis", (0.0, 0.85, 2.35), 0.42),
+        "dual_swords":  ("hand_r", (0.0, 0.0, 0.0), "pelvis", (0.0, 0.85, 2.35), 0.48),
+        "burrow_erupt": ("pelvis", (0.0, 0.25, 0.0), "head",  (0.0, 1.35, 0.45), 0.72),
+        "flex":         ("pelvis", (0.0, 0.20, 0.0), "pelvis", (0.0, 1.25, 0.0), 1.45),
+        "ham_lash":     ("torso",  (0.0, 0.55, 0.0), "pelvis", (0.0, 0.65, 2.85), 0.48),
     },
     body_capsule_radius=0.46,
     shadow_radius=1.55,

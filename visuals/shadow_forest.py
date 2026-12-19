@@ -3122,6 +3122,9 @@ def main():
                 "BACKSTEP_ATTACK", "ROLL_TO_SLASH", "RUNNING_ATTACK",
             )
             for ge in generic_enemies:
+                if ge.get("dying", False):
+                    ge["death_t"] = ge.get("death_t", 0.0) + dt_p
+                    continue
                 step_actor_fsm(ge, ai_px, ai_pz, sim_dt, t, terrain_h, rng, target_attacking=_player_is_attacking)
                 _hb_st = ge["state"]
                 if _hb_st != prev_hb_state:
@@ -3152,7 +3155,7 @@ def main():
             aggro_stigs = [s for s in stigs if s["state"] in ("SLINKY", "CHARGE", "ROLL", "RECOVER", "FLINCH")]
             aggro_papas = [bp for bp in beard_papas if bp["state"] in ("EXPLOSIVE_HOP", "ZOMBIE_SHAMBLE", "PUNCH", "SCUTTLE_BACK", "HELI_WINDUP", "HELI_RETREAT", "FLINCH")]
             aggro_cakes = [ck for ck in layer_cakes if ck["state"] in ("STUMBLE", "WINDUP", "SLAM_GRAB", "RECOVER", "FLINCH")]
-            combat_pool = living + aggro_stigs + aggro_papas + aggro_cakes + generic_enemies
+            combat_pool = living + aggro_stigs + aggro_papas + aggro_cakes + [ge for ge in generic_enemies if not ge.get("dying", False)]
             target_e = min(combat_pool, key=lambda e: np.hypot(e["x"] - ai_px, e["z"] - ai_pz)) if combat_pool else None
 
             STAMINA_COSTS = {
@@ -5177,25 +5180,43 @@ def main():
                 pz + (lz_vec / ld_vec) * look_mag
             ], dtype=np.float32)
             if DEMO_FIGHT and generic_enemies:
-                # Cinematic 3/4 duel camera framing BOTH Mr. Teehee & the generic boss clearly!
+                # Cinematic 3/4 duel camera framing BOTH Mr. Teehee & the enemy — or focusing closely on a DYING enemy!
                 hb0 = generic_enemies[0]
-                mx = 0.5 * (px + hb0["x"])
-                mz = 0.5 * (pz + hb0["z"])
-                my = 0.5 * (py + hb0["y"])
-                sep = float(np.hypot(hb0["x"] - px, hb0["z"] - pz))
-                duel_dir_x = (hb0["x"] - px) / (sep + 1e-6)
-                duel_dir_z = (hb0["z"] - pz) / (sep + 1e-6)
-                # Perpendicular side vector (slightly behind Teehee's right shoulder for awesome 3/4 duel angle)
-                side_x = -duel_dir_z * 0.88 - duel_dir_x * 0.48
-                side_z =  duel_dir_x * 0.88 - duel_dir_z * 0.48
-                sn = float(np.hypot(side_x, side_z)) + 1e-6
-                side_x, side_z = side_x / sn, side_z / sn
-                d_cam = float(np.clip(4.8 + sep * 0.55 - cam_zoom_punch * 1.55, 3.8, 8.2))
-                eye_x = mx + side_x * d_cam
-                eye_z = mz + side_z * d_cam
-                eye_y = max(my + 2.45 - cam_zoom_punch * 0.45, terrain_h(eye_x, eye_z) + 1.40)
-                des_eye = np.array([eye_x, eye_y, eye_z], dtype=np.float32)
-                des_tgt = np.array([mx, my + 0.55, mz], dtype=np.float32)
+                if hb0.get("dying", False):
+                    # Keep camera focused directly on the dying enemy so we clearly see its collapse & dissolution!
+                    dx_d = hb0["x"] - px
+                    dz_d = hb0["z"] - pz
+                    dn_d = float(np.hypot(dx_d, dz_d)) + 1e-6
+                    dir_x, dir_z = dx_d / dn_d, dz_d / dn_d
+                    side_x = -dir_z * 0.72 - dir_x * 0.68
+                    side_z =  dir_x * 0.72 - dir_z * 0.68
+                    sn = float(np.hypot(side_x, side_z)) + 1e-6
+                    side_x, side_z = side_x / sn, side_z / sn
+                    d_cam = 4.65
+                    eye_x = hb0["x"] + side_x * d_cam
+                    eye_z = hb0["z"] + side_z * d_cam
+                    _hy = terrain_h(hb0["x"], hb0["z"])
+                    eye_y = max(_hy + 2.05, terrain_h(eye_x, eye_z) + 1.35)
+                    des_eye = np.array([eye_x, eye_y, eye_z], dtype=np.float32)
+                    des_tgt = np.array([hb0["x"], _hy + 0.55, hb0["z"]], dtype=np.float32)
+                else:
+                    mx = 0.5 * (px + hb0["x"])
+                    mz = 0.5 * (pz + hb0["z"])
+                    my = 0.5 * (py + hb0["y"])
+                    sep = float(np.hypot(hb0["x"] - px, hb0["z"] - pz))
+                    duel_dir_x = (hb0["x"] - px) / (sep + 1e-6)
+                    duel_dir_z = (hb0["z"] - pz) / (sep + 1e-6)
+                    # Perpendicular side vector (slightly behind Teehee's right shoulder for awesome 3/4 duel angle)
+                    side_x = -duel_dir_z * 0.88 - duel_dir_x * 0.48
+                    side_z =  duel_dir_x * 0.88 - duel_dir_z * 0.48
+                    sn = float(np.hypot(side_x, side_z)) + 1e-6
+                    side_x, side_z = side_x / sn, side_z / sn
+                    d_cam = float(np.clip(4.8 + sep * 0.55 - cam_zoom_punch * 1.55, 3.8, 8.2))
+                    eye_x = mx + side_x * d_cam
+                    eye_z = mz + side_z * d_cam
+                    eye_y = max(my + 2.45 - cam_zoom_punch * 0.45, terrain_h(eye_x, eye_z) + 1.40)
+                    des_eye = np.array([eye_x, eye_y, eye_z], dtype=np.float32)
+                    des_tgt = np.array([mx, my + 0.55, mz], dtype=np.float32)
             elif MOVESET_DEMO:
                 # Crisp 3/4 side-profile showcase camera so full body, feet, shoulder-rest, and sword arcs read 100% clearly!
                 d_ang = 1.12 + 0.22 * np.sin(t * 0.38)
@@ -6428,17 +6449,19 @@ def main():
                         ai_move_dir = np.array([_kdx / _kd, _kdz / _kd], dtype=np.float32)
                     _p_vuln = False
             if DEMO_LEVEL:
-                _defeated = [ge for ge in generic_enemies if ge["hp"] <= 0]
-                if _defeated:
-                    for _dg in _defeated:
+                for _dg in generic_enemies:
+                    if _dg["hp"] <= 0 and not _dg.get("dying", False):
+                        _dg["dying"] = True
+                        _dg["death_t"] = 0.0
+                        _dg["death_dur"] = 1.45
                         _dx_k, _dz_k = _dg["x"], _dg["z"]
                         _dy_k = terrain_h(_dx_k, _dz_k) + 0.65
-                        slowmo_timer = max(slowmo_timer, 0.28)
-                        cam_zoom_punch = max(cam_zoom_punch, 0.85)
+                        slowmo_timer = max(slowmo_timer, 0.30)
+                        cam_zoom_punch = max(cam_zoom_punch, 0.88)
                         sfx_events.append(("hit_heavy", i / FPS))
                         shockwaves.append({
                             "pos": np.array([_dx_k, terrain_h(_dx_k, _dz_k) + 0.10, _dz_k], dtype=np.float32),
-                            "age": 0.0, "life": 0.58, "max_r": 3.8, "col": (1.0, 0.86, 0.52),
+                            "age": 0.0, "life": 0.62, "max_r": 3.8, "col": (1.0, 0.86, 0.52),
                         })
                         for _ in range(18):
                             spark_puffs.append({
@@ -6446,7 +6469,9 @@ def main():
                                 "vel": np.array([float(rng.uniform(-3.2, 3.2)), float(rng.uniform(1.6, 4.8)), float(rng.uniform(-3.2, 3.2))], dtype=np.float32),
                                 "age": 0.0, "life": 0.62,
                             })
-                    generic_enemies = [ge for ge in generic_enemies if ge["hp"] > 0]
+                _finished_dying = [ge for ge in generic_enemies if ge.get("dying", False) and ge.get("death_t", 0.0) >= ge.get("death_dur", 1.45)]
+                if _finished_dying:
+                    generic_enemies = [ge for ge in generic_enemies if ge not in _finished_dying]
                     if not generic_enemies:
                         # Stage cleared! Breather heal + advance down the Shadow Forest trail to the next encounter!
                         player_hp = min(max_hp, player_hp + max_hp * 0.48)

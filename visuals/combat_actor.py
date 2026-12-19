@@ -10,6 +10,8 @@ from typing import Callable, Dict, Optional, Tuple
 import numpy as np
 
 from rig import (
+    ArmPose,
+    Pose,
     RigSpec,
     eval_skeleton,
     mat4_scale,
@@ -368,6 +370,46 @@ def render_and_collide_actor(
     spec: ActorSpec = actor["spec"]
     sc = spec.rig.root_scale
     meta = spec.moves.get(actor["state"], {})
+
+    # Dramatic Dark Souls / Smash KO Dying Collapse & Dissolution (camera stays focused here!)
+    if actor.get("dying", False):
+        du = float(np.clip(actor.get("death_t", 0.0) / max(0.01, actor.get("death_dur", 1.40)), 0.0, 1.0))
+        fall = min(1.0, du / 0.52) ** 1.35
+        dp = Pose()
+        dp.pelvis_pitch = -1.48 * fall
+        dp.rag_roll = float(np.sin(du * 9.0)) * 0.14 * (1.0 - du)
+        dp.arm_r = ArmPose(mode="fk", swing=-0.85 * fall, yaw=0.55, roll=0.75 * fall, elbow=0.35)
+        dp.arm_l = ArmPose(mode="fk", swing=-0.85 * fall, yaw=-0.55, roll=-0.75 * fall, elbow=0.35)
+        dp.leg_l_ang, dp.leg_r_ang = 0.35 * fall, -0.25 * fall
+        dp.knee_l_ang, dp.knee_r_ang = 0.25 * fall, 0.35 * fall
+        gnd_y = float(terrain_h_fn(actor["x"], actor["z"]))
+        dy_pos = gnd_y + max(0.10, (1.0 - fall) * 0.45 * spec.rig.height_scale + 0.12)
+        fade = 1.0 if du < 0.55 else max(0.0, 1.0 - (du - 0.55) / 0.45)
+        em_d = 1.35 * (1.0 - du) + (0.65 if du >= 0.55 else 0.0)
+        jx_d = float(np.sin(frame_idx * 3.1) * 0.045 * (1.0 - fall))
+        jz_d = float(np.cos(frame_idx * 3.7) * 0.045 * (1.0 - fall))
+        if fade > 0.02:
+            draw_fn(
+                shadow_mesh,
+                mat4_translate(actor["x"], gnd_y + 0.03, actor["z"])
+                @ mat4_scale(spec.shadow_radius * sc * (0.6 + 0.4 * fade), 1.0, spec.shadow_radius * sc * (0.6 + 0.4 * fade)),
+                alpha=fade * 0.85,
+            )
+            aj_d = eval_skeleton(dp, spec.rig, actor["x"] + jx_d, dy_pos, actor["z"] + jz_d, actor["yaw"], terrain_h_fn=terrain_h_fn)
+            def _fade_draw(mesh, model, emissive=0.0, alpha=1.0, **kw):
+                draw_fn(mesh, model, emissive=emissive, alpha=alpha * fade, **kw)
+            try:
+                spec.draw_actor(_fade_draw, aj_d, actor["meshes"], dp, emissive=em_d, t=t, actor=actor)
+            except TypeError:
+                spec.draw_actor(_fade_draw, aj_d, actor["meshes"], dp, emissive=em_d, t=t)
+        if du >= 0.35 and (frame_idx % 2 == 0):
+            for _ in range(2):
+                dust_puffs.append({
+                    "pos": np.array([actor["x"] + float(rng.uniform(-0.55, 0.55)), gnd_y + float(rng.uniform(0.15, 0.85)), actor["z"] + float(rng.uniform(-0.55, 0.55))], dtype=np.float32),
+                    "vel": np.array([float(rng.uniform(-0.8, 0.8)), float(rng.uniform(1.4, 3.2)), float(rng.uniform(-0.8, 0.8))], dtype=np.float32),
+                    "age": 0.0, "life": 0.58,
+                })
+        return out
 
     # High-frequency hitstop micro-jitter when actor is the victim
     jx = float(np.sin(frame_idx * 2.4) * 0.035) if (actor["hitstop"] > 0.0 and actor["emissive"] > 0.1) else 0.0
