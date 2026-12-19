@@ -578,19 +578,24 @@ def eval_mr_mole_pose(state: str, u: float, wph: float, t: float) -> tuple:
         return pose, py_off, step_d, hit_bone
 
     if state == "BURROW_UPPERCUT":
-        # Surreal Monty Mole Burrow: erupts spinning with RIGHT sword thrusting straight up like a drill & LEFT sword sweeping wide!
+        # Surreal Monty Mole Burrow: tucks arms & swords tight to chest like a streamlined diver -> slips cleanly underground -> erupts spinning!
         pose.foot_lunge = True
-        step_d = heval(u, [(0.00, 0.0, 0.0), (0.22, 0.20, 0.0), (0.54, 1.85, 5.5), (0.74, 2.05, 0.0), (1.00, 1.85, 0.0)])
+        step_d = heval(u, [(0.00, 0.0, 0.0), (0.22, 0.18, 0.0), (0.54, 1.85, 5.5), (0.74, 2.05, 0.0), (1.00, 1.85, 0.0)])
         py_off = heval(u, [
-            (0.00, 0.56, 0.0), (0.14, 0.85, 0.0), (0.24, -1.65, -14.0),
+            (0.00, 0.56, 0.0), (0.12, 0.72, 0.0), (0.24, -1.65, -14.0),
             (0.52, -1.65, 0.0), (0.64, 1.62, 16.0), (0.78, 0.46, 0.0), (1.00, 0.56, 0.0),
         ])
-        pose.pelvis_pitch = heval(u, [(0.00, 0.0, 0.0), (0.16, 1.35, 0.0), (0.26, 0.0, 0.0), (1.00, 0.0, 0.0)])
+        pose.pelvis_pitch = heval(u, [(0.00, 0.0, 0.0), (0.14, 1.48, 0.0), (0.24, 1.55, 0.0), (0.30, 0.0, 0.0), (1.00, 0.0, 0.0)])
         pose.spin_yaw = heval(u, [(0.00, 0.0, 0.0), (0.52, 0.0, 0.0), (0.76, 12.56, 0.0), (1.00, 12.56, 0.0)])
-        sw_r = heval(u, [(0.00, 0.26, 0.0), (0.54, -2.18, 0.0), (0.76, -1.95, 0.0), (1.00, 0.26, 0.0)])
-        sw_l = heval(u, [(0.00, 0.26, 0.0), (0.54, -0.38, 0.0), (0.76, -0.32, 0.0), (1.00, 0.26, 0.0)])
-        pose.arm_r = ArmPose(mode="fk", swing=sw_r, yaw=0.14, roll=0.16, elbow=0.08)
-        pose.arm_l = ArmPose(mode="fk", swing=sw_l, yaw=-1.18, roll=-0.42, elbow=0.14)
+        # Tight dive tuck (0.00->0.26: elbows bent & pinned to chest/ribs) -> explosive asymmetric eruption at 0.54!
+        sw_r = heval(u, [(0.00, 0.26, 0.0), (0.12, 0.62, 0.0), (0.26, 0.68, 0.0), (0.52, 0.50, 0.0), (0.58, -2.18, 0.0), (0.76, -1.95, 0.0), (1.00, 0.26, 0.0)])
+        sw_l = heval(u, [(0.00, 0.26, 0.0), (0.12, 0.62, 0.0), (0.26, 0.68, 0.0), (0.52, 0.50, 0.0), (0.58, -0.38, 0.0), (0.76, -0.32, 0.0), (1.00, 0.26, 0.0)])
+        yw_r = heval(u, [(0.00, 0.28, 0.0), (0.12, 0.06, 0.0), (0.26, 0.06, 0.0), (0.54, 0.14, 0.0), (1.00, 0.28, 0.0)])
+        yw_l = heval(u, [(0.00, -0.28, 0.0), (0.12, -0.06, 0.0), (0.26, -0.06, 0.0), (0.54, -1.18, 0.0), (0.78, -1.10, 0.0), (1.00, -0.28, 0.0)])
+        el_b = heval(u, [(0.00, 0.44, 0.0), (0.12, 1.38, 0.0), (0.26, 1.42, 0.0), (0.54, 0.10, 0.0), (1.00, 0.44, 0.0)])
+        rl_b = heval(u, [(0.00, 0.48, 0.0), (0.12, 0.06, 0.0), (0.26, 0.06, 0.0), (0.54, 0.28, 0.0), (1.00, 0.48, 0.0)])
+        pose.arm_r = ArmPose(mode="fk", swing=sw_r, yaw=yw_r, roll=rl_b, elbow=el_b)
+        pose.arm_l = ArmPose(mode="fk", swing=sw_l, yaw=yw_l, roll=-rl_b, elbow=el_b)
         if 0.56 <= u <= 0.80:
             hit_bone = "dual_swords"
         return pose, py_off, step_d, hit_bone
@@ -906,10 +911,12 @@ def draw_mr_mole(draw_fn, joints: dict, meshes: dict, pose: Pose, emissive: floa
 
     for hi_idx, h_mat in enumerate((hr, hl)):
         # Natural forward-raked greatsword grip (rot_x(2.15) keeps blades hovering cleanly above ground while walking & slamming!)
-        # Roll blades flat into horizontal cutting plane during SCISSOR_CLAP & horizontal PAIRED_FLURRY sweeps (hits 1 & 2) so edges slice instead of slap!
+        # During BURROW_UPPERCUT dive (u < 0.26), tuck blades flush back along his ribs (rot_x(0.35)) for a sleek dive!
+        is_burrow_dive = (st == "BURROW_UPPERCUT" and u_st < 0.26)
         is_horiz_slash = (st == "SCISSOR_CLAP") or (st == "PAIRED_FLURRY" and u_st < 0.48)
+        blade_pitch = 0.35 if is_burrow_dive else 2.15
         blade_roll = (float(np.pi * 0.5) * (1.0 if hi_idx == 0 else -1.0)) if is_horiz_slash else 0.0
-        sm = h_mat @ mat4_translate(0.0, -0.06, 0.04) @ mat4_rot_x(2.15) @ mat4_rot_y(blade_roll) @ mat4_scale(sw_pop, sw_pop, sw_pop)
+        sm = h_mat @ mat4_translate(0.0, -0.06, 0.04) @ mat4_rot_x(blade_pitch) @ mat4_rot_y(blade_roll) @ mat4_scale(sw_pop, sw_pop, sw_pop)
         draw_fn(meshes["gs_hilt"], sm, emissive=emissive + 0.10)
         draw_fn(meshes["gs_guard"], sm, emissive=emissive + 0.18)
         draw_fn(meshes["gs_blade"], sm, emissive=emissive + (0.34 if is_sw_active else 0.10))
