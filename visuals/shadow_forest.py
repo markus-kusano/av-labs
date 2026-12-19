@@ -76,6 +76,15 @@ from mr_big import (
     draw_mr_big,
     eval_mr_big_pose,
 )
+from environment_fx import (
+    BloomPostProcessor,
+    GodRaySystem,
+    GrassField,
+    RoseBulbField,
+    build_rose_bulb_meshes,
+    make_leaf_card_texture,
+    make_leaf_crown_cluster,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = REPO_ROOT / "out"
@@ -1310,7 +1319,9 @@ void main() {
     }
     vec3 base = v_col;
     if (u_use_tex == 1) {
-        base *= texture(u_tex, v_uv).rgb;
+        vec4 texel = texture(u_tex, v_uv);
+        if (texel.a < 0.35) discard;
+        base *= texel.rgb;
     }
 
     vec3 N = normalize(v_norm);
@@ -1342,7 +1353,7 @@ void main() {
     fog_f = clamp(fog_f, 0.0, 0.92);
     vec3 final_col = mix(lit, u_fog_col, fog_f);
 
-    f_color = vec4(clamp(final_col, 0.0, 1.0), u_alpha);
+    f_color = vec4(max(final_col, vec3(0.0)), u_alpha);
 }
 """
 
@@ -1489,7 +1500,9 @@ def main():
     sky_quad_vbo = ctx.buffer(np.array([-1.0, -1.0, 1.0, -1.0, 1.0, 1.0, -1.0, -1.0, 1.0, 1.0, -1.0, 1.0], dtype=np.float32).tobytes())
     sky_vao = ctx.vertex_array(sky_prog, [(sky_quad_vbo, "2f", "in_pos")])
 
-    fbo = ctx.simple_framebuffer((W, H))
+    out_fbo = ctx.simple_framebuffer((W, H))
+    bloom_fx = BloomPostProcessor(ctx, W, H)
+    fbo = bloom_fx.scene_fbo
     fbo.use()
 
     def upload_mesh(verts: np.ndarray):
@@ -1527,15 +1540,29 @@ def main():
     root_mesh = upload_mesh(make_lathe([(0.16, 0.0), (0.10, 0.65), (0.03, 1.35)], segs=5, color=(0.21, 0.14, 0.20)))
     branch_mesh = upload_mesh(make_lathe([(0.13, 0.0), (0.09, 1.15), (0.055, 2.35), (0.025, 3.10)], segs=5, color=(0.25, 0.17, 0.24)))
     twig_mesh = upload_mesh(make_lathe([(0.055, 0.0), (0.032, 0.85), (0.012, 1.55)], segs=4, color=(0.28, 0.19, 0.26)))
-    tex_leaves = ctx.texture((64, 64), 3, make_fluffy_leaf_texture().tobytes())
-    tex_leaves.filter = (moderngl.NEAREST, moderngl.NEAREST)
-    tex_leaves.repeat_x = True
-    tex_leaves.repeat_y = True
-    leaf_puff_a = upload_mesh(make_fluffy_puff(1.18, (1.00, 0.78, 0.89), seed=101))
-    leaf_puff_b = upload_mesh(make_fluffy_puff(0.96, (1.00, 0.88, 0.94), seed=202))
-    leaf_puff_c = upload_mesh(make_fluffy_puff(1.06, (0.94, 0.72, 0.92), seed=303))
-    leaf_puff_d = upload_mesh(make_fluffy_puff(0.84, (1.00, 0.82, 0.86), seed=404))
+    tex_leaves = ctx.texture((256, 256), 4, make_leaf_card_texture(256, seed=314).tobytes())
+    tex_leaves.filter = (moderngl.LINEAR, moderngl.LINEAR)
+    tex_leaves.repeat_x = False
+    tex_leaves.repeat_y = False
+    leaf_puff_a = upload_mesh(make_leaf_crown_cluster(1.38, (1.00, 0.90, 0.96), seed=101))
+    leaf_puff_b = upload_mesh(make_leaf_crown_cluster(1.18, (1.00, 0.94, 0.98), seed=202))
+    leaf_puff_c = upload_mesh(make_leaf_crown_cluster(1.28, (0.96, 0.84, 0.98), seed=303))
+    leaf_puff_d = upload_mesh(make_leaf_crown_cluster(1.06, (1.00, 0.92, 0.94), seed=404))
     leaf_puffs_all = [leaf_puff_a, leaf_puff_b, leaf_puff_c, leaf_puff_d]
+
+    # RTX 3070 Ti Oblivion/Skyrim Environment FX: Instanced Wind Grass, Volumetric God Rays, & Carrot-Bulb Roses!
+    def _is_in_pond(px_q: float, pz_q: float) -> bool:
+        pcx = int(np.floor(px_q / POND_CELL))
+        pcz = int(np.floor(pz_q / POND_CELL))
+        pond = get_pond_in_cell(pcx, pcz)
+        if pond is None:
+            return False
+        return float(np.hypot(px_q - pond[0], pz_q - pond[1])) < (pond[3] + 0.65)
+
+    grass_field = GrassField(ctx, terrain_h, is_pond_fn=_is_in_pond, seed=777)
+    god_rays = GodRaySystem(ctx, terrain_h, seed=909)
+    rose_bulb_meshes = build_rose_bulb_meshes(upload_mesh, make_lathe)
+    rose_bulbs = RoseBulbField(terrain_h, is_pond_fn=_is_in_pond, seed=4242)
     tex_bush_leaves = ctx.texture((64, 64), 3, make_pastel_green_bush_texture().tobytes())
     tex_bush_leaves.filter = (moderngl.NEAREST, moderngl.NEAREST)
     tex_bush_leaves.repeat_x = True
@@ -2172,13 +2199,14 @@ def main():
             ("FINAL BOSS: MR. MOLE", MR_MOLE_SPEC, mr_mole_meshes, 160),
         ]
         _ls_name, _ls_spec, _ls_meshes, _ls_hp = level_stages[0]
-        _hb0 = spawn_actor(_ls_spec, 0.0, -24.0, 0.0, terrain_h, _ls_meshes)
+        _hb0 = spawn_actor(_ls_spec, 0.0, -28.0, 0.0, terrain_h, _ls_meshes)
         _hb0["max_hp"] = _ls_hp
         _hb0["hp"] = _ls_hp
         _hb0["hp_trail"] = float(_ls_hp)
         _hb0["allow_death"] = True
+        _hb0["idle_wait"] = True
         generic_enemies.append(_hb0)
-        print(f"  [0.0s] {_ls_name} spawned (HP {_ls_hp}) at z=-24.0", flush=True)
+        print(f"  [0.0s] {_ls_name} spawned (HP {_ls_hp}) at z=-28.0", flush=True)
     elif DEMO_FIGHT:
         player_hp = max_hp
         player_hp_trail = max_hp
@@ -3126,6 +3154,15 @@ def main():
                 if ge.get("dying", False):
                     ge["death_t"] = ge.get("death_t", 0.0) + dt_p
                     continue
+                if ge.get("idle_wait", False):
+                    _d_iw = float(np.hypot(ai_px - ge["x"], ai_pz - ge["z"]))
+                    if _d_iw > 10.5:
+                        # Eerie standing patrol wait in the misty clearing until Mr. Teehee approaches!
+                        ge["yaw"] = float(np.arctan2(ai_px - ge["x"], ai_pz - ge["z"]))
+                        ge["pose"], _py_iw, _, _ = ge["spec"].eval_pose(ge["spec"].walk_state, 0.0, t * 1.4, t)
+                        ge["y"] = terrain_h(ge["x"], ge["z"]) + _py_iw * ge["spec"].rig.height_scale
+                        continue
+                    ge["idle_wait"] = False
                 step_actor_fsm(ge, ai_px, ai_pz, sim_dt, t, terrain_h, rng, target_attacking=_player_is_attacking)
                 _hb_st = ge["state"]
                 if _hb_st != prev_hb_state:
@@ -5207,15 +5244,17 @@ def main():
                     des_eye = np.array([eye_x, eye_y, eye_z], dtype=np.float32)
                     des_tgt = np.array([hb0["x"], _hy + 0.55, hb0["z"]], dtype=np.float32)
                 else:
-                    mx = 0.5 * (px + hb0["x"])
-                    mz = 0.5 * (pz + hb0["z"])
-                    my = 0.5 * (py + hb0["y"])
+                    # Keep Mr. Teehee framed in the foreground during long forest walk-ups (sep > 10m), blending to 50/50 duel framing as she closes in!
+                    _w_e = float(np.clip(0.50 - max(0.0, sep - 9.0) * 0.032, 0.16, 0.50))
+                    mx = (1.0 - _w_e) * px + _w_e * hb0["x"]
+                    mz = (1.0 - _w_e) * pz + _w_e * hb0["z"]
+                    my = (1.0 - _w_e) * py + _w_e * hb0["y"]
                     # Perpendicular side vector (slightly behind Teehee's right shoulder for awesome 3/4 duel angle)
                     side_x = -duel_dir_z * 0.88 - duel_dir_x * 0.48
                     side_z =  duel_dir_x * 0.88 - duel_dir_z * 0.48
                     sn = float(np.hypot(side_x, side_z)) + 1e-6
                     side_x, side_z = side_x / sn, side_z / sn
-                    d_cam = float(np.clip(4.8 + sep * 0.55 - cam_zoom_punch * 1.55, 3.8, 8.2))
+                    d_cam = float(np.clip(4.8 + min(sep, 11.0) * 0.48 - cam_zoom_punch * 1.55, 3.8, 8.2))
                     eye_x = mx + side_x * d_cam
                     eye_z = mz + side_z * d_cam
                     eye_y = max(my + 2.45 - cam_zoom_punch * 0.45, terrain_h(eye_x, eye_z) + 1.40)
@@ -5490,6 +5529,7 @@ def main():
         view = mat4_look_at(eye, target)
 
         fog_col = (0.12, 0.075, 0.17) if pz > -14.0 else (0.19, 0.12, 0.25)
+        fbo.use()
         fbo.clear(fog_col[0], fog_col[1], fog_col[2], 1.0)
 
         # --- Draw 3D-Anchored Starry Night Sky + Pink Aurora Borealis ---
@@ -5587,6 +5627,12 @@ def main():
                 if key not in terrain_chunks:
                     terrain_chunks[key] = upload_mesh(build_terrain_chunk(key[0], key[1]))
                 draw(terrain_chunks[key], mat4_identity(), tex_forest)
+
+        # 1b. RTX 3070 Ti GPU-Instanced Wind Grass + Flowery Carrot-Bulb Rose Landmarks!
+        _tr0 = (px, py, pz) if show_player else (999.0, 0.0, 999.0)
+        _tr1 = (generic_enemies[0]["x"], generic_enemies[0]["y"], generic_enemies[0]["z"]) if generic_enemies else (999.0, 0.0, 999.0)
+        grass_field.render(proj @ view, t, eye, fog_col, prog["u_fog_density"].value, trample0=_tr0, trample1=_tr1)
+        rose_bulbs.draw(draw, rose_bulb_meshes, t, eye)
 
         # Draw small pink-water ponds in nearby pond cells
         p_cx = int(np.floor(px / POND_CELL))
@@ -6485,13 +6531,14 @@ def main():
                         level_stage_t = 0.0
                         if level_stage_idx < len(level_stages):
                             _ls_name, _ls_spec, _ls_meshes, _ls_hp = level_stages[level_stage_idx]
-                            _nx = float(np.clip(ai_px + rng.uniform(-2.2, 2.2), -5.0, 5.0))
-                            _nz = ai_pz - 12.5
+                            _nx = float(np.clip(ai_px + rng.uniform(-2.6, 2.6), -5.5, 5.5))
+                            _nz = ai_pz - 22.0
                             _ng = spawn_actor(_ls_spec, _nx, _nz, 0.0, terrain_h, _ls_meshes)
                             _ng["max_hp"] = _ls_hp
                             _ng["hp"] = _ls_hp
                             _ng["hp_trail"] = float(_ls_hp)
                             _ng["allow_death"] = True
+                            _ng["idle_wait"] = True
                             if _ls_spec.is_boss:
                                 boss_hp_trail = float(_ls_hp)
                                 last_boss_hp = int(_ls_hp)
@@ -6715,6 +6762,13 @@ def main():
                 _draw_enemy_hpbar(_lc["x"], _lc["z"], _lc["hp"], 10.0, bw=1.18, bh=0.068, y_off=0.14)
         fbo.depth_mask = True
 
+        # Volumetric Aurora Light Beams (God Rays) & Floating Fireflies (drawn before HDR Bloom!)
+        god_rays.draw_fireflies(draw, flame_mesh, t, eye)
+        god_rays.render(proj @ view, t, eye, fbo)
+
+        # 2-Pass HDR Screen-Space Bloom Composite -> Final Output FBO (so HUD stays razor-sharp!)
+        bloom_fx.composite_to(out_fbo, threshold=0.78, strength=0.38)
+
         ctx.disable(moderngl.DEPTH_TEST)
         draw(hud_quad, mat4_identity(), tex=tex_hud, is_hud=1)
         # Bottom-Left Dark Souls Quick-Item Slot: Hot Dog Estus Flask counter!
@@ -6741,7 +6795,7 @@ def main():
             draw(boss_hud_quad, mat4_identity(), tex=tex_boss_hud, is_hud=1)
         ctx.enable(moderngl.DEPTH_TEST)
 
-        raw = fbo.read(components=3)
+        raw = out_fbo.read(components=3)
         proc.stdin.write(raw)
 
     proc.stdin.close()
